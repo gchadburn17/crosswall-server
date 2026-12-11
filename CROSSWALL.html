@@ -292,7 +292,7 @@ try{const t=document.createElement('canvas');if(!(t.getContext('webgl2')||t.getC
 
 /* ---------- config ---------- */
 const CFG={
-  walk:2.8,sprint:5.1,crouch:1.4,prone:.58,adsMul:.56,jumpV:4.2,gravity:19,accel:7,decel:9,airAccel:1.2,
+  walk:2.65,sprint:4.8,crouch:1.35,prone:.55,adsMul:.52,jumpV:4.2,gravity:19,accel:5.2,decel:6.8,airAccel:1.1,
   standH:1.78,crouchH:1.2,proneH:.55,eyeStand:1.64,eyeCrouch:1.08,eyeProne:.4,radius:.32,
   leanAngle:12*Math.PI/180,leanOffset:.35,stepUp:.42,
   prep:45,action:180,secure:10,
@@ -310,7 +310,8 @@ const R=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performan
 /* render scale: capped per quality, then trimmed automatically (DYN) if the frame rate drops */
 const DYN={scale:1,cap:1,good:0,last:'',acc:0,n:0,t:0,low:0,autoPerf:false};
 const RES_H={'540':540,'720':720,'900':900,'1080':1080};
-const qualityPR=()=>RES_H[SET.res]?clamp(RES_H[SET.res]/Math.max(1,innerHeight),.3,devicePixelRatio*1.25)*(SET.dynres===false?1:DYN.scale):SET.perf?Math.min(devicePixelRatio,.75)*DYN.scale:(SET.quality==='low'?Math.min(devicePixelRatio,.85):SET.quality==='medium'?Math.min(devicePixelRatio,1):Math.min(devicePixelRatio,1.25))*DYN.scale;
+const perfLvl=()=>SET.perfLvl!=null?SET.perfLvl:(SET.perf?2:0);
+const qualityPR=()=>perfLvl()>=1?clamp(720/Math.max(1,innerHeight),.3,devicePixelRatio*1.25)*(SET.dynres===false?1:Math.max(.85,DYN.scale)):RES_H[SET.res]?clamp(RES_H[SET.res]/Math.max(1,innerHeight),.3,devicePixelRatio*1.25)*(SET.dynres===false?1:DYN.scale):SET.perf?Math.min(devicePixelRatio,.75)*DYN.scale:(SET.quality==='low'?Math.min(devicePixelRatio,.85):SET.quality==='medium'?Math.min(devicePixelRatio,1):Math.min(devicePixelRatio,1.25))*DYN.scale;
 R.setPixelRatio(qualityPR());R.setSize(innerWidth,innerHeight);
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.autoClear=false;
 R.outputEncoding=THREE.LinearEncoding;R.toneMapping=THREE.NoToneMapping;
@@ -1760,7 +1761,7 @@ function move(dt){
   const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
   if(keys.ShiftLeft&&f>0&&P.stance===0&&mouseR&&!G.reloading)mouseR=false;   // sprinting drops aim, like Siege
   const sprint=!P.downed&&keys.ShiftLeft&&f>0&&P.stance===0&&!mouseR&&!G.reloading&&P.lean===0&&G.meleeT<0;
-  G.sprintK=damp(G.sprintK,sprint&&P.onGround?1:0,sprint?11:14,dt);if(sprint)G.sprintLock=.2;else G.sprintLock=Math.max(0,G.sprintLock-dt);
+  G.sprintK=damp(G.sprintK,sprint&&P.onGround?1:0,sprint?7.5:11,dt);if(sprint)G.sprintLock=.2;else G.sprintLock=Math.max(0,G.sprintLock-dt);
   const op=OPS[SET.op]||OPS.slate,spdMul=op.speed*(G.w?G.w.move:1);
   const base=P.stance===2?CFG.prone:P.stance===1?CFG.crouch:sprint?CFG.sprint:CFG.walk;
   const speed=(P.downed?.42:base*spdMul*(1-.22*clamp((35-P.hp)/25,0,1)))*(P.inWire?.33:1)   /* badly hurt: a bit slower */*lerp(1,CFG.adsMul,G.ads)*(f<0?.82:f===0&&s?.9:1);
@@ -2374,7 +2375,7 @@ void main(){float d=texture2D(tD,vUv).x;if(d>.99999){gl_FragColor=vec4(1.);retur
 const aoScene=new THREE.Scene();{const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),aoMat);q.frustumCulled=false;aoScene.add(q)}
 const postScene=new THREE.Scene(),postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);{const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),postMat);q.frustumCulled=false;postScene.add(q)}
 const prevVP=new THREE.Matrix4(),curVP=new THREE.Matrix4();let havePrev=false;const lastCamP=V3();
-function sizeTargets(){const pr=qualityPR(),cpr=Math.max(pr,Math.min(devicePixelRatio||1,1));R.setPixelRatio(cpr);R.setSize(innerWidth,innerHeight);const w=Math.max(4,Math.floor(innerWidth*pr)),h=Math.max(4,Math.floor(innerHeight*pr));rtW.setSize(w,h);rtV.setSize(w,h);rtP.setSize(w,h);rtAO.setSize(Math.max(2,w>>1),Math.max(2,h>>1));aoMat.uniforms.res.value.set(Math.max(2,w>>1),Math.max(2,h>>1));postMat.uniforms.res.value.set(w,h);upMat.uniforms.src.value.set(w,h);upMat.uniforms.asp.value=innerWidth/innerHeight;upMat.uniforms.sharp.value=pr<cpr*.95?.75:.45;
+function sizeTargets(){const pr=qualityPR(),cpr=Math.max(pr,Math.min(devicePixelRatio||1,1));R.setPixelRatio(cpr);R.setSize(innerWidth,innerHeight);const w=Math.max(4,Math.floor(innerWidth*pr)),h=Math.max(4,Math.floor(innerHeight*pr));rtW.setSize(w,h);rtV.setSize(w,h);rtP.setSize(w,h);rtAO.setSize(Math.max(2,w>>1),Math.max(2,h>>1));aoMat.uniforms.res.value.set(Math.max(2,w>>1),Math.max(2,h>>1));postMat.uniforms.res.value.set(w,h);upMat.uniforms.src.value.set(w,h);upMat.uniforms.asp.value=innerWidth/innerHeight;upMat.uniforms.sharp.value=pr<cpr*.95?(perfLvl()>=1?.55:.75):.45;
   cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix();pMat.uniforms.scale.value=innerHeight/2}
 let frameN=0;
 /* final pass: the game renders at the chosen resolution (720p by default); this upscales it to the screen's own pixels
@@ -2402,7 +2403,7 @@ function renderFrame(dt,showVM){cam.updateMatrixWorld();R.shadowMap.autoUpdate=f
   R.setRenderTarget(rtW);R.setClearColor(0,1);R.clear();R.render(scene,cam);
   R.setRenderTarget(rtV);R.setClearColor(0,0);R.clear();if(showVM)R.render(vmScene,vmCam);
   const u=postMat.uniforms;u.projInv.value.copy(cam.projectionMatrixInverse);u.camWorld.value.copy(cam.matrixWorld);u.prevVP.value.copy(havePrev?prevVP:curVP);
-  const pf=!!SET.perf;u.vmOn.value=showVM?1:0;u.pScale.value=cam.projectionMatrix.elements[5]*.5;u.aoK.value=pf||SET.ao===false||SET.quality==='low'?0:SET.quality==='medium'?.8:1;
+  const pf=!!SET.perf;u.vmOn.value=showVM?1:0;u.pScale.value=cam.projectionMatrix.elements[5]*.5;u.aoK.value=pf||perfLvl()>=1||SET.ao===false||SET.quality==='low'?0:SET.quality==='medium'?.8:1;
   u.mb.value=running?SET.mb*clamp((1/60)/Math.max(dt,1e-3),.5,2)*.95:0;u.ads.value=pf?0:G.ads;u.sprint.value=pf?0:G.sprintK*.6;if(pf)u.mb.value=0;u.drone.value=DRONE.active?1:0;u.hurt.value=clamp(dmgT,0,1)*.45;u.seed.value=Math.random()*100;
   if(u.aoK.value>.01){aoMat.uniforms.projInv.value.copy(cam.projectionMatrixInverse);aoMat.uniforms.pScale.value=u.pScale.value;R.setRenderTarget(rtAO);R.render(aoScene,postCam)}
   R.setRenderTarget(rtP);R.render(postScene,postCam);upMat.uniforms.t.value+=dt;R.setRenderTarget(null);R.render(upScene,postCam);prevVP.copy(curVP);havePrev=true}
@@ -2605,22 +2606,24 @@ function renderPane(){const p=$('pane');p.innerHTML='';const w=el('div','pane');
   else if(TAB==='set'){w.append(el('h1','h1','Settings'));const c=el('div','card');settingsInto(c,true);w.append(c)}
   else if(TAB==='keys'){w.append(el('h1','h1','Controls'));const k=el('div','keys');[['Move','W A S D'],['Sprint','Shift'],['Crouch (toggle)','C · hold Ctrl'],['Prone (toggle)','Z'],['Vault','Space'],['Lean (toggle)','Q / E'],['Fire / aim','Mouse 1 / 2'],['Reload','R'],['Primary / pistol','1 / 2 · Wheel'],
       ['Fire mode','B'],['Melee (breaks walls)','V'],['Operator gadget','G'],['Place another charge (Slate)','Shift + G'],['Put detonator away','1 / Click'],['Breach charge (Halden)','H'],['Inspect weapon','I'],['Fullscreen','F'],['Drone: mark / exit','Click / E'],['Pause','Esc / P']].forEach(([a,b])=>{const d=el('div');d.append(el('span',null,a),el('kbd',null,b));k.append(d)});w.append(k)}}
-function settingsInto(c,full){{const r=el('label','srow perf');r.append(el('span',null,'Performance mode'));const cb=el('input');cb.type='checkbox';cb.checked=!!SET.perf;cb.style.width='22px';cb.style.height='22px';
-    cb.onchange=()=>{SET.perf=cb.checked;saveSet();applyQuality();tip(SET.perf?'Performance mode on: no shadows, blur or grass':'Performance mode off',1.6)};r.append(cb,el('output',null,'max FPS'));c.append(r)}
+function settingsInto(c,full){{const r=el('div','srow perf');r.append(el('span',null,'Performance mode'));r.append(seg([[0,'OFF'],[1,'LIGHT · 720p'],[2,'MAX · 720p']],perfLvl(),v=>{SET.perfLvl=v;DYN.scale=DYN.cap=1;DYN.autoPerf=false;saveSet();applyQuality();tip(['Performance mode off','Light performance: 720p, soft shadows, less grass, no AO','Max performance: 720p, no shadows, grass, blur or AO'][v],1.8)}));c.append(r)}
+  {const r=el('div','srow');r.append(el('span',null,'Shadows'));r.append(seg([[0,'OFF'],[1,'LOW'],[2,'HIGH']],shadowQ(),v=>{SET.shadowQ=v;SET.shadows=v>0;saveSet();applyQuality()}));c.append(r)}
+  {const r=el('div','srow');r.append(el('span',null,'Grass'));r.append(seg([[0,'OFF'],[1,'LOW'],[2,'HIGH']],grassQ(),v=>{SET.grassQ=v;SET.grass=v>0;saveSet();applyQuality()}));c.append(r)}
   {const r=el('div','srow');r.append(el('span',null,'Resolution'));r.append(seg([['540','540p'],['720','720p'],['900','900p'],['1080','1080p'],['native','Native']],SET.res||'720',v=>{SET.res=v;saveSet();DYN.scale=1;sizeTargets()}));c.append(r)}
   const tog=(label,key,after)=>{const r=el('label','srow');r.append(el('span',null,label));const cb=el('input');cb.type='checkbox';cb.checked=SET[key]!==false;cb.style.width='20px';cb.style.height='20px';
     cb.onchange=()=>{SET[key]=cb.checked;saveSet();after&&after()};r.append(cb,el('output',null,''));c.append(r)};
-  tog('3D grass','grass',applyQuality);tog('Shadows','shadows',applyQuality);tog('Ambient occlusion','ao');tog('Dynamic resolution (auto-lowers to hold 60 FPS)','dynres',()=>{DYN.scale=1;sizeTargets()});
+  tog('Ambient occlusion','ao');tog('Dynamic resolution (auto-lowers to hold 60 FPS)','dynres',()=>{DYN.scale=1;sizeTargets()});
 const row=(label,key,min,max,step,fmt,apply)=>{const r=el('label','srow');r.append(el('span',null,label));const i=el('input');i.type='range';i.min=min;i.max=max;i.step=step;i.value=SET[key];
   const o=el('output',null,fmt(SET[key]));i.oninput=()=>{SET[key]=+i.value;o.textContent=fmt(SET[key]);apply&&apply();saveSet()};r.append(i,o);c.append(r)};
   row('Sensitivity','sens',.2,3,.05,v=>v.toFixed(2));row('Aim sensitivity','adsSens',.3,1.5,.05,v=>v.toFixed(2));row('Field of view','fov',65,105,1,v=>v);
   row('Motion blur','mb',0,1.5,.05,v=>v.toFixed(2));row('View bobbing','bob',0,1.6,.05,v=>v.toFixed(2));row('Volume','vol',0,1,.05,v=>Math.round(v*100)+'%',()=>{if(master)master.gain.value=SET.vol});
   if(full){c.append(el('div','label','GRAPHICS QUALITY'),seg([['low','LOW'],['medium','MEDIUM'],['high','HIGH']],SET.quality,v=>{SET.quality=v;saveSet();applyQuality()}));
   }}
-function applyQuality(){const q=SET.perf?'low':SET.quality,sh=q!=='low'&&SET.shadows!==false;if(rtV.samples!==undefined){const ns=SET.perf?0:4;if(rtV.samples!==ns){rtV.samples=ns;rtV.dispose()}}if(R.shadowMap.enabled!==sh){R.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)})}
-  sun.castShadow=sh;const ms=q==='medium'?1536:2048;sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
-  if(window.__tufts)window.__tufts.count=SET.perf||SET.grass===false?0:Math.round(window.__tufts.userData.full*(q==='low'?.33:q==='medium'?.7:1));
-  lightsInside.forEach((l,i)=>l.visible=!SET.perf||i%2===0);FXL.forEach((f,i)=>{f.l.visible=!SET.perf||i===0;if(!f.l.visible){f.t=0;f.l.intensity=0}});
+function shadowQ(){return SET.shadowQ!=null?SET.shadowQ:(SET.shadows===false?0:2)}function grassQ(){return SET.grassQ!=null?SET.grassQ:(SET.grass===false?0:2)}
+function applyQuality(){const L=perfLvl();SET.perf=L===2;const q=L===2?'low':SET.quality,shq=L===2||q==='low'?0:Math.min(shadowQ(),L===1?1:2),sh=shq>0;if(rtV.samples!==undefined){const ns=L>=1?0:4;if(rtV.samples!==ns){rtV.samples=ns;rtV.dispose()}}if(R.shadowMap.enabled!==sh){R.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)})}
+  sun.castShadow=sh;const ms=shq===1?1024:q==='medium'?1536:2048;sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
+  if(window.__tufts)window.__tufts.count=L===2||grassQ()===0?0:Math.round(window.__tufts.userData.full*(grassQ()===1||L===1?.35:1)*(q==='low'?.33:q==='medium'?.7:1));
+  lightsInside.forEach((l,i)=>l.visible=L===0||i%2===0);FXL.forEach((f,i)=>{f.l.visible=L<2||i===0;if(!f.l.visible){f.t=0;f.l.intensity=0}});
   sizeTargets()}
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{TAB=t.dataset.tab;SFX.ui();renderPane()});
 
@@ -2692,7 +2695,7 @@ const fpsEl=document.createElement('div');fpsEl.id='fpsc';document.body.append(f
 const BENCH={t:0,acc:0,n:0,done:!!SET.benchDone};
 function updFps(raw){fpsA+=raw;fpsN++;if(fpsA>=.5){fpsT=Math.round(fpsN/fpsA);fpsA=0;fpsN=0;fpsEl.textContent=fpsT+' FPS';fpsEl.className=fpsT>=55?'ok':fpsT>=35?'mid':'bad'}
   if(!BENCH.done&&PHASE==='menu'&&raw<.5){BENCH.t+=raw;if(BENCH.t>1.2){BENCH.acc+=raw;BENCH.n++}if(BENCH.t>4.2){BENCH.done=true;SET.benchDone=true;const avg=BENCH.acc/Math.max(1,BENCH.n);
-    if(avg>1/52&&!SET.perf){SET.perf=true;applyQuality();toast('Performance mode switched on for this PC (Settings to change)')}saveSet()}}}
+    if(avg>1/52&&perfLvl()===0){SET.perfLvl=avg>1/38?2:1;applyQuality();toast('Performance mode '+(SET.perfLvl===2?'MAX':'LIGHT')+' switched on for this PC (Settings to change)')}saveSet()}}}
 function prompts(){let t='';if(PHASE==='action'&&!DRONE.active&&P.alive){const op=OPS[SET.op],h=lookHit(2.2);
     if(GAD.placed.length)t='<kbd>G</kbd>Detonate breach charge';
     else if(h&&op.gadget==='charge'&&GAD.count>0&&(h.s.kind==='cell'&&SOFT(h.s.ref.type)||h.s.kind==='plank'))t='<kbd>G</kbd>Place breach charge';
@@ -2708,11 +2711,11 @@ function edgeTurn(dt){if(!running||locked||!lockErr||MX<0)return;const W=innerWi
 function frame(){requestAnimationFrame(frame);const raw=clock.getDelta(),dt=Math.min(raw,.05);updFps(raw);edgeTurn(dt);
   if(running&&!window.__freeze&&raw<.5){DYN.acc+=raw;DYN.n++;DYN.t+=raw;if(DYN.t>2.5){const avg=DYN.acc/DYN.n;DYN.acc=DYN.n=DYN.t=0;
     /* below ~54 FPS: drop render scale; above 58.5 FPS for 7.5 s: raise it again, but never past a scale that was already too slow */
-    if(SET.dynres===false){DYN.scale=1}else{const slow=avg>1/54,floor=DYN.scale<=.701;
-    if(slow&&!floor){if(DYN.last==='up')DYN.cap=Math.max(.7,DYN.scale-.05);DYN.scale=Math.max(.7,DYN.scale-.1);DYN.last='down';DYN.good=0;sizeTargets()}
+    if(SET.dynres===false){DYN.scale=1}else{const fl=perfLvl()>=1?.85:.7,slow=avg>1/54,floor=DYN.scale<=fl+.001;
+    if(slow&&!floor){if(DYN.last==='up')DYN.cap=Math.max(fl,DYN.scale-.05);DYN.scale=Math.max(fl,DYN.scale-.1);DYN.last='down';DYN.good=0;sizeTargets()}
     else if(!slow&&avg<1/58.5){if(++DYN.good>=3&&DYN.scale<DYN.cap-.001){DYN.good=0;DYN.scale=Math.min(DYN.cap,DYN.scale+.05);DYN.last='up';sizeTargets()}}else DYN.good=0;
     /* still slow at the lowest render scale: switch performance mode on once */
-    if(slow&&floor&&!SET.perf&&!DYN.autoPerf){if(++DYN.low>=2){DYN.autoPerf=true;SET.perf=true;DYN.scale=DYN.cap=1;DYN.low=0;DYN.last='';saveSet();applyQuality();toast('Performance mode switched on to keep the game smooth (Settings to change)')}}else DYN.low=0}}}
+    if(slow&&floor&&perfLvl()<2&&!DYN.autoPerf){if(++DYN.low>=2){if(perfLvl()===1)DYN.autoPerf=true;SET.perfLvl=perfLvl()+1;DYN.scale=DYN.cap=1;DYN.low=0;DYN.last='';saveSet();applyQuality();toast('Performance mode set to '+(SET.perfLvl===2?'MAX':'LIGHT')+' to keep the game smooth (Settings to change)')}}else DYN.low=0}}}
   if(PHASE==='menu'){menuT+=dt*.06;cam.position.set(Math.sin(menuT)*26,9+Math.sin(menuT*.7)*1.5,Math.cos(menuT)*26);cam.lookAt(0,3,0);cam.fov=55;cam.updateProjectionMatrix();
     PW.step(1/60,dt,2);syncPhys();running=false;renderFrame(dt,false);return}
   if(!running&&!window.__freeze&&netPaused()){tick(dt);renderFrame(dt,!DRONE.active&&P.alive&&!P.downed);return}   // online: the match goes on behind the pause menu
