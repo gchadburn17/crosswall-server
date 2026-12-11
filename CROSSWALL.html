@@ -84,6 +84,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .lslot{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.04);margin-bottom:5px}.lslot.empty{opacity:.45}
 .lname{flex:1;font:700 14px var(--hf);letter-spacing:1px;color:#e8edf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lbtn{min-height:28px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.05);color:var(--dim);font:700 11px var(--hf);letter-spacing:1px;cursor:pointer}.lbtn.x{color:#ff7a6a}
+.mptop{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.22)}.mplab{font:700 11px var(--hf);letter-spacing:2px;opacity:.7}.mpname{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.3);color:#fff;font:700 16px var(--hf);width:220px}.mpstat{font:700 12px var(--hf);letter-spacing:1px;opacity:.75;flex:1}.mpstat.on{color:#7be08a;opacity:1}.mpgo{min-height:40px}.mprow{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:6px 0;background:rgba(0,0,0,.18)}.mpn{flex:1;font:700 15px var(--hf)}.mpc{font:600 12px var(--hf);opacity:.75;min-width:90px}.mpc.busy{color:#ffb347}
 .pin{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.25);color:#fff;font:700 16px var(--hf);letter-spacing:2px;width:150px;text-transform:uppercase}
 .optics{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;max-width:760px}
 .opt{display:flex;flex-direction:column;gap:6px;align-items:stretch;padding:6px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);cursor:pointer;color:var(--dim);font:700 13px var(--hf);letter-spacing:1px}
@@ -134,7 +135,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <div class="logo">CROSS<b>WALL</b></div>
     <div class="tagline">CLOSE QUARTERS BREACH</div>
     <button class="tab on" data-tab="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>PLAY</button>
-    <button class="tab" data-tab="party"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.6c2.6.2 4.3 1.9 4.8 4.9"/></svg>PARTY</button>
+    <button class="tab" data-tab="mp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg>MULTIPLAYER</button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.6c2.6.2 4.3 1.9 4.8 4.9"/></svg>PARTY</button>
     <button class="tab" data-tab="ops"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/></svg>OPERATORS</button>
     <button class="tab" data-tab="load"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h13l3-2h2v4h-2l-1 1H9l-1 5H5l1-5H3z"/></svg>LOADOUT</button>
     <button class="tab" data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>SETTINGS</button>
@@ -2580,7 +2581,8 @@ function renderPane(){const p=$('pane');p.innerHTML='';const w=el('div','pane');
       w.append(el('div','label','MATCH LENGTH'),seg([[3,'BEST OF 3'],[5,'BEST OF 5'],[7,'BEST OF 7']],SET.rounds,v=>{SET.rounds=v;saveSet()}))}
     const sq=el('p','note',`Squad: ${OPS[SET.op].name} (you)`+SET.party.filter(Boolean).map(m=>' · '+OPS[m.op].name+' (AI)').join(''));w.append(sq);
     const st=el('button','start','START MATCH');st.onclick=()=>{SFX.ui();initAudio();startMatch();if(SET.mode!=='assault')play()};w.append(st)}
-  else if(TAB==='party'){w.append(el('h1','h1','Party'),partyCard(),el('p','sub','A full five-person squad, like the real thing. Empty slots can be filled with AI squadmates who follow your path, fight alongside you and push on if you go down.'));
+  else if(TAB==='mp'){mpPane(w)}
+  else if(TAB==='party'){w.append(el('h1','h1','Party'),el('p','sub','A full five-person squad, like the real thing. Empty slots can be filled with AI squadmates who follow your path, fight alongside you and push on if you go down.'));
     const s=el('div','slots');const me=el('div','card slot');me.append(el('span','tag you','YOU · LEADER'));const nm=el('input');nm.value=SET.name;nm.maxLength=16;nm.setAttribute('aria-label','Your name');nm.oninput=()=>{SET.name=nm.value.trim()||'You';saveSet()};
     const mi=el('div','who');mi.innerHTML=opIcon(SET.op,'pi');mi.append(OPS[SET.op].name);me.append(nm,mi,el('p','note',OPS[SET.op].role));const r0=el('div','row');const rd=el('div','ready','READY');r0.append(rd);me.append(r0);s.append(me);
     SET.party.forEach((m,i)=>{if(!m){const e=el('button','card slot empty','+ ADD AI SQUADMATE');e.onclick=()=>{const free=OP_KEYS.find(k=>k!==SET.op&&!SET.party.some(x=>x&&x.op===k))||'slate';SET.party[i]={bot:true,op:free};saveSet();SFX.ui();renderPane()};s.append(e);return}
@@ -3254,30 +3256,51 @@ async function wakeServer(S){if(!S.cloud)return true;const t0=Date.now();
 /* is the game shown inside another site's frame (such sites usually block mouse lock; edge turning covers it) */
 const EMBEDDED=(()=>{try{return window.top!==window.self}catch(e){return true}})();
 function lockBlockedHere(){}
-function partyConnect(join){const S=serverHost();if(!S){PARTY.status='needs-server';if(TAB==='party')renderPane();return}
-  if(PARTY.busy)return;PARTY.busy=true;PARTY.status=S.cloud?'waking':'connecting';if(TAB==='party')renderPane();
-  wakeServer(S).then(ok=>{if(!ok){PARTY.busy=false;PARTY.status='down';if(TAB==='party')renderPane();return}partyOpen(S,join)})}
+function partyConnect(join){const S=serverHost();if(!S){PARTY.status='needs-server';mpRefresh();return}
+  if(PARTY.busy)return;PARTY.busy=true;PARTY.status=S.cloud?'waking':'connecting';mpRefresh();
+  wakeServer(S).then(ok=>{if(!ok){PARTY.busy=false;PARTY.status='down';mpRefresh();return}partyOpen(S,join)})}
 function partyOpen(S,join){try{
-    const ws=new WebSocket((S.sec?'wss://':'ws://')+S.host+'/cw');PARTY.ws=ws;PARTY.status='connecting';if(TAB==='party')renderPane();
-    ws.onopen=()=>{PARTY.busy=false;PARTY.online=true;PARTY.status='online';ws.send(JSON.stringify({t:'party',code:join||partyCode(),name:SET.name||'Player'}));if(TAB==='party')renderPane()};
-    ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.t==='party'){PARTY.members=m.members||[];PARTY.code=m.code;PARTY.public=!!m.public;PARTY.settings=m.settings;if(TAB==='party'&&!running)renderPane()}
-      if(m.t==='kicked'){toast('You were removed from the lobby');PARTY.members=[]}if(m.t==='busy')toast('That lobby is in a match right now');
-      if(m.t==='list'){const j=JSON.stringify(m.parties);if(j!==PARTY._lj){PARTY._lj=j;PARTY.list=m.parties||[];if(TAB==='party'&&!running)renderPane()}}
+    const ws=new WebSocket((S.sec?'wss://':'ws://')+S.host+'/cw');PARTY.ws=ws;PARTY.status='connecting';mpRefresh();
+    ws.onopen=()=>{PARTY.busy=false;PARTY.online=true;PARTY.status='online';ws.send(JSON.stringify({t:'party',code:join||partyCode(),name:SET.name||'Player'}));mpRefresh()};
+    ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.t==='party'){PARTY.members=m.members||[];PARTY.code=m.code;PARTY.public=!!m.public;PARTY.settings=m.settings;mpRefresh()}
+      if(m.t==='kicked'){toast('You were removed from the lobby');PARTY.members=[];ws.send(JSON.stringify({t:'create'}))}if(m.t==='busy')toast('That lobby is in a match right now');
+      if(m.t==='list'){PARTY.onlineN=m.online||PARTY.onlineN;const j=JSON.stringify(m.parties)+'|'+m.online;if(j!==PARTY._lj){PARTY._lj=j;PARTY.list=m.parties||[];mpRefresh()}}
       if(m.t==='full'){toast('That party is full')}if(self.NETG&&NETG.onMsg)NETG.onMsg(m)};
     ws.onclose=()=>{const never=!PARTY.online&&PARTY.busy;PARTY.busy=false;PARTY.online=false;PARTY.status=never?'down':'offline';PARTY.members=[];PARTY._asked=false;clearInterval(PARTY.listT);
-      if(self.NETG&&NETG.active){NETG.active=false;toMenu();TAB='party';toast('Lost connection to the CROSSWALL server')}
-      if(TAB==='party')renderPane()};
-    clearInterval(PARTY.listT);PARTY.listT=setInterval(()=>{if(ws.readyState===1&&TAB==='party'&&!running)ws.send(JSON.stringify({t:'list'}))},3000);
-  }catch(e){PARTY.busy=false;PARTY.status='down';if(TAB==='party')renderPane()}}
-function partyCard(){const c=el('div','card');c.style.marginBottom='14px';c.append(el('h3',null,'ONLINE · CUSTOM MATCH'));
-  const st=PARTY.online?`Online · ${PARTY.members.length}/12 in lobby`:({'needs-server':'Online play needs the CROSSWALL server (run it on a PC and open the game from it).',
-    waking:'Waking up the online server… the first connection after a quiet spell can take up to a minute.',
-    connecting:'Connecting…',down:'Could not reach the online server. Check your internet connection and press GO ONLINE again.'})[PARTY.status]||'Offline';
-  c.append(el('p','sub',st));const row=el('div','seg');const code=el('button','on','CODE  '+(PARTY.code||partyCode()));code.onclick=()=>{try{navigator.clipboard.writeText(PARTY.code||partyCode());toast('Party code copied')}catch(e){}};
-  const inp=document.createElement('input');inp.placeholder='Friend\'s code';inp.maxLength=6;inp.className='pin';const jb=el('button',null,'JOIN');jb.onclick=()=>{SFX.ui();partyJoin(inp.value.trim().toUpperCase())};
-  const hb=el('button',null,PARTY.online?'CONNECTED':PARTY.busy?'CONNECTING…':'GO ONLINE');hb.onclick=()=>{SFX.ui();if(!PARTY.online)partyConnect()};row.append(code,inp,jb,hb);c.append(row);
-  if(!PARTY.online)return c;
+      if(self.NETG&&NETG.active){NETG.active=false;toMenu();TAB='mp';toast('Lost connection to the CROSSWALL server')}
+      mpRefresh()};
+    clearInterval(PARTY.listT);PARTY.listT=setInterval(()=>{if(ws.readyState===1&&TAB==='mp'&&!running)ws.send(JSON.stringify({t:'list'}))},3000);
+  }catch(e){PARTY.busy=false;PARTY.status='down';mpRefresh()}}
+/* MULTIPLAYER tab: name, server browser (every open lobby on the server, join with one click), your lobby */
+function mpRefresh(){if(TAB!=='mp'||running)return;const a=document.activeElement,pn=$('pane');if(a&&a.tagName==='INPUT'&&pn.contains(a))return;const y=pn.scrollTop;renderPane();pn.scrollTop=y}
+function mpPane(w){
+  if(!SET.name||SET.name==='You'||SET.name==='Player'){SET.name='Player'+Math.floor(1000+Math.random()*9000);saveSet()}
+  if(!PARTY.online&&!PARTY.busy&&!PARTY.triedAuto){PARTY.triedAuto=true;setTimeout(()=>partyConnect(),0)}
+  w.append(el('h1','h1','Multiplayer'));
+  const top=el('div','mptop');const nm=document.createElement('input');nm.className='mpname';nm.value=SET.name||'Player';nm.maxLength=16;nm.setAttribute('aria-label','Your name');
+  const saveName=()=>{const v=nm.value.trim()||'Player';if(v===SET.name)return;SET.name=v;saveSet();if(PARTY.ws&&PARTY.ws.readyState===1)PARTY.ws.send(JSON.stringify({t:'name',name:v}));toast('Name changed to '+v)};
+  nm.onchange=saveName;nm.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')nm.blur()};
+  const st=PARTY.online?`● ONLINE · ${PARTY.onlineN||1} on the server`:({'needs-server':'Online play needs the CROSSWALL server.',waking:'Waking up the online server… (up to a minute after a quiet spell)',connecting:'Connecting…',down:'Could not reach the online server.'})[PARTY.status]||'Offline';
+  const sb=el('span','mpstat'+(PARTY.online?' on':''),st);top.append(el('span','mplab','YOUR NAME'),nm,sb);
+  if(!PARTY.online){const go=el('button','mpgo',PARTY.busy?'CONNECTING…':'GO ONLINE');go.disabled=!!PARTY.busy;go.onclick=()=>{SFX.ui();partyConnect()};top.append(go)}
+  w.append(top);if(!PARTY.online)return;
+  /* server browser */
+  const br=el('div','card');br.style.marginBottom='14px';br.append(el('h3',null,'SERVER BROWSER · OPEN LOBBIES'));
+  const others=PARTY.list.filter(x=>x.code!==PARTY.code);
+  if(!others.length)br.append(el('p','sub','No other lobbies are open right now. Your own lobby is listed for everyone else, so friends can join you from here.'));
+  others.forEach(x=>{const r=el('div','mprow');r.append(el('span','mpn',x.host+'\'s lobby'),el('span','mpc',`${x.n}/${x.max} players`),el('span','mpc'+(x.playing?' busy':''),x.playing?'IN MATCH':'IN LOBBY'));
+    const j=el('button','on',x.playing?'IN MATCH':x.n>=x.max?'FULL':'JOIN');j.disabled=x.playing||x.n>=x.max;j.onclick=()=>{SFX.ui();partyJoin(x.code)};r.append(j);br.append(r)});
+  const tools=el('div','seg');tools.style.marginTop='10px';const rf=el('button',null,'REFRESH');rf.onclick=()=>{SFX.ui();PARTY.ws.send(JSON.stringify({t:'list'}))};
+  const cr=el('button',null,'NEW LOBBY');cr.onclick=()=>{SFX.ui();PARTY.ws.send(JSON.stringify({t:'create'}))};
+  const inp=document.createElement('input');inp.placeholder='Code (optional)';inp.maxLength=6;inp.className='pin';inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')jb.click()};const jb=el('button',null,'JOIN CODE');jb.onclick=()=>{SFX.ui();partyJoin(inp.value.trim().toUpperCase())};
+  tools.append(rf,cr,inp,jb);br.append(tools);w.append(br);
+  w.append(partyCard());
+  if(PARTY.ws&&PARTY.ws.readyState===1&&!PARTY._asked){PARTY._asked=true;PARTY.ws.send(JSON.stringify({t:'list'}))}}
+function partyCard(){const c=el('div','card');c.style.marginBottom='14px';
   const me=NETG.me,host=me&&me===NETG.host,S=PARTY.settings||{rounds:5,prep:45,action:180,secure:8,swap:'round'};
+  const hostName=(PARTY.members.find(m=>m.id===NETG.host)||{}).name||'';
+  c.append(el('h3',null,`YOUR LOBBY${hostName?' · '+hostName.toUpperCase()+'\'S':''} · ${PARTY.members.length}/12`));
+  const cd=el('p','sub',`${PARTY.public?'Listed in the server browser, anyone can join.':'Private: only people with the code can join.'} Code ${PARTY.code||'—'} (click to copy).`);cd.style.cursor='pointer';cd.onclick=()=>{try{navigator.clipboard.writeText(PARTY.code||'');toast('Lobby code copied')}catch(e){}};c.append(cd);
   /* teams, like a custom-game lobby: up to six a side, switch yourself, the host can move or remove anyone */
   const teams=el('div','lteams');['A','B'].forEach(T=>{const col=el('div','lteam '+(T==='A'?'ta':'tb'));const list=PARTY.members.filter(m=>m.team===T);
     col.append(el('div','lthead',`TEAM ${T}  ·  ${list.length}/6`));
@@ -3292,13 +3315,11 @@ function partyCard(){const c=el('div','card');c.style.marginBottom='14px';c.appe
   const mm=v=>`${Math.floor(v/60)}:${String(v%60).padStart(2,'0')}`;
   opt('ROUNDS (BEST OF)','rounds',[1,3,5,7,9]);opt('PREP PHASE','prep',[15,30,45,60,90],v=>v+'s');opt('ACTION PHASE','action',[120,180,240,300],mm);
   opt('TIME TO SECURE','secure',[5,8,12],v=>v+'s');opt('SIDE SWAP','swap',['round','half'],v=>v==='round'?'EVERY ROUND':'AT HALFTIME');
-  const pr=el('div','seg');pr.style.marginTop='10px';const pb=el('button',PARTY.public?'on':'',PARTY.public?'PUBLIC · ANYONE CAN JOIN':'PRIVATE · CODE ONLY');pb.disabled=!host;pb.onclick=()=>{SFX.ui();NETG.send({t:'public',v:!PARTY.public})};pr.append(pb);c.append(pr);
+  const pr=el('div','seg');pr.style.marginTop='10px';const pb=el('button',PARTY.public?'on':'',PARTY.public?'PUBLIC · IN SERVER BROWSER':'PRIVATE · CODE ONLY');pb.disabled=!host;pb.onclick=()=>{SFX.ui();NETG.send({t:'public',v:!PARTY.public})};pr.append(pb);c.append(pr);
   const both=PARTY.members.some(m=>m.team==='A')&&PARTY.members.some(m=>m.team==='B');
   if(host){const sb=el('button','bigb',both?'START MATCH':'NEED A PLAYER ON EACH TEAM');sb.disabled=!both;sb.style.marginTop='12px';sb.onclick=()=>{SFX.ui();initAudio();NETG.send({t:'start'})};c.append(sb)}
   else c.append(el('p','sub','The host sets up teams and settings, then starts the match.'));
-  c.append(el('div','label','PUBLIC LOBBIES'));if(!PARTY.list.length)c.append(el('p','sub','No public lobbies on this server right now.'));
-  PARTY.list.forEach(p=>{const r=el('div','seg');const t=el('button',null,`${p.host}'s lobby · ${p.n}/${p.max}${p.playing?' · IN MATCH':''}`);t.disabled=true;const j=el('button','on','JOIN');j.disabled=p.playing||p.n>=p.max;j.onclick=()=>{SFX.ui();partyJoin(p.code)};r.append(t,j);c.append(r)});
-  if(PARTY.ws&&PARTY.ws.readyState===1&&!PARTY._asked){PARTY._asked=true;PARTY.ws.send(JSON.stringify({t:'list'}))}
+  if(PARTY.members.length>1){const lv=el('button',null,'LEAVE LOBBY');lv.style.marginTop='10px';lv.onclick=()=>{SFX.ui();PARTY.ws.send(JSON.stringify({t:'create'}))};c.append(lv)}
   return c}
 function partyJoin(code){if(!code)return;if(PARTY.ws&&PARTY.ws.readyState===1){PARTY.ws.send(JSON.stringify({t:'party',code,name:SET.name||'Player'}))}else partyConnect(code)}
 
@@ -3376,7 +3397,7 @@ function netRoundEnd(m){const won=m.winnerTeam===NET.myTeam,ot=NET.myTeam==='A'?
     const r=$('reStats');r.innerHTML='';[['Score',`${SCORE.atk} – ${SCORE.def}`],['Round',`${m.round} of ${NET.rounds||'?'}`],['Next','Intermission starting']].forEach(([a,b])=>{const s=document.createElement('span');s.textContent=a;const v=document.createElement('b');v.textContent=b;r.append(s,v)});
     $('reOps').innerHTML='';$('reNext').textContent='WAITING FOR NEXT ROUND';$('reNext').onclick=()=>{};$('roundEnd').classList.remove('hide')},1200)}
 function netMatchEnd(m){running=false;document.exitPointerLock&&document.exitPointerLock();$('pause').classList.add('hide');const won=m.winnerTeam&&m.winnerTeam===NET.myTeam;$('reBanner').textContent=m.winnerTeam?(won?'MATCH WON':'MATCH LOST'):'MATCH DRAWN';$('reBanner').className='banner '+(won?'win':'lose');$('reWhy').textContent=m.why||'';
-  $('reNext').textContent='BACK TO LOBBY';$('reNext').onclick=()=>{$('roundEnd').classList.add('hide');toMenu();TAB='party';renderPane()};$('inter').classList.add('hide');$('roundEnd').classList.remove('hide')}
+  $('reNext').textContent='BACK TO LOBBY';$('reNext').onclick=()=>{$('roundEnd').classList.add('hide');toMenu();TAB='mp';renderPane()};$('inter').classList.add('hide');$('roundEnd').classList.remove('hide')}
 
 /* ================================================================ SKY, LIGHT, BOOT */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(450,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
