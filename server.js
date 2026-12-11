@@ -107,7 +107,7 @@ function join(c, code) {
   if (p && p.match) { send(c, { t: 'busy' }); return; }
   if (p && p.members.length >= MAXTEAM * 2) { send(c, { t: 'full' }); return; }
   leaveParty(c);
-  if (!p) { p = { code, host: null, members: [], public: false, rounds: 5, prep: 45, action: 180, secure: 8, swap: 'round', match: null }; parties.set(code, p); }
+  if (!p) { p = { code, host: null, members: [], public: true, rounds: 5, prep: 45, action: 180, secure: 8, swap: 'round', match: null }; parties.set(code, p); }
   const a = p.members.filter(x => x.team === 'A').length; c.team = a <= p.members.length - a ? 'A' : 'B';
   p.members.push(c); c.party = p; if (!p.host) p.host = c;
   log(c.name + ' joined lobby ' + code + ' (' + p.members.length + ' in lobby)');
@@ -131,8 +131,11 @@ function onMsg(c, s) {
       const code = clean(str(m, 'code'), 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
       join(c, code.length >= 3 ? code : randCode()); break; }
     case 'list': {
-      const list = []; for (const x of parties.values()) if (x.public && x.host) list.push({ code: x.code, host: x.host.name, n: x.members.length, max: MAXTEAM * 2, playing: !!x.match });
-      send(c, { t: 'list', parties: list }); break; }
+      const list = []; for (const x of parties.values()) if (x.public && x.host) list.push({ code: x.code, host: x.host.name, n: x.members.length, max: MAXTEAM * 2, playing: !!x.match, rounds: x.rounds });
+      list.sort((a, b) => (a.playing - b.playing) || (b.n - a.n));
+      send(c, { t: 'list', parties: list.slice(0, 60), online: clients.size, lobbies: parties.size }); break; }
+    case 'name': { const nm = clean(str(m, 'name'), 16); if (nm.length) { c.name = nm; if (p) pushParty(p); } break; }
+    case 'create': join(c, randCode()); break;
     case 'team': {
       if (!p || mt) break; let tg = c; const id = str(m, 'id');
       if (id && id !== c.id) { if (p.host !== c) break; tg = p.members.find(x => x.id === id); if (!tg) break; }
