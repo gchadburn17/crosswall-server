@@ -156,7 +156,9 @@ function onMsg(c, s) {
       c.entry = Math.max(0, Math.min(2, Math.trunc(num(pk, 'entry', 0)))); c.site = Math.max(0, Math.min(3, Math.trunc(num(pk, 'site', 0))));
       const op = clean(str(pk, 'op'), 20).replace(/[^A-Za-z0-9]/g, ''); c.op = op.length ? op : null; c.ready = true;
       if (mt.players.every(x => x.ready)) startRound(p); break; }
-    case 'st': case 'shot': case 'w': {
+    case 'st': {   // keep only the latest position; the bundler below sends it out every 0.1 s
+      if (!mt || !c.inMatch || mt.state === 'inter') break; delete m.t; m.id = c.id; c.st = JSON.stringify(m); break; }
+    case 'shot': case 'w': {
       if (!mt || !c.inMatch || mt.state === 'inter') break; const f = withId(s, c.id); if (f) castFrame(mt, f, c, str(m, 't') === 'st'); break; }
     case 'hit': {
       if (!live || !c.alive) break; const tg = mt.players.find(x => x.id === str(m, 'to')); if (!tg || !tg.alive || tg.team === c.team) break;
@@ -223,6 +225,16 @@ function matchDrop(p, c) {
 }
 
 let last = Date.now(), pingT = 0;
+/* position bundler: one message per player per 0.1 s holding everyone else's latest position */
+setInterval(() => {
+  for (const p of parties.values()) {
+    const mt = p.match; if (!mt) continue;
+    const fresh = mt.players.filter(x => x.st); if (!fresh.length) continue;
+    for (const r of mt.players) { const a = fresh.filter(x => x !== r).map(x => x.st); if (a.length) enq(r, textFrame('{"t":"sts","a":[' + a.join(',') + ']}'), true); }
+    for (const x of fresh) x.st = null;
+  }
+}, 100);
+
 setInterval(() => {
   const now = Date.now(), dt = (now - last) / 1000; last = now;
   try {
