@@ -85,6 +85,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .lname{flex:1;font:700 14px var(--hf);letter-spacing:1px;color:#e8edf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lbtn{min-height:28px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.05);color:var(--dim);font:700 11px var(--hf);letter-spacing:1px;cursor:pointer}.lbtn.x{color:#ff7a6a}
 .mptop{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.22)}.mplab{font:700 11px var(--hf);letter-spacing:2px;opacity:.7}.mpname{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.3);color:#fff;font:700 16px var(--hf);width:220px}.mpstat{font:700 12px var(--hf);letter-spacing:1px;opacity:.75;flex:1}.mpstat.on{color:#7be08a;opacity:1}.mpgo{min-height:40px}.mprow{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:6px 0;background:rgba(0,0,0,.18)}.mpn{flex:1;font:700 15px var(--hf)}.mpc{font:600 12px var(--hf);opacity:.75;min-width:90px}.mpc.busy{color:#ffb347}
+#chat{position:fixed;left:16px;bottom:170px;width:min(440px,62vw);z-index:65;pointer-events:none;font:600 14px var(--hf)}#chat .cl{background:rgba(0,0,0,.5);padding:4px 9px;border-radius:6px;margin-top:3px;color:#eee;text-shadow:0 1px 2px #000;transition:opacity .8s;word-wrap:break-word}#chat .cl.old{opacity:0}#chat.open .cl.old{opacity:1}#chat .cn.a,.llog .cn.a{color:#6fb6ff}#chat .cn.b,.llog .cn.b{color:#ff9a6f}#chatIn{display:none;pointer-events:auto;width:100%;box-sizing:border-box;margin-top:6px;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.75);color:#fff;font:600 14px var(--hf)}#chat.open #chatIn{display:block}.lchat{margin-top:14px}.llog{height:120px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:6px 9px;background:rgba(0,0,0,.25);font:600 13px var(--hf);margin-bottom:6px}.llog .cl{margin:2px 0}.lchatin{flex:1;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.3);color:#fff;font:600 14px var(--hf)}
+.pane .bigb{display:block;width:100%;min-height:50px;border:0;border-radius:12px;cursor:pointer;font:700 19px var(--hf);letter-spacing:2px;background:var(--acc);color:#1b1305}.pane .bigb:disabled{opacity:.45;cursor:default}.mprow button,.mpgo,.pane .card>button:not(.bigb){min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);cursor:pointer;font:700 15px var(--hf);letter-spacing:1px;color:var(--dim)}.mprow button.on,.mpgo{background:var(--acc);color:#1b1305;border-color:transparent}.mprow button:disabled{opacity:.45;cursor:default}
 .pin{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.25);color:#fff;font:700 16px var(--hf);letter-spacing:2px;width:150px;text-transform:uppercase}
 .optics{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;max-width:760px}
 .opt{display:flex;flex-direction:column;gap:6px;align-items:stretch;padding:6px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);cursor:pointer;color:var(--dim);font:700 13px var(--hf);letter-spacing:1px}
@@ -2605,7 +2607,7 @@ function renderPane(){const p=$('pane');p.innerHTML='';const w=el('div','pane');
     brow(SET.primary,'BARREL · '+GUNS[SET.primary].short);const sk=(OPS[SET.op]||{}).secondary||'pistol';brow(sk,'SIDEARM BARREL · '+GUNS[sk].short)}
   else if(TAB==='set'){w.append(el('h1','h1','Settings'));const c=el('div','card');settingsInto(c,true);w.append(c)}
   else if(TAB==='keys'){w.append(el('h1','h1','Controls'));const k=el('div','keys');[['Move','W A S D'],['Sprint','Shift'],['Crouch (toggle)','C · hold Ctrl'],['Prone (toggle)','Z'],['Vault','Space'],['Lean (toggle)','Q / E'],['Fire / aim','Mouse 1 / 2'],['Reload','R'],['Primary / pistol','1 / 2 · Wheel'],
-      ['Fire mode','B'],['Melee (breaks walls)','V'],['Operator gadget','G'],['Place another charge (Slate)','Shift + G'],['Put detonator away','1 / Click'],['Breach charge (Halden)','H'],['Inspect weapon','I'],['Fullscreen','F'],['Drone: mark / exit','Click / E'],['Pause','Esc / P']].forEach(([a,b])=>{const d=el('div');d.append(el('span',null,a),el('kbd',null,b));k.append(d)});w.append(k)}}
+      ['Fire mode','B'],['Melee (breaks walls)','V'],['Operator gadget','G'],['Place another charge (Slate)','Shift + G'],['Put detonator away','1 / Click'],['Breach charge (Halden)','H'],['Inspect weapon','I'],['Fullscreen','F'],['Drone: mark / exit','Click / E'],['Pause','Esc / P'],['Chat (online)','T']].forEach(([a,b])=>{const d=el('div');d.append(el('span',null,a),el('kbd',null,b));k.append(d)});w.append(k)}}
 function settingsInto(c,full){{const r=el('div','srow perf');r.append(el('span',null,'Performance mode'));r.append(seg([[0,'OFF'],[1,'LIGHT · 720p'],[2,'MAX · 720p']],perfLvl(),v=>{SET.perfLvl=v;DYN.scale=DYN.cap=1;DYN.autoPerf=false;saveSet();applyQuality();tip(['Performance mode off','Light performance: 720p, soft shadows, less grass, no AO','Max performance: 720p, no shadows, grass, blur or AO'][v],1.8)}));c.append(r)}
   {const r=el('div','srow');r.append(el('span',null,'Shadows'));r.append(seg([[0,'OFF'],[1,'LOW'],[2,'HIGH']],shadowQ(),v=>{SET.shadowQ=v;SET.shadows=v>0;saveSet();applyQuality()}));c.append(r)}
   {const r=el('div','srow');r.append(el('span',null,'Grass'));r.append(seg([[0,'OFF'],[1,'LOW'],[2,'HIGH']],grassQ(),v=>{SET.grassQ=v;SET.grass=v>0;saveSet();applyQuality()}));c.append(r)}
@@ -2660,13 +2662,14 @@ let MX=-1,MY=-1;addEventListener('mousemove',e=>{MX=e.clientX;MY=e.clientY;if(!r
   if(DRONE.active){DRONE.yaw-=e.movementX*k;DRONE.pitch=clamp(DRONE.pitch-e.movementY*k,-1.2,1);return}
   P.yaw-=e.movementX*k;P.pitch=clamp(P.pitch-e.movementY*k,-1.5,1.5);G.sway.x+=e.movementX*.0006;G.sway.y+=e.movementY*.0006});
 addEventListener('click',()=>{if(running&&!locked)tryLock()});
-addEventListener('keydown',e=>{if(running&&!locked&&e.code!=='Escape'&&!e.repeat)tryLock()},true);   // any real key press is also a gesture the browser accepts   // click is the gesture every browser accepts for pointer lock
+addEventListener('keydown',e=>{if(running&&!locked&&e.code!=='Escape'&&!e.repeat&&!(self.CHAT&&CHAT.open)&&!(e.target&&e.target.tagName==='INPUT'))tryLock()},true);   // any real key press is also a gesture the browser accepts   // click is the gesture every browser accepts for pointer lock
 addEventListener('mousedown',e=>{if(!running)return;if(!locked){tryLock();if(!lockErr)return}   // first click only grabs the mouse
   if(DRONE.active){if(e.button===0)droneMark();return}if(!P.alive){if(SPEC.on&&e.button===0){SPEC.i++;SFX.ui()}return}if(GV.hold&&e.button===0){endGV(true);return}if(GV.type&&!GV.hold)return;if(e.button===0){mouseL=true;G.triggerUp=true;fire()}if(e.button===2)mouseR=!mouseR});   // right click toggles aim
 addEventListener('mouseup',e=>{if(e.button===0){mouseL=false;G.triggerUp=true}});
 addEventListener('contextmenu',e=>e.preventDefault());
 let wheelT=0;addEventListener('wheel',e=>{if(!running||DRONE.active||!P.alive||GV.type||Math.abs(e.deltaY)<1)return;const n=performance.now();if(n-wheelT<300)return;wheelT=n;equip(G.slot===0?1:0)},{passive:true});
 addEventListener('keydown',e=>{if(!running){return}
+  if(e.code==='KeyT'&&!e.repeat&&self.NETG&&NETG.active&&!CHAT.open){e.preventDefault();chatOpen();return}
   if(e.code==='KeyP'||(e.code==='Escape'&&!locked)){pause();return}keys[e.code]=true;
   if(['Space','ControlLeft','ControlRight','Tab'].includes(e.code))e.preventDefault();
   if(e.repeat)return;
@@ -3268,7 +3271,7 @@ function partyOpen(S,join){try{
     ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.t==='party'){PARTY.members=m.members||[];PARTY.code=m.code;PARTY.public=!!m.public;PARTY.settings=m.settings;mpRefresh()}
       if(m.t==='kicked'){toast('You were removed from the lobby');PARTY.members=[];ws.send(JSON.stringify({t:'create'}))}if(m.t==='busy')toast('That lobby is in a match right now');
       if(m.t==='list'){PARTY.onlineN=m.online||PARTY.onlineN;const j=JSON.stringify(m.parties)+'|'+m.online;if(j!==PARTY._lj){PARTY._lj=j;PARTY.list=m.parties||[];mpRefresh()}}
-      if(m.t==='full'){toast('That party is full')}if(self.NETG&&NETG.onMsg)NETG.onMsg(m)};
+      if(m.t==='full'){toast('That party is full')}if(m.t==='chat'){chatAdd(m);return}if(self.NETG&&NETG.onMsg)NETG.onMsg(m)};
     ws.onclose=()=>{const never=!PARTY.online&&PARTY.busy;PARTY.busy=false;PARTY.online=false;PARTY.status=never?'down':'offline';PARTY.members=[];PARTY._asked=false;clearInterval(PARTY.listT);
       if(self.NETG&&NETG.active){NETG.active=false;toMenu();TAB='mp';toast('Lost connection to the CROSSWALL server')}
       mpRefresh()};
@@ -3322,8 +3325,24 @@ function partyCard(){const c=el('div','card');c.style.marginBottom='14px';
   const both=PARTY.members.some(m=>m.team==='A')&&PARTY.members.some(m=>m.team==='B');
   if(host){const sb=el('button','bigb',both?'START MATCH':'NEED A PLAYER ON EACH TEAM');sb.disabled=!both;sb.style.marginTop='12px';sb.onclick=()=>{SFX.ui();initAudio();NETG.send({t:'start'})};c.append(sb)}
   else c.append(el('p','sub','The host sets up teams and settings, then starts the match.'));
+  c.append(lobbyChat());
   if(PARTY.members.length>1){const lv=el('button',null,'LEAVE LOBBY');lv.style.marginTop='10px';lv.onclick=()=>{SFX.ui();PARTY.ws.send(JSON.stringify({t:'create'}))};c.append(lv)}
   return c}
+/* ---------- chat: T in an online match, or the box in the lobby. Lines fade after a while; opening chat shows them again */
+const CHAT={open:false,lines:[]};
+function chatEl(){let c=$('chat');if(!c){c=document.createElement('div');c.id='chat';const inp=document.createElement('input');inp.id='chatIn';inp.maxLength=120;inp.placeholder='Say something…  Enter sends · Esc cancels';
+    inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){chatSend(inp.value);chatClose()}else if(e.key==='Escape'){e.preventDefault();chatClose()}});inp.addEventListener('keyup',e=>e.stopPropagation());
+    c.append(inp);document.body.append(c)}return c}
+function chatSend(v){v=String(v||'').trim();if(v&&PARTY.ws&&PARTY.ws.readyState===1)PARTY.ws.send(JSON.stringify({t:'chat',text:v}))}
+function chatOpen(){if(!PARTY.online)return;const c=chatEl(),i=$('chatIn');for(const k in keys)if(k!=='KeyZ_t'&&k!=='KeyC_t')keys[k]=false;mouseL=mouseR=false;CHAT.open=true;c.classList.add('open');i.value='';setTimeout(()=>i.focus(),0)}
+function chatClose(){CHAT.open=false;const c=chatEl();$('chatIn').blur();c.classList.remove('open')}
+function chatLine(m){const mine=(PARTY.members.find(x=>x.id===NETG.me)||{}).team||NETG.myTeam,d=el('div','cl');d.append(el('span','cn '+(m.team===mine?'a':'b'),(m.name||'Player')+': '),document.createTextNode(m.text||''));return d}
+function chatAdd(m){CHAT.lines.push(m);if(CHAT.lines.length>40)CHAT.lines.shift();
+  const lg=$('lobbyLog');if(lg){lg.append(chatLine(m));lg.scrollTop=1e6}
+  if(PHASE==='menu')return;const c=chatEl(),d=chatLine(m);c.insertBefore(d,$('chatIn'));while(c.querySelectorAll('.cl').length>8)c.querySelector('.cl').remove();setTimeout(()=>d.classList.add('old'),10000)}
+function lobbyChat(){const box=el('div','lchat');const lg=el('div','llog');lg.id='lobbyLog';CHAT.lines.slice(-30).forEach(m=>lg.append(chatLine(m)));
+  const row=el('div','seg');const inp=document.createElement('input');inp.className='lchatin';inp.maxLength=120;inp.placeholder='Chat with your lobby…';const sb=el('button',null,'SEND');
+  const go=()=>{chatSend(inp.value);inp.value='';inp.focus()};inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')go()};sb.onclick=go;row.append(inp,sb);box.append(el('div','label','LOBBY CHAT'),lg,row);setTimeout(()=>{lg.scrollTop=1e6},0);return box}
 function partyJoin(code){if(!code)return;if(PARTY.ws&&PARTY.ws.readyState===1){PARTY.ws.send(JSON.stringify({t:'party',code,name:SET.name||'Player'}))}else partyConnect(code)}
 
 /* ================================================================ ONLINE CUSTOM MATCHES (needs the CROSSWALL server)
@@ -3365,7 +3384,10 @@ function netReady(){saveSet();NET.waiting=true;const atk=NET.side==='atk';
 function netSpot(id){const side=NET.sideOf[id],same=Object.keys(NET.sideOf).filter(k=>NET.sideOf[k]===side).sort(),idx=same.indexOf(id);
   if(side==='def'){const sp=DEF_SPOTS[idx%DEF_SPOTS.length];return {p:sp[1].clone(),yaw:sp[2]}}
   const e=ENTRIES[(NET.entries||{})[id]||0],f=V3(-Math.sin(e.yaw),0,-Math.cos(e.yaw)),r=V3(f.z,0,-f.x),k=Object.keys(NET.sideOf).filter(x=>NET.sideOf[x]==='atk'&&(NET.entries||{})[x]===(NET.entries||{})[id]).sort().indexOf(id);
-  const p=e.p.clone().addScaledVector(r,(k%3-1)*1.4).addScaledVector(f,-Math.floor(k/3)*1.4);return {p,yaw:Math.atan2(f.x,f.z)}}
+  /* side by side across the entry (never behind it, where the fence is); a spot with a wall or fence in between falls back toward the entry */
+  let off=[0,1,-1,2,-2,3,-3][Math.max(0,k)%7]*.95,p=e.p.clone().addScaledVector(r,off);
+  for(let t=0;t<3&&off!==0;t++){if(!blocked(V3(e.p.x,1.1,e.p.z),V3(p.x,1.1,p.z)))break;off*=.5;if(t===2)off=0;p=e.p.clone().addScaledVector(r,off)}
+  return {p,yaw:Math.atan2(f.x,f.z)}}
 function netSpawnPuppets(){const mine=netSpot(NET.me);P.pos.copy(mine.p);P.yaw=mine.yaw+Math.PI;if(NET.side==='atk'){SPAWN.atk.copy(mine.p)}
   for(const id of Object.keys(NET.sideOf)){if(id===NET.me)continue;const side=NET.sideOf[id],pk=NET.picks[id]||{},sp=netSpot(id);
     const op=pk.op||(side==='def'?'bastion':'slate'),a=new Actor(side,sp.p,sp.yaw,{name:NET.names[id]||'Player',op,diff:1});a.remote=true;a.netId=id;a.revealed=true;a.hp=a.maxHp=999;ACTORS.push(a);NET.pups[id]=a}}
