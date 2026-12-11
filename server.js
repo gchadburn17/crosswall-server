@@ -136,6 +136,10 @@ function onMsg(c, s) {
       send(c, { t: 'list', parties: list.slice(0, 60), online: clients.size, lobbies: parties.size }); break; }
     case 'name': { const nm = clean(str(m, 'name'), 16); if (nm.length) { c.name = nm; if (p) pushParty(p); } break; }
     case 'create': join(c, randCode()); break;
+    case 'chat': {   // lobby and match chat, at most about two messages a second per player
+      if (!p) break; const now = Date.now(); if (now - (c.chatT || 0) < 450) break; c.chatT = now;
+      const text = clean(str(m, 'text'), 120); if (!text) break;
+      for (const x of p.members) send(x, { t: 'chat', id: c.id, name: c.name, team: c.team, text }); break; }
     case 'team': {
       if (!p || mt) break; let tg = c; const id = str(m, 'id');
       if (id && id !== c.id) { if (p.host !== c) break; tg = p.members.find(x => x.id === id); if (!tg) break; }
