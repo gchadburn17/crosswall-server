@@ -184,7 +184,7 @@ function startMatch(p) {
 function nextInter(p) {
   const m = p.match; m.round++; m.state = 'inter'; m.wait = INTER + 1.5;
   const sd = {}, names = {}, teams = {};
-  for (const x of m.players) { sd[x.id] = side(m, x); names[x.id] = x.name; teams[x.id] = x.team; x.ready = false; x.alive = false; x.inSite = false; x.entry = 0; x.site = 0; x.op = null; }
+  for (const x of m.players) { sd[x.id] = side(m, x); names[x.id] = x.name; teams[x.id] = x.team; x.ready = false; x.alive = false; x.inSite = false; x.st = null; x.entry = 0; x.site = 0; x.op = null; }
   cast(m, { t: 'inter', side: sd, names, teams, score: { A: m.scoreA, B: m.scoreB }, round: m.round, rounds: m.rounds, t2: INTER });
 }
 function startRound(p) {
@@ -213,7 +213,7 @@ function endRound(p, winSide, why) {
 }
 function endMatch(p, winner, why) {
   const m = p.match; cast(m, { t: 'matchEnd', winnerTeam: winner, why });
-  for (const x of m.players) { x.inMatch = false; x.alive = false; }
+  for (const x of m.players) { x.inMatch = false; x.alive = false; x.st = null; }
   p.match = null; log('lobby ' + p.code + ': match over. ' + why); pushParty(p);
 }
 function matchDrop(p, c) {
@@ -228,7 +228,7 @@ let last = Date.now(), pingT = 0;
 /* position bundler: one message per player per 0.1 s holding everyone else's latest position */
 setInterval(() => {
   for (const p of parties.values()) {
-    const mt = p.match; if (!mt) continue;
+    const mt = p.match; if (!mt || mt.state === 'inter') continue;
     const fresh = mt.players.filter(x => x.st); if (!fresh.length) continue;
     for (const r of mt.players) { const a = fresh.filter(x => x !== r).map(x => x.st); if (a.length) enq(r, textFrame('{"t":"sts","a":[' + a.join(',') + ']}'), true); }
     for (const x of fresh) x.st = null;
