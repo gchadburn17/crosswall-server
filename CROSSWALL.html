@@ -3251,8 +3251,13 @@ async function wakeServer(S){if(!S.cloud)return true;const t0=Date.now();
 {const S=serverHost();if(S&&S.cloud)fetch((S.sec?'https://':'http://')+S.host+'/health',{cache:'no-store'}).catch(()=>{})}   // start waking it as soon as the game opens
 /* a website that shows the game inside a frame usually blocks mouse lock: offer the game's own page, where it always works */
 const EMBEDDED=(()=>{try{return window.top!==window.self}catch(e){return true}})();
-if(EMBEDDED&&CW_SERVER){const a=document.createElement('a');a.id='fullTab';a.href='https://'+CW_SERVER.replace(/^https?:\/\//,'').replace(/\/.*$/,'')+'/';a.target='_blank';a.rel='noopener';
-  a.textContent='⤢ OPEN GAME IN ITS OWN TAB (mouse lock works there)';document.body.append(a)}
+const CW_PAGE=CW_SERVER?'https://'+CW_SERVER.replace(/^https?:\/\//,'').replace(/\/.*$/,'')+'/':'';
+const AS_FILE=location.protocol==='file:'&&!/[?#&]local\b/.test(location.href);   // add ?local to the address to stay on the file
+if((EMBEDDED||AS_FILE)&&CW_PAGE){const a=document.createElement('a');a.id='fullTab';a.href=CW_PAGE;a.target=EMBEDDED?'_blank':'_self';a.rel='noopener';
+  a.textContent=EMBEDDED?'⤢ OPEN GAME IN ITS OWN TAB (mouse lock works there)':'⤢ PLAY THE ONLINE VERSION';document.body.append(a)}
+/* opened as a file with internet: switch to the server's copy of the game (same game, always the newest, mouse lock and online work there) */
+if(AS_FILE&&CW_PAGE&&!EMBEDDED){const ac=new AbortController();setTimeout(()=>ac.abort(),9000);
+  fetch(CW_PAGE+'health',{cache:'no-store',signal:ac.signal}).then(r=>{if(r.ok&&PHASE==='menu'&&!running){toast('Opening the online version…');setTimeout(()=>{if(PHASE==='menu'&&!running)location.replace(CW_PAGE)},600)}}).catch(()=>{})}
 function partyConnect(join){const S=serverHost();if(!S){PARTY.status='needs-server';if(TAB==='party')renderPane();return}
   if(PARTY.busy)return;PARTY.busy=true;PARTY.status=S.cloud?'waking':'connecting';if(TAB==='party')renderPane();
   wakeServer(S).then(ok=>{if(!ok){PARTY.busy=false;PARTY.status='down';if(TAB==='party')renderPane();return}partyOpen(S,join)})}
