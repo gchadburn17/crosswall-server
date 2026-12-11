@@ -215,6 +215,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #fullTab{position:fixed;right:14px;bottom:14px;z-index:90;background:#e8b33a;color:#111;font:700 13px var(--hf);padding:10px 14px;border-radius:8px;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,.4)}
 #fullTab:hover{background:#ffd062}body.playing #fullTab{display:none}
+#fullTab.force,body.playing #fullTab.force{display:block;left:50%;right:auto;bottom:auto;top:18px;transform:translateX(-50%);font-size:16px;padding:14px 20px;z-index:200;text-align:center;max-width:90vw}
 #scope{position:absolute;inset:0;opacity:0}
 </style>
 <div id="hud" class="hide">
@@ -2638,6 +2639,7 @@ let lockErr=false;
 function play(){initAudio();running=true;$('pause').classList.add('hide');document.body.classList.add('playing');tryLock();freeLook=true}
 document.addEventListener('pointerlockerror',()=>{if(!lockGest)return;   /* a request without a click (a round starting by itself) is always refused: that says nothing about the browser */
   if(performance.now()-unlockAt<LOCK_COOL+600){unlockAt=performance.now()-LOCK_COOL+400;tryLock();return}   // still cooling down: try again shortly
+  if(typeof lockBlockedHere==='function')lockBlockedHere();
   if(++lockFails<3)return;   // only a browser that refuses again and again really blocks the lock
   if(!lockErr&&running)tip((EMBEDDED&&CW_SERVER?'This website blocks mouse lock. Press Esc and use OPEN GAME IN ITS OWN TAB (top right) for normal 360 look. Until then, hold the mouse near a screen edge to keep turning':'This window blocks mouse lock: hold the mouse near a screen edge to keep turning (or open CROSSWALL.html directly for normal 360 look)'),8);lockErr=true});
 function updLockHint(){const h=$('lockHint');if(!h)return;const show=running&&!locked&&!lockErr;if(h._s!==show){h._s=show;h.style.display=show?'flex':'none'}}
@@ -3252,9 +3254,19 @@ async function wakeServer(S){if(!S.cloud)return true;const t0=Date.now();
 /* a website that shows the game inside a frame usually blocks mouse lock: offer the game's own page, where it always works */
 const EMBEDDED=(()=>{try{return window.top!==window.self}catch(e){return true}})();
 const CW_PAGE=CW_SERVER?'https://'+CW_SERVER.replace(/^https?:\/\//,'').replace(/\/.*$/,'')+'/':'';
-const AS_FILE=location.protocol==='file:'&&!/[?#&]local\b/.test(location.href);   // add ?local to the address to stay on the file
+const ON_SERVER=!!CW_PAGE&&location.host===CW_PAGE.split('/')[2],
+  ON_LAN=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(location.hostname);
+/* opened anywhere but the game's own server (a file, a file-sharing or hosting site): go to the server's copy, where mouse lock always works.
+   add ?local to the address to stay put */
+const AS_FILE=!!CW_PAGE&&!ON_SERVER&&!ON_LAN&&/^(file|https?):$/.test(location.protocol)&&!/[?#&]local\b/.test(location.href);
 if((EMBEDDED||AS_FILE)&&CW_PAGE){const a=document.createElement('a');a.id='fullTab';a.href=CW_PAGE;a.target=EMBEDDED?'_blank':'_self';a.rel='noopener';
-  a.textContent=EMBEDDED?'⤢ OPEN GAME IN ITS OWN TAB (mouse lock works there)':'⤢ PLAY THE ONLINE VERSION';document.body.append(a)}
+  a.textContent=EMBEDDED?'⤢ OPEN GAME IN ITS OWN TAB (mouse lock works there)':'⤢ PLAY THE ONLINE VERSION';
+  a.addEventListener('click',e=>{if(!EMBEDDED)return;try{window.top.location.href=CW_PAGE;e.preventDefault()}catch(_){}});   // leave the frame if the site allows it, otherwise open a new tab
+  document.body.append(a)}
+/* the browser refused the mouse lock on a site that is not the game's own: show the way out, big, even mid-round */
+function lockBlockedHere(){if(ON_SERVER||ON_LAN||!CW_PAGE)return;let a=$('fullTab');
+  if(!a){a=document.createElement('a');a.id='fullTab';a.href=CW_PAGE;a.target='_blank';a.rel='noopener';document.body.append(a)}
+  a.textContent='🔒 THIS WEBSITE BLOCKS MOUSE LOCK — CLICK HERE (or go to '+CW_PAGE.split('/')[2]+') TO PLAY WITH IT';a.classList.add('force')}
 /* opened as a file with internet: switch to the server's copy of the game (same game, always the newest, mouse lock and online work there) */
 if(AS_FILE&&CW_PAGE&&!EMBEDDED){const ac=new AbortController();setTimeout(()=>ac.abort(),9000);
   fetch(CW_PAGE+'health',{cache:'no-store',signal:ac.signal}).then(r=>{if(r.ok&&PHASE==='menu'&&!running){toast('Opening the online version…');setTimeout(()=>{if(PHASE==='menu'&&!running)location.replace(CW_PAGE)},600)}}).catch(()=>{})}
