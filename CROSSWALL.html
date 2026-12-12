@@ -266,6 +266,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .sb-r.dead{opacity:.55}.sb-r.dead .opi{filter:grayscale(1) brightness(.6)}
 .sb-none{padding:6px 10px;color:#5d6875}
 #ammo.low .n>b{color:var(--def)}
+#rban{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;opacity:0;white-space:nowrap}
+#rban.go{animation:rbanA 3.4s ease both}#rban::before{content:"";position:absolute;left:-45%;right:-45%;top:-16px;bottom:-14px;background:linear-gradient(90deg,transparent,rgba(4,6,9,.55) 28%,rgba(4,6,9,.55) 72%,transparent);z-index:-1}
+#rban b{display:block;font:700 56px/1 var(--hf);letter-spacing:8px;color:#fff}
+#rban span{display:block;margin-top:8px;font:700 17px var(--hf);letter-spacing:5px;filter:brightness(1.25)}
+#rban.atk span{color:var(--atk)}#rban.def span{color:var(--def)}
+#rban i{display:block;margin-top:10px;font:700 14px var(--hf);letter-spacing:5px;color:var(--acc);font-style:normal}
+@keyframes rbanA{0%{opacity:0;transform:translateX(-50%) scale(1.25);filter:blur(6px)}12%{opacity:1;transform:translateX(-50%) scale(1);filter:none}80%{opacity:1;transform:translateX(-50%)}100%{opacity:0;transform:translateX(-50%) translateY(-10px)}}
 #tip{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);font:700 18px var(--hf);letter-spacing:1px;color:var(--acc);opacity:0;transition:opacity .25s;text-align:center;white-space:nowrap}
 #tip.on{opacity:1}
 #prompt{position:absolute;left:50%;top:58%;transform:translateX(-50%);font:700 16px var(--hf);letter-spacing:1px;padding:5px 10px;border-radius:7px;background:rgba(0,0,0,.5);opacity:0}
@@ -334,7 +341,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <div id="tip"></div>
   <div id="me"><div class="op" id="meOp">OPERATOR</div><div class="hp"><span id="meHp">100</span><div class="hpbar"><i id="meHpB" style="width:100%"></i></div></div><div class="gad" id="meGad"></div></div>
   <div id="ammo"><div class="n"><b id="aMag">30</b> <small>/ <span id="aRes">120</span></small></div><div class="w" id="aW"></div></div>
-  <div id="fps"></div><div id="specName"></div><div id="spotted"><b></b>SPOTTED BY CAMERA</div><div id="sboard"></div>
+  <div id="fps"></div><div id="specName"></div><div id="spotted"><b></b>SPOTTED BY CAMERA</div><div id="sboard"></div><div id="rban"><b></b><span></span><i></i></div>
 </div>
 
 <!-- ======================= OVERLAYS ======================= -->
@@ -2778,7 +2785,11 @@ function startRound(){if(DRONE.active)endDrone();ROUND++;SPROT.off=false;dfzRese
   if(MODE==='training'){PHASE='action';phaseT=Infinity;setPrepWall(false);hud.obj._k=null;hud.obj.textContent='TRAINING · BREACH ANYTHING · NO TIME LIMIT';tip('Training: unlimited gadgets',2)}
   else if(PSIDE==='def'){PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · FORTIFY THE '+OBJ.name;setPrepWall(true);tip('Prep: reinforce walls (F, three each) · '+((DOPS[SET.dop]||{}).name||'')+' gadget (G) · '+((SEC2.def.find(x=>x[0]===sec2For('def'))||[0,''])[1]).toLowerCase()+' (X)'+(NIGHT?' · NIGHT: weapon light (L)':''),4.5)}
   else{PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · SCOUT WITH YOUR DRONE';setPrepWall(true);startDrone(SPAWN_NOW.drone.clone(),SPAWN_NOW.yaw);tip('Prep phase: scout with your drone. Click to mark defenders'+(NIGHT?' · NIGHT ROUND: weapon light on L':''),3.4)}
-  hud.feed.innerHTML='';showHUD()}
+  hud.feed.innerHTML='';showHUD();roundBanner()}
+/* round intro: number, your side and the site, match point when one more round decides it */
+function roundBanner(){const e=$('rban');if(!e)return;if(MODE==='training'){e.className='';return}const need=Math.ceil(((self.NETG&&NETG.active&&NETG.rounds)||SET.rounds)/2),mp=SCORE.atk===need-1||SCORE.def===need-1;
+  e.children[0].textContent='ROUND '+ROUND;e.children[1].textContent=(PSIDE==='atk'?'ATTACK':'DEFEND')+(MODE==='assault'?' · '+OBJ.name:'')+(NIGHT?' · NIGHT':'');e.children[2].textContent=mp?(SCORE.atk===need-1&&SCORE.def===need-1?'FINAL ROUND':'MATCH POINT'):'';
+  e.className='';void e.offsetWidth;e.className='go '+PSIDE}
 function setPrepWall(on){(window.PREPWALLS||[]).forEach(s=>s.alive=on);(window.PREPVIS||[]).forEach(m=>m.visible=on)}
 function beginAction(){finishRein();PHASE='action';dgAction();setPrepWall(false);phaseT=CFG.action;if(DRONE.active&&!keys._keepDrone)endDrone();if(PSIDE==='def'){SQUAD_PUSH=true;hud.obj._k=null;tip('ACTION PHASE — hold the '+OBJ.name.toLowerCase()+'. Attackers incoming',2.5)}else tip('ACTION PHASE — breach in and plant the defuser (hold 4) in the '+OBJ.name.toLowerCase()+' · spawn protection: 8 s outside',3.2);SFX.beep();noise(.5,700,.5,.4)}
 function endRound(won,why){if(roundOver)return;roundOver=true;if(won)SCORE.atk++;else SCORE.def++;const rid=ROUND;
