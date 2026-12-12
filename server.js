@@ -98,16 +98,16 @@ function withId(s, id) { s = s.trimEnd(); const e = s.lastIndexOf('}'); if (e < 
 /* ------------------------------------------------ lobby */
 function pushParty(p) {
   const list = p.members.map(x => ({ id: x.id, name: x.name, team: x.team }));
-  const set = { rounds: p.rounds, prep: p.prep, action: p.action, secure: p.secure, swap: p.swap };
-  for (const x of p.members) send(x, { t: 'party', you: x.id, host: p.host.id, members: list, code: p.code, public: p.public, settings: set });
+  const set = { rounds: p.rounds, prep: p.prep, action: p.action, secure: p.secure, swap: p.swap, ff: p.ff !== false };
+  for (const x of p.members) send(x, { t: 'party', you: x.id, host: p.host.id, members: list, code: p.code, public: p.public, settings: set, playing: !!p.match, waiting: !!(p.match && !x.inMatch) });
 }
 function join(c, code) {
   if (c.party && c.party.code === code) { pushParty(c.party); return; }
   let p = parties.get(code);
-  if (p && p.match) { send(c, { t: 'busy' }); return; }
+
   if (p && p.members.length >= MAXTEAM * 2) { send(c, { t: 'full' }); return; }
   leaveParty(c);
-  if (!p) { p = { code, host: null, members: [], public: true, rounds: 5, prep: 45, action: 180, secure: 8, swap: 'round', match: null }; parties.set(code, p); }
+  if (!p) { p = { code, host: null, members: [], public: true, ff: true, rounds: 5, prep: 45, action: 180, secure: 8, swap: 'round', match: null }; parties.set(code, p); }
   const a = p.members.filter(x => x.team === 'A').length; c.team = a <= p.members.length - a ? 'A' : 'B';
   p.members.push(c); c.party = p; if (!p.host) p.host = c;
   log(c.name + ' joined lobby ' + code + ' (' + p.members.length + ' in lobby)');
@@ -154,6 +154,7 @@ function onMsg(c, s) {
       v = num(so, 'action', -1); if (ACTION.includes(v)) p.action = v;
       v = num(so, 'secure', -1); if (SECURE.includes(v)) p.secure = v;
       const sw = str(so, 'swap'); if (sw === 'round' || sw === 'half') p.swap = sw;
+      if (typeof so.ff === 'boolean') p.ff = so.ff;
       pushParty(p); break; }
     case 'public': if (p && p.host === c) { p.public = bool(m, 'v'); pushParty(p); } break;
     case 'start':
@@ -161,14 +162,14 @@ function onMsg(c, s) {
     case 'ready': {
       if (!mt || !c.inMatch || mt.state !== 'inter') break; const pk = (m.pick && typeof m.pick === 'object') ? m.pick : {};
       c.entry = Math.max(0, Math.min(2, Math.trunc(num(pk, 'entry', 0)))); c.site = Math.max(0, Math.min(3, Math.trunc(num(pk, 'site', 0))));
-      const op = clean(str(pk, 'op'), 20).replace(/[^A-Za-z0-9]/g, ''); c.op = op.length ? op : null; c.ready = true;
+      const op = clean(str(pk, 'op'), 20).replace(/[^A-Za-z0-9]/g, ''); c.op = op.length ? op : null; c.ready = true; pushReady(mt);
       if (mt.players.every(x => x.ready)) startRound(p); break; }
     case 'st': {   // keep only the latest position; the bundler below sends it out every 0.1 s
       if (!mt || !c.inMatch || mt.state === 'inter') break; delete m.t; m.id = c.id; c.st = JSON.stringify(m); break; }
     case 'shot': case 'w': {
       if (!mt || !c.inMatch || mt.state === 'inter') break; const f = withId(s, c.id); if (f) castFrame(mt, f, c, str(m, 't') === 'st'); break; }
     case 'hit': {
-      if (!live || !c.alive) break; const tg = mt.players.find(x => x.id === str(m, 'to')); if (!tg || !tg.alive || tg.team === c.team) break;
+      if (!live || !c.alive) break; const tg = mt.players.find(x => x.id === str(m, 'to')); if (!tg || !tg.alive || tg === c || (tg.team === c.team && p.ff === false)) break;
       send(tg, { t: 'hit', id: c.id, dmg: Math.max(0, Math.min(300, Math.round(num(m, 'dmg', 0)))), head: bool(m, 'head') }); break; }
     case 'dead': {
       if (!live || !c.alive) break; c.alive = false; c.inSite = false;
@@ -188,11 +189,16 @@ function startMatch(p) {
   p.match = m; log('match started in lobby ' + p.code + ' with ' + m.players.length + ' players');
   nextInter(p);
 }
+function pushReady(m) {
+  for (const x of m.players) send(x, { t: 'readyState', list: m.players.filter(y => y.team === x.team).map(y => ({ id: y.id, name: y.name, ready: !!y.ready, op: y.ready ? y.op : null })) });
+}
 function nextInter(p) {
   const m = p.match; m.round++; m.state = 'inter'; m.wait = INTER + 1.5;
+  for (const x of p.members) if (!x.inMatch) { x.inMatch = true; x.alive = false; m.players.push(x); log(x.name + ' joins the match in progress'); }   // people who joined mid-match come in now
   const sd = {}, names = {}, teams = {};
   for (const x of m.players) { sd[x.id] = side(m, x); names[x.id] = x.name; teams[x.id] = x.team; x.ready = false; x.alive = false; x.inSite = false; x.st = null; x.entry = 0; x.site = 0; x.op = null; }
   cast(m, { t: 'inter', side: sd, names, teams, score: { A: m.scoreA, B: m.scoreB }, round: m.round, rounds: m.rounds, t2: INTER });
+  pushReady(m); pushParty(p);
 }
 function startRound(p) {
   const m = p.match, votes = [0, 0, 0, 0]; let any = false;
