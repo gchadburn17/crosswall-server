@@ -131,7 +131,7 @@ function onMsg(c, s) {
       const code = clean(str(m, 'code'), 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
       join(c, code.length >= 3 ? code : randCode()); break; }
     case 'list': {
-      const list = []; for (const x of parties.values()) if (x.public && x.host) list.push({ code: x.code, host: x.host.name, n: x.members.length, max: MAXTEAM * 2, playing: !!x.match, rounds: x.rounds });
+      const list = []; for (const x of parties.values()) if (x.public && x.host) list.push({ code: x.code, host: x.host.name, n: x.members.length, max: MAXTEAM * 2, playing: !!x.match, rounds: x.rounds, night: x.night || 'day' });
       list.sort((a, b) => (a.playing - b.playing) || (b.n - a.n));
       send(c, { t: 'list', parties: list.slice(0, 60), online: clients.size, lobbies: parties.size }); break; }
     case 'name': { const nm = clean(str(m, 'name'), 16); if (nm.length) { c.name = nm; if (p) pushParty(p); } break; }
