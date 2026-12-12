@@ -1118,7 +1118,7 @@ function buildMap(){
   buildWall({axis:'x',c:0,a:-10,b:-2,...UP,type:'drywall',paint:0xd9d2c6});
   buildWall({axis:'z',c:2,a:-7,b:7,...UP,type:'hard',open:[D(-6),D(3)]});   // hall door sits off the line of the master bedroom door: cover on the way up
   buildWall({axis:'x',c:-3,a:2,b:10,...UP,type:'drywall',paint:0xeadbcf,open:[D(6)]});
-  buildWingShell();buildGarageShell();
+  buildWingShell();buildGarageShell();buildWorkshop();
   for(const k in cellMeshes){cellMeshes[k].instanceMatrix.needsUpdate=true;cellMeshes[k].instanceColor.needsUpdate=true}
   // shutters and sills on every exterior window (shutters fall with the wall)
   for(const w of WALLS){if(!w.out)continue;for(const o of w.open||[]){if(!o.sill)continue;const y=w.y0+o.sill+o.h/2,n=w.axis==='x'?V3(0,0,w.out):V3(w.out,0,0);
@@ -1219,7 +1219,7 @@ function buildMap(){
     S.box(.32,.12,.55,MT.metalDark,x,6.02,z+s*1.3);S.box(.26,.03,.45,MT.bulb,x,5.95,z+s*1.3);sol(V3(x-.1,0,z-.1),V3(x+.1,6.2,z+.1),'metal','static')});
   // back yard: patio set, grill, shed, swing set
   P(FB.patioTable(),1.1,2.21,1.1,-6.0,.16,-8.8,22);[[-6.9,-8.8,Math.PI/2],[-5.1,-8.8,-Math.PI/2],[-6.0,-9.75,0]].forEach(([x,z,y])=>P(FB.patioChair(),.5,.88,.48,x,.16,z,5,y));P(FB.grill(),.9,1.04,.5,-2.3,.16,-9.6,40);
-  S.fbox(3.4,2.4,2.8,MT.fence,-16,0,-15.5);S.box(3.9,.14,3.3,MT.shingle,-16,2.55,-15.5,[.12,0,0]);S.fbox(1.0,1.9,.04,MT.woodDark,-16,0,-14.08);sol(V3(-17.7,0,-16.9),V3(-14.3,2.5,-14.1),'wood','static');
+
   [9,12].forEach(x=>{S.box(.08,2.6,.08,MT.metalDark,x,1.2,-13.4,[.3,0,0]);S.box(.08,2.6,.08,MT.metalDark,x,1.2,-14.6,[-.3,0,0])});S.cyl(.05,3.0,MT.metalDark,10.5,2.4,-14,[0,0,Math.PI/2],8);
   [9.8,11.2].forEach(x=>{S.box(.01,1.7,.01,MT.metalDark,x-.2,1.5,-14);S.box(.01,1.7,.01,MT.metalDark,x+.2,1.5,-14);S.fbox(.46,.04,.2,MT.plasticR,x,.62,-14)});
   // cars
@@ -1230,7 +1230,7 @@ function buildMap(){
       k.mergeInto(STATIC,x,0,z,yaw);const c=Math.abs(Math.cos(yaw)),s2=Math.abs(Math.sin(yaw)),hx=2.15*c+.92*s2,hz=2.15*s2+.92*c;
       sol(V3(x-hx,0,z-hz),V3(x+hx,1.0,z+hz),'metal','static');addSolid(V3(x-hx*.55,1.0,z-hz*.55),V3(x+hx*.55,1.52,z+hz*.55),{mat:'metal',kind:'furn'})};
   car(-14,20.3,0,0x7a2f2f);car(-24.5,-6.5,Math.PI/2,0x4c5340);car(-1.5,-16.8,0,0x5a5f66);car(12,25.7,Math.PI,0xd8d8d8);car(13.4,3.5,Math.PI/2,0x2f4f6f);car(26,20.3,0,0x3b3f45);
-  const van=new Kit();const vm=std({color:0x222831,roughness:.55,metalness:.3});van.fbox(5.4,2.1,2.2,vm,0,.35,0);van.box(1.2,.7,2.0,MT.windowDark,2.2,1.85,0);
+  const van=new Kit();const vm=std({color:0x36414f,roughness:.5,metalness:.12});van.fbox(5.4,2.1,2.2,vm,0,.35,0);van.box(1.2,.7,2.0,MT.windowDark,2.2,1.85,0);
   [[-1.8,-1.05],[1.8,-1.05],[-1.8,1.05],[1.8,1.05]].forEach(([a,b])=>van.cyl(.38,.26,MT.rubber,a,.38,b,[Math.PI/2,0,0],18));van.box(.02,1.6,1.5,MT.black,-2.71,1.3,0);
   van.mergeInto(STATIC,-4,0,26.3,0);sol(V3(-6.7,0,25.2),V3(-1.3,2.45,27.4),'metal','static');
   /* ---------- ATTACHED GARAGE (x 10..17.5, z -7..-1): a car bay with a door into the laundry, and a wrapping
@@ -1291,7 +1291,7 @@ function buildMap(){
   const nr=tuftG.attributes.normal;for(let i=0;i<nr.count;i++)nr.setXYZ(i,0,1,0);
   const tuftM=new THREE.MeshStandardMaterial({map:TX.tuft,alphaTest:.45,side:THREE.DoubleSide,roughness:1});
   const NT=9000,tIM=new THREE.InstancedMesh(tuftG,tuftM,NT);tIM.receiveShadow=true;let ti=0;
-  const bad=(x,z)=>(x>-10.6&&x<10.6&&z>-10.4&&z<9.6)||(x>-19.6&&x<-9.4&&z>-7.6&&z<5.6)||(x>11.2&&x<15.8&&z>-1.2&&z<17)||(x>9.6&&x<18&&z>-7.6&&z<-.5)||(x>-.4&&x<1.4&&z>9&&z<17)||(x>-18&&x<-14&&z>-17.2&&z<-13.8)||z>16.4||Math.abs(x)>21.8||z<-19.8;
+  const bad=(x,z)=>(x>-10.6&&x<10.6&&z>-10.4&&z<9.6)||(x>-19.6&&x<-9.4&&z>-7.6&&z<5.6)||(x>11.2&&x<15.8&&z>-1.2&&z<17)||(x>9.6&&x<18&&z>-7.6&&z<-.5)||(x>-.4&&x<1.4&&z>9&&z<17)||(x>-19.3&&x<-12.7&&z>-18.7&&z<-13.1)||z>16.4||Math.abs(x)>21.8||z<-19.8;
   for(let n=0;n<NT*3&&ti<NT;n++){const x=(srnd()-.5)*44,z=-20+srnd()*36.6;if(bad(x,z))continue;const s=.6+srnd()*.8;_m4.compose(V3(x,-.03,z),_q.setFromEuler(_be.set(0,srnd()*3,0)),V3(s,s*(.7+srnd()*.6),s));
     tIM.setMatrixAt(ti,_m4);cc.setHSL(.22+srnd()*.05,.4,.32+srnd()*.12);tIM.setColorAt(ti++,cc.convertSRGBToLinear())}
   tIM.count=ti;tIM.userData.full=ti;scene.add(tIM);window.__tufts=tIM;
@@ -1311,8 +1311,37 @@ function buildMap(){
   navLink('Dho1','OBJd',gateFor('z',-2,U2,-3.5));navLink('EXF','H0s',gateFor('x',7,0,.5));navLink('EXB','H0n',gateFor('x',-7,0,.5));
   DEF_SPOTS.push(['OBJ',V3(-5.5,U2,-2.6),Math.PI*.5],['OBJw',V3(-6.2,U2,-5.9),Math.PI*.25],['OBJd',V3(-3,U2,-1.4),-Math.PI*.6],['STU',V3(-7,U2,4.5),Math.PI*.8],['H1n',V3(.4,U2,-5.6),Math.PI],
     ['LAND',V3(8,U2,-4),Math.PI*.5],['BED2',V3(7.5,U2,1),Math.PI],['H0',V3(.4,0,-1),0],['KIT',V3(-8,0,-5.5),.4],['OFF',V3(9.1,0,4.9),Math.PI*.9],['STR',V3(7,0,-3.5),0]);
-  buildWingNav();
+  buildWingNav();buildWorkshopNav();
 }
+
+/* ================================================================ BACK-YARD WORKSHOP
+   A detached outbuilding in the back corner of the lot: a main shop and a storage room behind a partition, soft siding walls
+   (breach or shoot through them), a door facing the house, a side door, windows and a shed roof. Cover and a flank for the yard. */
+function buildWorkshop(){const S=STATIC,G={y0:0,h:2.7},X0=-19,X1=-13,Z0=-18.4,Z1=-13.4,PX=-15.2,pt=0xcfd3cc;
+  const D=at=>({at,w:1.1,h:2.1}),Wn=at=>({at,w:1.2,h:1.0,sill:1.0,glass:true});
+  buildWall({axis:'x',c:Z1,a:X0,b:X1,...G,type:'ext',out:1,paint:pt,open:[D(-16),Wn(-14)]});
+  buildWall({axis:'x',c:Z0,a:X0,b:X1,...G,type:'ext',out:-1,paint:pt,open:[Wn(-17)]});
+  buildWall({axis:'z',c:X0,a:Z0,b:Z1,...G,type:'ext',out:-1,paint:pt,open:[Wn(-15.9)]});
+  buildWall({axis:'z',c:X1,a:Z0,b:Z1,...G,type:'ext',out:1,paint:pt,open:[D(-14.9)]});
+  buildWall({axis:'z',c:PX,a:Z0,b:Z1,...G,type:'drywall',paint:0xd7d2c4,open:[D(-15.9)]});
+  /* floor, ceiling, roof (solid: nobody drops in from above), trim */
+  S.fbox(X1-X0,.02,Z1-Z0,MT.concrete,(X0+X1)/2,0,(Z0+Z1)/2);
+  block(V3(X0-.1,2.7,Z0-.1),V3(X1+.1,2.84,Z1+.1),null,{surf:'wood'});S.fbox(X1-X0-.1,.02,Z1-Z0-.1,MT.ceil,(X0+X1)/2,2.67,(Z0+Z1)/2);
+  S.box(X1-X0+.7,.14,Z1-Z0+.8,MT.shingle,(X0+X1)/2,2.95,(Z0+Z1)/2,[.07,0,0]);
+  [[X0,Z0],[X1,Z0],[X0,Z1],[X1,Z1]].forEach(([x,z])=>S.fbox(.18,2.72,.18,MT.trim,x,0,z));
+  S.fbox(X1-X0+.2,.22,.06,MT.trim,(X0+X1)/2,2.58,Z1+.11);S.fbox(X1-X0+.2,.22,.06,MT.trim,(X0+X1)/2,2.58,Z0-.11);S.fbox(.06,.22,Z1-Z0+.2,MT.trim,X0-.11,2.58,(Z0+Z1)/2);S.fbox(.06,.22,Z1-Z0+.2,MT.trim,X1+.11,2.58,(Z0+Z1)/2);
+  S.fbox(X1-X0+.2,.22,.06,MT.curb,(X0+X1)/2,0,Z0-.1);S.fbox(.06,.22,Z1-Z0+.2,MT.curb,X0-.1,0,(Z0+Z1)/2);
+  /* lights */
+  S.fbox(.5,.05,.5,MT.bulb,-17.1,2.62,-15.9);S.fbox(.4,.05,.4,MT.bulb,-14.1,2.62,-15.9);LAMPS.push([-17.1,2.3,-15.9],[-14.1,2.3,-15.9]);
+  /* main shop: workbench under the back window, tool shelving, a bin; storage room: shelving and stacked boxes */
+  SF.appliance(-17.6,-17.98,1.8,.7,.92,'workbench',0);place(FB.toolbox(),.5,.28,.24,-18.1,.92,-17.95,6);place(FB.paintCan(MT.plasticB),.2,.22,.2,-16.9,.92,-17.9,2);
+  SF.appliance(-18.68,-14.6,1.4,.45,1.8,'shelving',Math.PI/2);place(FB.bin(),.3,.42,.3,-15.8,0,-17.9,6);
+  SF.appliance(-14.1,-18.07,1.6,.5,1.8,'shelving',0);
+  place(FB.box(),.55,.45,.45,-13.55,0,-17.0,8);place(FB.box(.5,.4,.4),.5,.4,.4,-13.6,.45,-17.0,6);place(FB.box(.6,.5,.5),.6,.5,.5,-14.6,0,-13.95,8);
+  wallShelf(-17.1,1.6,Z1,V3(0,0,-1),1.0)}
+function buildWorkshopNav(){const n=navNode;
+  n('KYN',-16,0,-12.3,'ext');n('KYN2',-15.2,0,-10.2,'ext');n('KD1',-16,0,-13.4,'ext');n('KMAIN',-17.1,0,-15.9,'ext');n('KD2',-15.2,0,-15.9,'ext');n('KSTO',-14.1,0,-16.4,'ext');n('KD3',-13,0,-14.9,'ext');   /* outside the house: defender roamers never wander out here */n('KYE',-12,0,-14.9,'ext');
+  [['KYN2','EXWB'],['KYN','KYN2'],['KYN','KD1'],['KD1','KMAIN'],['KMAIN','KD2'],['KD2','KSTO'],['KSTO','KD3'],['KD3','KYE'],['KYE','EXB']].forEach(([a,b])=>navLink(a,b))}
 
 /* ================================================================ WEST WING + BASEMENT
    A single-storey wing on the west side (garage, mudroom, den/workshop) with a flat walkable roof that reaches the
@@ -3841,7 +3870,7 @@ function renderInter(){const box=$('interBody'),keepY=box.scrollTop;box.innerHTM
 const OPTIC_NAMES={red:'RED DOT',holo:'HOLOGRAPHIC',reflex:'REFLEX',x15a:'1.5X PRISM',x15b:'1.5X TUBE',x25:'2.0X SCOPE',x30:'3.0X COMBAT',x25d:'2.5X MARKSMAN',x40:'4.0X LONG'};
 /* small top-down map of the house showing the choice */
 function mapMini(atk){const W=260,H=150,sx=x=>(x+34)/68*W,sz=z=>(z+26)/52*H;let s=`<svg viewBox="0 0 ${W} ${H}" class="imap"><rect width="${W}" height="${H}" rx="10" fill="#16301f"/><rect x="0" y="${sz(18)}" width="${W}" height="${sz(30)-sz(18)}" fill="#2b2f33"/>`;
-  s+=`<rect x="${sx(-10)}" y="${sz(-7)}" width="${sx(10)-sx(-10)}" height="${sz(7)-sz(-7)}" fill="#7a3b2e" stroke="#0c0c0c"/><rect x="${sx(-19)}" y="${sz(-7)}" width="${sx(-10)-sx(-19)}" height="${sz(5)-sz(-7)}" fill="#6b5a4a" stroke="#0c0c0c"/>`;
+  s+=`<rect x="${sx(-10)}" y="${sz(-7)}" width="${sx(10)-sx(-10)}" height="${sz(7)-sz(-7)}" fill="#7a3b2e" stroke="#0c0c0c"/><rect x="${sx(-19)}" y="${sz(-7)}" width="${sx(-10)-sx(-19)}" height="${sz(5)-sz(-7)}" fill="#6b5a4a" stroke="#0c0c0c"/><rect x="${sx(10)}" y="${sz(-7)}" width="${sx(17.5)-sx(10)}" height="${sz(-1)-sz(-7)}" fill="#6b5a4a" stroke="#0c0c0c"/><rect x="${sx(-19)}" y="${sz(-18.4)}" width="${sx(-13)-sx(-19)}" height="${sz(-13.4)-sz(-18.4)}" fill="#5d6b5a" stroke="#0c0c0c"/>`;
   if(atk)ENTRIES.forEach((e,i)=>{const on=INTER.entry===i;s+=`<circle cx="${sx(e.p.x)}" cy="${sz(e.p.z)}" r="${on?9:6}" fill="${on?'#ffb020':'#9aa4ad'}" stroke="#0b0b0b" stroke-width="2"/>`});
   else OBJ_SITES.forEach((o,i)=>{const on=INTER.site===i;s+=`<rect x="${sx(o.min.x)}" y="${sz(o.min.z)}" width="${sx(o.max.x)-sx(o.min.x)}" height="${sz(o.max.z)-sz(o.min.z)}" fill="${on?'rgba(255,176,32,.55)':'rgba(255,255,255,.12)'}" stroke="${on?'#ffb020':'#cfd6dc'}" stroke-dasharray="${o.min.y<-1?'4 3':''}"/>`});
   const d=document.createElement('div');d.innerHTML=s+'</svg>';return d.firstChild}
