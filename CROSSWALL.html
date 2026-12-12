@@ -759,7 +759,7 @@ function cellMesh(key,mats,max=3200){if(cellMeshes[key])return cellMeshes[key]; 
 const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_sc=V3(),_col=new THREE.Color();
 /* wall spec: line along 'x' at z=c or along 'z' at x=c, from a to b; y0/h; type drywall|ext|rein; outside side for exterior; openings */
 const WALLS=[];
-function buildWall(w){WALLS.push(w);w.cells=[];w.body=new CANNON.Body({mass:0});w.body.allowSleep=true;
+function buildWall(w){WALLS.push(w);w.cells=[];w.body=new CANNON.Body({mass:0});w.body.allowSleep=true;w.body.collisionFilterGroup=2;
   const L=w.b-w.a,n=Math.round(L/CFG.cell),rows=Math.ceil(w.h/CFG.cell-1e-6);
   const inner=w.type==='hard'?CM.conc:CM.drywall,outer=w.type==='hard'?CM.brick:CM.siding;
   const mats=w.type==='rein'?CM.rein:(w.type==='drywall'||w.type==='hard'&&!w.out)?inner:(()=>{const a=[inner,inner,inner,inner,inner,inner];
@@ -811,7 +811,7 @@ const debMats={drywall:std({color:0xd9d4c8,roughness:.95}),ext:std({color:0x9aa3
 function spawnDebris(pos,size,mat,vel,spin=6,life=14){if(DEBRIS.length>=MAXDEB){const o=DEBRIS.shift();PW.removeBody(o.body);scene.remove(o.mesh)}
   const m=new THREE.Mesh(debGeo,mat);m.scale.copy(size);m.castShadow=mat===debMats.wood;m.position.copy(pos);scene.add(m);   // only wood casts shadows: chips don't need their own (halves their draw calls)
   const b=new CANNON.Body({mass:Math.max(.15,size.x*size.y*size.z*900),shape:new CANNON.Box(new CANNON.Vec3(size.x/2,size.y/2,size.z/2)),position:cv(pos),linearDamping:.05,angularDamping:.1});
-  b.velocity.set(vel.x,vel.y,vel.z);b.angularVelocity.set(rand(-spin,spin),rand(-spin,spin),rand(-spin,spin));b.sleepSpeedLimit=.2;b.sleepTimeLimit=.6;PW.addBody(b);
+  b.velocity.set(vel.x,vel.y,vel.z);b.angularVelocity.set(rand(-spin,spin),rand(-spin,spin),rand(-spin,spin));b.sleepSpeedLimit=.2;b.sleepTimeLimit=.6;b.collisionFilterMask=-1^2;PW.addBody(b);
   const o={body:b,mesh:m,life,die:performance.now()+life*1000};DEBRIS.push(o);return o}
 function killCell(c,dir,force=3){if(c.rfI!=null)reinCellKilled(c);if(!c.alive)return;if(self.NETG&&NETG.active&&!NETG.applying)NETG.w('cell',{i:CELLS.indexOf(c),d:dir?[dir.x,dir.y,dir.z]:null});c.alive=false;c.solid.alive=false;c.w.body.removeShape(c.shape);c.w.body.aabbNeedsUpdate=true;c.w.body.wakeUp&&c.w.body.wakeUp();
   _m4.makeScale(0,0,0);c.im.setMatrixAt(c.id,_m4);c.im.instanceMatrix.needsUpdate=true;
@@ -2463,7 +2463,7 @@ function makeRagdoll(a,dir,hitP,head){const b=a.body;a.root.updateMatrixWorld(tr
   for(const L of b.L){const m=L.m,wp=m.getWorldPosition(V3()),wq=m.getWorldQuaternion(new THREE.Quaternion());
     const g=m.geometry;g.computeBoundingBox();const s=g.boundingBox.getSize(V3()).multiply(m.scale);
     const rb=new CANNON.Body({mass:L.name==='torso'?18:L.name==='pelvis'?12:L.name==='head'?5:4,shape:L.name==='head'?new CANNON.Sphere(.12):new CANNON.Box(new CANNON.Vec3(s.x/2,s.y/2,s.z/2)),
-      position:cv(wp),linearDamping:.12,angularDamping:.35});rb.quaternion.set(wq.x,wq.y,wq.z,wq.w);PW.addBody(rb);
+      position:cv(wp),linearDamping:.12,angularDamping:.35});rb.quaternion.set(wq.x,wq.y,wq.z,wq.w);rb.allowSleep=true;rb.sleepSpeedLimit=.3;rb.sleepTimeLimit=.45;if(!/torso|pelvis|head/.test(L.name))rb.collisionFilterMask=-1^2;PW.addBody(rb);
     const vis=m.clone();vis.visible=true;vis.position.copy(wp);vis.quaternion.copy(wq);scene.add(vis);
     // carry the small attached pieces (helmet, vest, boots) along with each limb
     const extras=[];L.piv.children.forEach(ch=>{if(ch!==m&&ch.isMesh&&!b.L.some(x=>x.piv===ch)){const c=ch.clone();c.visible=true;c.matrixAutoUpdate=false;extras.push({c,src:ch});scene.add(c)}});
@@ -2480,13 +2480,17 @@ function makeRagdoll(a,dir,hitP,head){const b=a.body;a.root.updateMatrixWorld(tr
   Object.values(bodies).forEach(x=>{x.rb.velocity.y+=.5});
   // the weapon drops as its own body
   const gw=b.gun.getWorldPosition(V3()),gq=b.gun.getWorldQuaternion(new THREE.Quaternion()),gv=b.gun.clone();gv.traverse(o=>{if(o.isMesh)o.visible=true});gv.position.copy(gw);gv.quaternion.copy(gq);scene.add(gv);
-  const gb=new CANNON.Body({mass:3,shape:new CANNON.Box(new CANNON.Vec3(.04,.06,.32)),position:cv(gw)});gb.quaternion.set(gq.x,gq.y,gq.z,gq.w);gb.velocity.set(dir.x*2,1,dir.z*2);PW.addBody(gb);
+  const gb=new CANNON.Body({mass:3,shape:new CANNON.Box(new CANNON.Vec3(.04,.06,.32)),position:cv(gw)});gb.quaternion.set(gq.x,gq.y,gq.z,gq.w);gb.velocity.set(dir.x*2,1,dir.z*2);gb.collisionFilterMask=-1^2;PW.addBody(gb);
   scene.remove(a.root);const rd={bodies,cons,gun:{b:gb,v:gv},t:0};RAGDOLLS.push(rd);
   /* past ten bodies the oldest freezes in place (cheap static bodies); it is still cleaned up with the round */
   if(RAGDOLLS.length>10){const o=RAGDOLLS.shift();o.cons.forEach(c=>PW.removeConstraint(c));o.cons=[];
     [...Object.values(o.bodies).map(x=>x.rb),o.gun.b].forEach(rb=>{rb.mass=0;rb.type=CANNON.Body.STATIC;rb.velocity.set(0,0,0);rb.angularVelocity.set(0,0,0);rb.updateMassProperties()});RAG_FROZEN.push(o)}}
 const RAG_FROZEN=[];
-function updRagdolls(){const q=new THREE.Quaternion(),m=new THREE.Matrix4(),inv=new THREE.Matrix4();
+/* a body only simulates while it falls: once it is still (or after 3.5 s) its joints and bodies leave the physics world and the pose stays.
+   Ragdoll limbs collide with whole walls (hundreds of boxes each), so live ones were the big frame-time cost in firefights */
+function freezeRagdoll(r){r.cons.forEach(c=>PW.removeConstraint(c));r.cons=[];Object.values(r.bodies).forEach(x=>PW.removeBody(x.rb));PW.removeBody(r.gun.b);r.frozen=true}
+function updRagdolls(dt=1/60){const q=new THREE.Quaternion(),m=new THREE.Matrix4(),inv=new THREE.Matrix4();
+  for(let i=RAGDOLLS.length-1;i>=0;i--){const r=RAGDOLLS[i];r.t+=dt;if(r.t>3.5||r.t>1.2&&Object.values(r.bodies).every(x=>x.rb.sleepState===CANNON.Body.SLEEPING||x.rb.velocity.lengthSquared()<.03)){r.fz=(r.fz||0)+1;if(r.fz>2){freezeRagdoll(r);RAGDOLLS.splice(i,1);RAG_FROZEN.push(r)}}}
   for(const r of RAGDOLLS){for(const k in r.bodies){const x=r.bodies[k];x.vis.position.copy(x.rb.interpolatedPosition);x.vis.quaternion.copy(x.rb.interpolatedQuaternion);
       if(x.extras.length){x.vis.updateMatrix();m.copy(x.vis.matrix).multiply(x.offset);x.extras.forEach(e=>{e.c.matrix.copy(m).multiply(e.src.matrixWorld);})}}
     r.gun.v.position.copy(r.gun.b.interpolatedPosition);r.gun.v.quaternion.copy(r.gun.b.interpolatedQuaternion)}}
@@ -2866,7 +2870,9 @@ function startRound(){if(DRONE.active)endDrone();ROUND++;SPROT.off=false;dfzRese
   if(MODE==='training'){PHASE='action';phaseT=Infinity;setPrepWall(false);hud.obj._k=null;hud.obj.textContent='TRAINING · BREACH ANYTHING · NO TIME LIMIT';tip('Training: unlimited gadgets',2)}
   else if(PSIDE==='def'){PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · FORTIFY THE '+OBJ.name;setPrepWall(true);tip('Prep: reinforce walls (F, three each) · barricade doors and windows (F) · '+((DOPS[SET.dop]||{}).name||'')+' gadget (G) · '+((SEC2.def.find(x=>x[0]===sec2For('def'))||[0,''])[1]).toLowerCase()+' (X)'+(NIGHT?' · NIGHT: weapon light (L)':''),4.5)}
   else{PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · SCOUT WITH YOUR DRONE';setPrepWall(true);startDrone(SPAWN_NOW.drone.clone(),SPAWN_NOW.yaw);tip('Prep phase: scout with your drone. Click to mark defenders'+(NIGHT?' · NIGHT ROUND: weapon light on L':''),3.4)}
-  hud.feed.innerHTML='';showHUD();roundBanner()}
+  hud.feed.innerHTML='';showHUD();roundBanner();prewarmFx()}
+function prewarmFx(){if(prewarmFx.done)return;prewarmFx.done=true;const tmp=Object.values(debMats).map(m=>{const x=new THREE.Mesh(debGeo,m);x.position.set(0,-50,0);x.scale.setScalar(.01);scene.add(x);return x});
+  try{R.compile(scene,cam)}catch(e){}tmp.forEach(x=>scene.remove(x))}
 /* round intro: number, your side and the site, match point when one more round decides it */
 function roundBanner(){const e=$('rban');if(!e)return;if(MODE==='training'){e.className='';return}const need=Math.ceil(((self.NETG&&NETG.active&&NETG.rounds)||SET.rounds)/2),mp=SCORE.atk===need-1||SCORE.def===need-1;
   e.children[0].textContent='ROUND '+ROUND;e.children[1].textContent=(PSIDE==='atk'?'ATTACK':'DEFEND')+(MODE==='assault'?' · '+OBJ.name:'')+(NIGHT?' · NIGHT':'');e.children[2].textContent=mp?(SCORE.atk===need-1&&SCORE.def===need-1?'FINAL ROUND':'MATCH POINT'):'';
@@ -3529,7 +3535,7 @@ function tick(dt){updListener();sbTick(dt);bloodTrail(dt);updHurt(dt);updSmokes(
   for(let i=GAD.cutters.length-1;i>=0;i--){const c=GAD.cutters[i];c.t+=dt;const prog=clamp(c.t/c.dur,0,1)*4;c.seams.forEach((q,k)=>{const f=clamp(prog-k,0,1);if(q.w>q.h){q.m.scale.x=Math.max(.001,f);q.m.position.x=(k===0?-1:1)*(1-f)*q.w/2}else{q.m.scale.y=Math.max(.001,f);q.m.position.y=q.y+(k===1?1:-1)*(1-f)*q.h/2}});if(Math.random()<.6)for(let k=0;k<2;k++)particle(c.p.clone().add(V3(rand(-.55,.55),rand(-.9,.9),0)),c.n.clone().multiplyScalar(rand(1,3)).add(V3(rand(-1,1),rand(0,2),rand(-1,1))),rand(.2,.4),[3,1.4,.4],.012);
     if(Math.random()<.2)SFX.cutter(c.p);if(c.t>=c.dur){GAD.cutters.splice(i,1);scene.remove(c.g);cutRect(c.w,c.u,c.w.y0,1.25,2.1);SFX.boom(c.p);camShake(.3);alertSound(c.p,30)}}
   for(let i=GAD.nades.length-1;i>=0;i--){const n=GAD.nades[i];n.t-=dt;if(n.t<=0){GAD.nades.splice(i,1);PW.removeBody(n.b);scene.remove(n.m);const np=V3(n.b.position.x,n.b.position.y,n.b.position.z);if(n.kind==='emp')empGo(np);else if(n.kind==='impact'){if(!n.remote)explode(np,null,{wall:.7,r:2.2,dmg:95})}else if(n.kind==='frag'){if(!n.remote)explode(np,null,{wall:.3,r:5,dmg:150})}   /* another player's grenade: their game does the damage and sends the blast */else if(n.kind==='smoke')smokeGo(np);else flashGo(np)}}
-  PW.step(1/60,dt,3);syncPhys();updRagdolls();updRound(dt);updDefuser(dt);updDG(dt);updPower(dt);updFxLights(dt);
+  PW.step(1/60,dt,2);syncPhys();updRagdolls(dt);updRound(dt);updDefuser(dt);updDG(dt);updPower(dt);updFxLights(dt);
   // particles / tracers
   for(let i=PARTS.length-1;i>=0;i--){const p=PARTS[i];p.life-=dt;if(p.life<=0){PARTS.splice(i,1);continue}p.v.y-=p.grav*dt;if(p.drag)p.v.multiplyScalar(Math.exp(-p.drag*dt));p.p.addScaledVector(p.v,dt)}
   const np=Math.min(PARTS.length,MAXP);for(let i=0;i<np;i++){const p=PARTS[i];pPos[i*3]=p.p.x;pPos[i*3+1]=p.p.y;pPos[i*3+2]=p.p.z;const f=Math.min(1,p.life/p.max*2.5);pCol[i*3]=p.c[0]*f;pCol[i*3+1]=p.c[1]*f;pCol[i*3+2]=p.c[2]*f;pSize[i]=p.size*(p.grav<0?1+(1-p.life/p.max)*2:1)}
