@@ -4037,7 +4037,7 @@ function updRein(dt){if(!RPANELS.length||!rfIM)return;const el=PHASE==='prep'?CF
   if(PHASE==='prep'&&!REIN_ASSIGNED&&el>1)assignRein();
   for(const p of RPANELS){
     if(p.done||!p.go)continue;if(p.k===0){noise(.5,240,1.2,.35,'lowpass',0,p.c);noise(1.3,150,.9,.22,'lowpass',0,p.c);noise(.09,2100,5,.28,'bandpass',1.3,p.c);noise(.14,260,1,.4,'lowpass',1.3,p.c)}
-    p.k=Math.min(1,p.k+dt/(el>900?.4:2.8));const topY=p.base+(p.top-p.base)*(1-Math.pow(1-p.k,3));
+    p.k=Math.min(1,p.k+dt/(el>900?.4:2.8));const topY=p.base+(p.top-p.base)*reinRise(p);
     for(const c of p.cells)if(c.alive&&c.rfI!=null)rfSet(c,p.axis,clamp((topY-c.min.y)/(c.max.y-c.min.y),0,1));dirty=true;
     if(p.k>=1){p.done=true;if(p.brace)p.brace.visible=true;SFX.metal(p.c);noise(.18,900,2,.5,'bandpass',0,p.c);
       for(const c of p.cells){if(!c.alive)continue;c.rfPrev=c.type;c.rfMat0=c.solid.mat;c.type='rein';c.hpMax=c.hp=Infinity;c.solid.mat='metal';RF.push(c)}}}
@@ -4046,6 +4046,8 @@ function updRein(dt){if(!RPANELS.length||!rfIM)return;const el=PHASE==='prep'?CF
 function finishRein(){for(const p of RPANELS.slice())if(!p.done){if(p.go)p.k=1;else dropPanel(p)}updRein(5)}
 function dropPanel(p){p.dead=true;for(const c of p.cells){if(c.rfI!=null&&rfIM)rfIM.setMatrixAt(c.rfI,_rz);c.rfI=null}if(rfIM)rfIM.instanceMatrix.needsUpdate=true;
   if(p.brace){scene.remove(p.brace);p.brace.traverse(o=>{if(o.geometry)o.geometry.dispose()});p.brace=null}const i=RPANELS.indexOf(p);if(i>=0)RPANELS.splice(i,1)}
+/* how far up a panel is: AI panels ease out quickly; the player's rises steadily while the hands push it, then snaps up the rest */
+function reinRise(p){const k=p.k;return p.from?(k<.6?k/.6*.55:.55+.45*(1-Math.pow(1-(k-.6)/.4,2))):1-Math.pow(1-k,3)}
 function reinCellKilled(c){if(c.rfI!=null&&rfIM){rfIM.setMatrixAt(c.rfI,_rz);rfIM.instanceMatrix.needsUpdate=true}}
 
 /* ---------- defenders reinforce by hand during prep, like the real thing: each walks to a wall on the site,
@@ -4255,21 +4257,34 @@ function playerBarricade(){if(PSIDE!=='def'||!P.alive||P.downed||!(PHASE==='prep
 function playerReinforce(){if(PSIDE!=='def'||!P.alive||P.downed)return false;const h=lookHit(2.2);if(!h||h.s.kind!=='cell'||!SOFT(h.s.ref.type))return false;
   if((GAD.rein||0)<=0){tip('No reinforcements left',1);return true}const c=h.s.ref,w=c.w,secs=wallSections(w),sec=secs.find(([a,b])=>c.i>=a&&c.i<=b);
   if(!sec){tip('This part of the wall cannot be reinforced',1.2);return true}const old=RPANELS.find(p=>p.w===w&&p.sec===sec);if(old&&(old.go||old.done)){tip('Already reinforced',1);return true}if(old)dropPanel(old);
-  const pn=makePanel(w,sec,P.pos.clone());if(!pn)return true;NETG.w('rein',{wi:WALLS.indexOf(w),sec,f:[P.pos.x,P.pos.y,P.pos.z]});pn.go=true;pn.k=0;GAD.rein--;updGad();tip('Reinforcing…',2.6);REINVM.on=true;REINVM.t=0;REINVM.end=0;REINVM.pn=pn;mouseL=mouseR=false;return true}
+  const pn=makePanel(w,sec,P.pos.clone());if(!pn)return true;NETG.w('rein',{wi:WALLS.indexOf(w),sec,f:[P.pos.x,P.pos.y,P.pos.z]});pn.go=true;pn.k=0;GAD.rein--;updGad();tip('Reinforcing…',2.6);REINVM.on=true;REINVM.t=0;REINVM.end=0;REINVM.lock=0;REINVM.pn=pn;mouseL=mouseR=false;return true}
 const REINVM={on:false,t:0,end:0,pn:null,g:null};
-function reinVMBuild(){const K=new Kit(),steel=hm({color:0x5d636a,metalness:.55,roughness:.42}),dark=hm({color:0x2b3034,metalness:.5,roughness:.5}),
-    glove=hm({color:0x1c1e21,roughness:.85}),sleeve=hm({color:0x4a4d3e,roughness:.9}),tape=hm({color:0xd8a72a,roughness:.6});   // hm: colours in linear space like the rest of the game
-  K.box(1.05,.72,.03,steel,0,0,0);for(let i=-2;i<=2;i++)K.box(.05,.68,.045,dark,i*.21,0,.03);K.box(1.07,.06,.07,dark,0,-.35,.03);K.box(1.07,.05,.06,dark,0,.35,.03);
-  K.box(.92,.045,.006,tape,0,.27,.056);[-.42,.42].forEach(x=>{K.box(.03,.03,.02,steel,x,.3,.06);K.box(.03,.03,.02,steel,x,-.3,.06)});
-  [-1,1].forEach(s=>{K.box(.11,.13,.09,glove,s*.34,-.36,.09);K.box(.03,.06,.1,glove,s*.29,-.31,.1);K.box(.13,.13,.42,sleeve,s*.36,-.47,.32,[.5,0,0]);K.box(.135,.03,.13,glove,s*.36,-.4,.15,[.5,0,0])});
-  const g=K.build(false);g.traverse(o=>{o.frustumCulled=false;o.renderOrder=2});g.visible=false;vmScene.add(g);return g}
-function updReinVM(dt){const R0=REINVM;if(!R0.g)R0.g=reinVMBuild();const g=R0.g,pn=R0.pn;R0.t+=dt;g.visible=true;
-  const k=pn?pn.k:Math.min(1,R0.t/2.8),e=1-Math.pow(1-k,3),up=Math.min(1,R0.t/.32),ue=up*up*(3-2*up);
-  g.scale.setScalar(.55);let y=lerp(-.78,-.34,ue)+.32*e,z=lerp(-.56,-.66,e),rx=lerp(.35,.06,ue)-.06*e;   // a plate about 58 x 40 cm held in front, hands on its lower corners
-  if(k<1&&R0.t>.32){y+=Math.sin(R0.t*47)*.0035+Math.sin(R0.t*23)*.003;rx+=Math.sin(R0.t*31)*.004}
-  if(pn&&pn.done||!pn||R0.t>6){if(!R0.end){R0.end=R0.t;camShake(.18)}const t2=R0.t-R0.end;z-=Math.min(.05,t2*.5);y-=Math.pow(Math.max(0,t2-.18)*2.6,2);if(t2>.6){R0.on=false;g.visible=false;if(G.w){G.w.model.visible=true;G.equipT=.4}}}
-  R0.dbg={on:R0.on,k:+k.toFixed(2),y:+y.toFixed(2)};self.__rein=R0.dbg;
-  g.position.set(0,y,z);g.rotation.set(rx,0,0)}
+/* first-person reinforcing, like the real thing: no prop in your hands. Both gloved hands come up and catch the top edge of the actual
+   panel on the wall as it rises, ride it up (straining a little), shove it on past chest height and let go; it finishes extending to the
+   ceiling by itself and the braces lock. The hands are placed in the view-model so they sit exactly over the panel's edge on screen. */
+function reinVMBuild(){const g=new THREE.Group(),hand=s=>{const K=new Kit();
+    K.box(.08,.03,.095,M.glove,0,0,0);for(let i=0;i<4;i++)K.box(.017,.018,.05,M.glove,-.03+i*.02,.014,-.062,[.55,0,0]);K.box(.021,.02,.052,M.glove,s*.048,.004,-.022,[0,0,s*.6]);
+    K.box(.072,.011,.055,M.knuckle,0,.021,.004);K.box(.074,.064,.062,M.glove,0,-.006,.066);K.box(.07,.068,.36,M.sleeve,0,-.01,.27);
+    const h=K.build(false);h.traverse(o=>{o.frustumCulled=false;o.renderOrder=2});g.add(h);return h};
+  g.userData.L=hand(-1);g.userData.R=hand(1);g.visible=false;vmScene.add(g);return g}
+const _rv=V3(),_rn=V3();
+function reinGrip(p,out){_rn.copy(p).project(cam);if(_rn.z>1)return out.set(0,-.32,-.4);const x=clamp(_rn.x,-.9,.9),y=clamp(_rn.y,-1.15,.92);
+  _rv.set(x,y,.5).unproject(vmCam).sub(vmCam.position).normalize();return out.copy(vmCam.position).addScaledVector(_rv,.62)}
+function updReinVM(dt){const R0=REINVM;if(!R0.g)R0.g=reinVMBuild();const g=R0.g,HL=g.userData.L,HR=g.userData.R,pn=R0.pn;R0.t+=dt;g.visible=true;
+  const k=pn?pn.k:Math.min(1,R0.t/2.8),e=pn?reinRise(pn):1-Math.pow(1-k,3);let tl=V3(-.16,-.3,-.45),tr=V3(.16,-.3,-.45),hold=false;
+  if(pn){const topY=pn.base+(pn.top-pn.base)*e,ax=pn.axis,c=pn.c,wc=ax==='x'?c.z:c.x,sd=Math.sign((ax==='x'?cam.position.z:cam.position.x)-wc)||1,face=wc+sd*.11,u=ax==='x'?c.x:c.z;
+    const p1=ax==='x'?V3(u-.3,topY,face):V3(face,topY,u-.3),p2=ax==='x'?V3(u+.3,topY,face):V3(face,topY,u+.3),a=reinGrip(p1,V3()),b=reinGrip(p2,V3());if(a.x<=b.x){tl=a;tr=b}else{tl=b;tr=a}
+    hold=topY<cam.position.y+.22&&k<.92&&!R0.end}
+  if(!hold&&!R0.end&&R0.t>.3)R0.end=R0.t;   // let go once it is pushed up past head height
+  const rise=Math.min(1,R0.t/.25),ri=rise*rise*(3-2*rise);
+  const place=(h,tgt,s)=>{const p=V3(s*.2,-.62,-.25).lerp(tgt,ri);
+    if(hold){p.y+=Math.sin(R0.t*41+s)*.003;p.x+=Math.sin(R0.t*29+s*2)*.002}
+    if(R0.end){const t2=R0.t-R0.end;p.y+=Math.min(.12,t2*.9)-Math.pow(Math.max(0,t2-.18)*2.4,2);p.z-=Math.min(.06,t2*.4)}
+    h.position.copy(p);h.lookAt(vmCam.position);h.rotateX(hold?.95:1.15);h.scale.setScalar(.82)};
+  place(HL,tl,-1);place(HR,tr,1);
+  if(R0.end&&R0.t-R0.end>.6){R0.on=false;g.visible=false;if(G.w){G.w.model.visible=true;G.equipT=.4}}
+  if(pn&&pn.done&&!R0.lock){R0.lock=1;camShake(.14)}
+  R0.dbg={on:R0.on,k:+k.toFixed(2),hold};self.__rein=R0.dbg}
 
 /* ---------- party: groundwork for online play (works once the game runs from the POLYSIEGE server) */
 const PARTY={code:null,ws:null,online:false,members:[],status:'offline',public:false,list:[],listT:null};
