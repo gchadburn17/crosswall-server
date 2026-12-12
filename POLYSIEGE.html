@@ -552,7 +552,10 @@ const std=o=>linM(new THREE.MeshStandardMaterial(o));
 /* ---------- audio: synthesized, positional (distance + pan + muffled when blocked) ---------- */
 let AC=null,master=null,noiseBuf=null,listener=null,hurtLP=null,compNode=null,HEART=null,ringG=null;
 function initAudio(){if(AC){if(AC.state==='suspended')AC.resume();return}try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=SET.vol;
-  const comp=AC.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=8;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.18;hurtLP=AC.createBiquadFilter();hurtLP.type='lowpass';hurtLP.frequency.value=20000;hurtLP.Q.value=.6;master.connect(hurtLP);hurtLP.connect(comp);comp.connect(AC.destination);compNode=comp;
+  const comp=AC.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=8;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.18;hurtLP=AC.createBiquadFilter();hurtLP.type='lowpass';hurtLP.frequency.value=20000;hurtLP.Q.value=.6;
+  /* the game's voice: deeper and darker overall, nothing piercing on top (a gentle bass shelf, a treble shelf down 6 dB, a soft roll-off past 8.5 kHz) */
+  const eqLo=AC.createBiquadFilter();eqLo.type='lowshelf';eqLo.frequency.value=150;eqLo.gain.value=3.5;const eqHi=AC.createBiquadFilter();eqHi.type='highshelf';eqHi.frequency.value=3200;eqHi.gain.value=-6;
+  const eqLp=AC.createBiquadFilter();eqLp.type='lowpass';eqLp.frequency.value=8500;eqLp.Q.value=.5;master.connect(hurtLP);hurtLP.connect(eqLo);eqLo.connect(eqHi);eqHi.connect(eqLp);eqLp.connect(comp);comp.connect(AC.destination);compNode=comp;
   noiseBuf=AC.createBuffer(1,AC.sampleRate*1.2,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;buildShots();buildSteps();buildFx();buildHeart();try{const wp=AC.createPanner();wp.panningModel='HRTF';const wg=AC.createGain();wg.gain.value=0;wg.connect(wp);wp.connect(master)}catch(e){}}catch(e){AC=null}}
 /* true 3D sound: every world sound goes through an HRTF panner, and the listener follows the camera each frame,
    so you can tell left/right, front/behind and above/below (footsteps upstairs, a shot from the basement) */
@@ -567,10 +570,11 @@ function updListener(){if(!AC)return;const L=AC.listener,p=cam.position;_lf.set(
   if(L.positionX){L.positionX.value=p.x;L.positionY.value=p.y;L.positionZ.value=p.z;L.forwardX.value=_lf.x;L.forwardY.value=_lf.y;L.forwardZ.value=_lf.z;L.upX.value=_lu.x;L.upY.value=_lu.y;L.upZ.value=_lu.z}
   else{L.setPosition(p.x,p.y,p.z);L.setOrientation(_lf.x,_lf.y,_lf.z,_lu.x,_lu.y,_lu.z)}}
 function noise(dur,freq,q,gain,type='bandpass',when=0,pos=null,muf=false){if(!AC)return;const out=outNode(pos,muf);const t=AC.currentTime+when,s=AC.createBufferSource();s.buffer=noiseBuf;
+  if(type==='highpass'&&freq>1200){type='bandpass';q=Math.max(q,.8)}if(freq>1800)freq=1800+(freq-1800)*.45;   // no hissy top-end clicks
   const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   s.connect(f).connect(g).connect(out);s.start(t);s.stop(t+dur+.02)}
-function tone(f0,f1,dur,gain,type='sine',when=0,pos=null,muf=false){if(!AC)return;const out=outNode(pos,muf);const t=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();o.type=type;
-  o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+function tone(f0,f1,dur,gain,type='sine',when=0,pos=null,muf=false){if(!AC)return;const out=outNode(pos,muf);const t=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();o.type=type==='square'||type==='sawtooth'?'triangle':type;
+  const hf=f=>f>1400?1400+(f-1400)*.45:f;o.frequency.setValueAtTime(hf(f0),t);o.frequency.exponentialRampToValueAtTime(Math.max(20,hf(f1)),t+dur);g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   o.connect(g).connect(out);o.start(t);o.stop(t+dur+.02)}
 let indoorK=0; // 0 outdoors .. 1 indoors (longer, darker gunshot tail)
 /* gunshots: each weapon's report is rendered once into a buffer (sub thump, body, crack, mid punch, room or open-air tail) */
@@ -594,13 +598,13 @@ function buildShots(){if(!AC||shotsBuilt)return;shotsBuilt=true;const sr=AC.samp
   const make=(name,o0,indoor)=>{const n=Math.ceil(sr*(indoor?1.3:1.7)),dn=Math.ceil(sr*.4);
     /* indoors every gun uses the pistol's tight report: short noise bursts (no air whoosh), weight carried by the pressure thump instead */
     const o=indoor?{...o0,ct:Math.min(o0.ct,.0035),bt:Math.min(o0.bt,.021),mt:Math.min(o0.mt,.052),pg:o0.pg*1.25,ib:0,tf:0,tg:0}:o0;
-    const crack=norm(hp(burst(dn,.0001,o.ct),1900,2)),body=norm(lp(burst(dn,.0005,o.bt),o.bf,2)),boom=norm(lp(burst(dn,.0015,o.mt),o.mf,3)),snap=norm(hp(burst(dn,.00003,.0006),3600,2));
+    const crack=norm(lp(hp(burst(dn,.0001,o.ct),1400,2),5200,1)),body=norm(lp(burst(dn,.0005,o.bt),o.bf*.82,2)),boom=norm(lp(burst(dn,.0015,o.mt*1.15),o.mf*.9,3)),snap=norm(lp(hp(burst(dn,.00003,.0006),2400,2),6000,1));
     const dry=new Float32Array(dn);
-    for(let i=0;i<dn;i++){const t=i/sr;let v=crack[i]*o.cg+body[i]*o.bg+boom[i]*o.mg*(indoor&&o.ib?1.3:1)+snap[i]*(o.sp??.75);   // snap: the first half-millisecond, what makes a report sound sharp
-      if(t<1/o.pf)v+=Math.sin(2*Math.PI*o.pf*t)*Math.exp(-t/.012)*o.pg*-1;          // one pressure swing, not a tone
+    for(let i=0;i<dn;i++){const t=i/sr;let v=crack[i]*o.cg*.7+body[i]*o.bg+boom[i]*o.mg*1.3*(indoor&&o.ib?1.3:1)+snap[i]*(o.sp??.3);   // snap: the first half-millisecond, what makes a report sound sharp
+      if(t<1/o.pf)v+=Math.sin(2*Math.PI*o.pf*t)*Math.exp(-t/.014)*o.pg*-1.25;          // one pressure swing, not a tone
       if(t<.00022)v+=o.ng*1.2;else if(t<.0006)v-=o.ng*.9;                        // N-wave edge
       dry[i]=v}
-    if(o.mech){const c=norm(hp(burst(Math.ceil(sr*.03),.0002,.0028),2600,2));add(dry,c,o.mech,.11);add(dry,norm(lp(burst(Math.ceil(sr*.04),.0004,.006),700)),o.mech+.004,.07)}
+    if(o.mech){const c=norm(lp(hp(burst(Math.ceil(sr*.03),.0002,.0028),1500,2),4000,1));add(dry,c,o.mech,.07);add(dry,norm(lp(burst(Math.ceil(sr*.04),.0004,.006),700)),o.mech+.004,.07)}
     norm(dry);const L=new Float32Array(n),Rc=new Float32Array(n);add(L,dry,0,1);add(Rc,dry,0,1);
     const soft=lp(dry.slice(),3200,1);
     if(indoor){[[.0055,.5,L],[.0083,.48,Rc],[.0121,.4,L],[.0167,.37,Rc],[.0231,.3,L],[.0289,.27,Rc],[.0372,.2,L],[.0441,.18,Rc]].forEach(([d,g,ch])=>add(ch,soft,d,g));
@@ -624,19 +628,19 @@ function playHeart(g){if(!AC||!HEART||!compNode)return;const s=AC.createBufferSo
 /* ringing after a big hit: a lower whine (about 2.6 kHz) whose pitch drifts and whose level flutters at random, plus a faint airy hiss; never one steady tone */
 let RINGO=[],ringFl=null;
 function ringOn(){if(!AC||ringG||!compNode)return;ringG=AC.createGain();ringG.gain.value=0;ringFl=AC.createGain();ringFl.gain.value=1;ringFl.connect(ringG);ringG.connect(compNode);
-  RINGO=[[2620,.5],[2633,.38],[3890,.07]].map(([f,a])=>{const o=AC.createOscillator();o.type='sine';o.frequency.value=f;const g=AC.createGain();g.gain.value=a;o.connect(g);g.connect(ringFl);o.start();return {o,f}});
-  const ns=AC.createBufferSource();ns.buffer=noiseBuf;ns.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2700;bp.Q.value=6;const ng=AC.createGain();ng.gain.value=.06;ns.connect(bp);bp.connect(ng);ng.connect(ringG);ns.start()}
+  RINGO=[[1080,.38],[1091,.28],[1620,.04]].map(([f,a])=>{const o=AC.createOscillator();o.type='sine';o.frequency.value=f;const g=AC.createGain();g.gain.value=a;o.connect(g);g.connect(ringFl);o.start();return {o,f}});
+  const ns=AC.createBufferSource();ns.buffer=noiseBuf;ns.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1150;bp.Q.value=4;const ng=AC.createGain();ng.gain.value=.045;ns.connect(bp);bp.connect(ng);ng.connect(ringG);ns.start()}
 function setHurtAudio(lpHz,ring){if(!AC)return;const t=AC.currentTime;if(hurtLP)hurtLP.frequency.setTargetAtTime(lpHz,t,.12);if(ring>0.0005&&!ringG)ringOn();if(ringG)ringG.gain.setTargetAtTime(ring*SET.vol,t,ring>ringG.gain.value?.05:.35);
   if(ringG&&ring>.0005&&Math.random()<.05){for(const r of RINGO)r.o.frequency.setTargetAtTime(r.f*(1+(Math.random()-.5)*.045),t,.25+Math.random()*.5);ringFl.gain.setTargetAtTime(.45+Math.random()*.55,t,.08+Math.random()*.25)}}
 /* a bullet passing close: a high, fast zip falling in pitch (about 7 kHz down to 2.6), a thin whistle under it, and a sharp
    supersonic crack when it was really close; panned to where it went past */
 function whiz(p,k,when=0){if(!AC)return;const out=outNode(p,false),t=AC.currentTime+when,s=AC.createBufferSource();s.buffer=noiseBuf;
-  const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=5.5;f.frequency.setValueAtTime(7200+Math.random()*1500,t);f.frequency.exponentialRampToValueAtTime(2600+Math.random()*600,t+.13);
-  const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=1800;const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.85*k*SET.vol+.0002,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.15);
+  const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=4.5;f.frequency.setValueAtTime(4400+Math.random()*900,t);f.frequency.exponentialRampToValueAtTime(1500+Math.random()*400,t+.14);
+  const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=900;const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.85*k*SET.vol+.0002,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.15);
   s.connect(f).connect(hp).connect(g).connect(out);s.start(t,Math.random()*.4);s.stop(t+.17);
-  const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.setValueAtTime(5600+Math.random()*900,t);o.frequency.exponentialRampToValueAtTime(2300+Math.random()*400,t+.11);
-  og.gain.setValueAtTime(.0001,t);og.gain.exponentialRampToValueAtTime(.09*k*SET.vol+.0002,t+.01);og.gain.exponentialRampToValueAtTime(.0001,t+.12);o.connect(og).connect(out);o.start(t);o.stop(t+.13);
-  if(k>.5){noise(.012,6500,.9,.55*k,'highpass',when,p);noise(.02,3200,1.5,.25*k,'bandpass',when+.002,p)}}
+  const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.setValueAtTime(2500+Math.random()*500,t);o.frequency.exponentialRampToValueAtTime(1200+Math.random()*250,t+.11);
+  og.gain.setValueAtTime(.0001,t);og.gain.exponentialRampToValueAtTime(.05*k*SET.vol+.0002,t+.01);og.gain.exponentialRampToValueAtTime(.0001,t+.12);o.connect(og).connect(out);o.start(t);o.stop(t+.13);
+  if(k>.5){noise(.016,1700,1.1,.45*k,'bandpass',when,p);noise(.03,700,1.2,.3*k,'bandpass',when+.002,p)}}
 /* a round hitting you: a deep, dull thud going into the body (low punch, heavy thump, a short muffled impact); a dull tonk off the helmet on a headshot */
 function bodyHitSfx(head,when=0){if(!AC)return;tone(115,40,.17,.75,'sine',when);noise(.15,170,.8,1.15,'lowpass',when);noise(.07,480,1.3,.38,'bandpass',when+.008);noise(.03,900,1,.12,'lowpass',when);
   if(head){tone(880,640,.2,.1,'triangle',when);noise(.05,1500,2,.18,'bandpass',when)}}
@@ -659,14 +663,14 @@ function buildSteps(){if(!AC||stepsBuilt||!window.OfflineAudioContext)return;ste
       gn.gain.setValueAtTime(0,t0);gn.gain.linearRampToValueAtTime(g,t0+.003);gn.gain.exponentialRampToValueAtTime(.0001,t0+d);os.connect(gn);gn.connect(cmp);os.start(t0);os.stop(t0+d+.05)};
     const toe=R(.055,.085);
     if(deep)N(0,.08,'lowpass',R(230,270),.7,.32);                                                   // a little extra kit weight for other soldiers
-    if(surf==='wood'){N(0,.05,'lowpass',R(430,520),.7,.9);T(0,R(100,115),R(58,66),.05,.45);N(0,.018,'bandpass',R(1900,2500),1.1,.42);N(0,.07,'bandpass',R(220,265),3,.3);
-      N(toe,.04,'lowpass',R(480,560),.7,.42);N(toe,.012,'bandpass',R(2300,3100),1.2,.22);
+    if(surf==='wood'){N(0,.05,'lowpass',R(430,520),.7,.95);T(0,R(92,108),R(52,60),.06,.5);N(0,.02,'bandpass',R(1100,1500),1,.26);N(0,.07,'bandpass',R(200,245),3,.34);
+      N(toe,.04,'lowpass',R(460,540),.7,.44);N(toe,.014,'bandpass',R(1200,1600),1,.14);
       if(Math.random()<.35)N(R(.05,.1),.055,'bandpass',R(620,780),4,.06)}                    // the floor giving a touch (filtered noise, no tone)
-    else if(surf==='conc'){N(0,.04,'lowpass',R(600,720),.7,.85);T(0,R(96,110),R(55,62),.04,.36);N(0,.012,'bandpass',R(2800,3600),1.4,.5);N(0,.02,'highpass',R(4200,5200),.8,.1);   // hard boot heel on concrete
-      N(toe,.03,'lowpass',R(620,700),.7,.36);N(toe,.01,'bandpass',R(3000,3800),1.4,.26)}
-    else{N(0,.045,'lowpass',R(520,650),.7,.8);T(0,R(88,98),R(52,58),.045,.35);for(let i=0;i<6;i++)N(R(0,.045),R(.01,.024),'bandpass',R(2400,4400),1.2,R(.11,.19));
-      N(toe,.035,'lowpass',R(540,620),.7,.34);for(let i=0;i<3;i++)N(toe+R(0,.03),R(.01,.02),'bandpass',R(2600,4200),1.2,R(.07,.12))}
-    for(let i=0;i<2;i++)N(R(.015,.1),R(.012,.02),'bandpass',R(2600,3800),2,R(.03,.05));                // gear shifting on the vest
+    else if(surf==='conc'){N(0,.045,'lowpass',R(560,680),.7,.9);T(0,R(90,104),R(52,58),.05,.4);N(0,.016,'bandpass',R(1400,1900),1.1,.3);   // hard boot heel on concrete
+      N(toe,.03,'lowpass',R(600,680),.7,.38);N(toe,.012,'bandpass',R(1500,2000),1.1,.16)}
+    else{N(0,.05,'lowpass',R(480,600),.7,.85);T(0,R(84,94),R(50,56),.05,.38);for(let i=0;i<5;i++)N(R(0,.045),R(.012,.026),'bandpass',R(1200,2200),1,R(.07,.12));
+      N(toe,.035,'lowpass',R(520,600),.7,.36);for(let i=0;i<2;i++)N(toe+R(0,.03),R(.012,.022),'bandpass',R(1300,2100),1,R(.05,.08))}
+    for(let i=0;i<2;i++)N(R(.015,.1),R(.014,.024),'bandpass',R(1100,1700),1.4,R(.025,.04));                // gear shifting on the vest
     oc.startRendering().then(b=>{const d=b.getChannelData(0);let pk=0;for(let i=0;i<d.length;i++)pk=Math.max(pk,Math.abs(d[i]));if(pk>0){const k=.6/pk;for(let i=0;i<d.length;i++)d[i]*=k}STEP[surf+(deep?'D':'')].push(b)}).catch(()=>{})};
   for(let k=0;k<4;k++){make('wood');make('ground');make('wood',true);make('ground',true);if(k<3){make('conc');make('conc',true)}}}
 /* weapon handling: rendered once - release clicks, metal scraping, heavy seating thunks and the ring of steel */
@@ -679,8 +683,8 @@ function buildFx(){if(!AC||fxBuilt||!window.OfflineAudioContext)return;fxBuilt=t
       gn.gain.setValueAtTime(0,t0);gn.gain.linearRampToValueAtTime(g,t0+att);gn.gain.exponentialRampToValueAtTime(.0001,t0+d);s.connect(fl);fl.connect(gn);gn.connect(cmp);s.start(t0,Math.random()*.5);s.stop(t0+d+.05)};
     const T=(t0,f0,f1,d,g)=>{const o=oc.createOscillator();o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f1,t0+d);const gn=oc.createGain();
       gn.gain.setValueAtTime(0,t0);gn.gain.linearRampToValueAtTime(g,t0+.002);gn.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(gn);gn.connect(cmp);o.start(t0);o.stop(t0+d+.05)};
-    const X={click:(t,f,g)=>{N(t,.012,'bandpass',f,1.4,g);N(t,.006,'highpass',6000,.7,g*.5)},
-      ring:(t,f,g,d)=>{[1,1.47,2.31].forEach((m,i)=>N(t,d/(1+i*.4),'bandpass',f*m,28,g/(1+i)))},
+    const X={click:(t,f,g)=>{N(t,.016,'bandpass',f*.5,1.1,g);N(t,.035,'lowpass',420,.8,g*.45)},
+      ring:(t,f,g,d)=>{[1,1.47,2.31].forEach((m,i)=>N(t,d/(1+i*.4),'bandpass',f*m*.55,16,g/(1+i)*.7))},
       thunk:(t,f,g)=>{T(t,f,f*.45,.11,g);N(t,.07,'lowpass',380,.8,g*.7)},
       scrape:(t,d,f,g)=>{for(let i=0;i<5;i++)N(t+d*i/5,d/3,'bandpass',f*R(.85,1.15),2.5,g*R(.6,1))}};
     fn(X);oc.startRendering().then(b=>{const d=b.getChannelData(0);let pk=0;for(let i=0;i<d.length;i++)pk=Math.max(pk,Math.abs(d[i]));if(pk>0){const k=.7/pk;for(let i=0;i<d.length;i++)d[i]*=k}FXB[name]=b}).catch(()=>{})};
@@ -704,11 +708,11 @@ const SFX={
   dmr(p,m){if(playShot('dmr',p,m))return;noise(.15,1500,.8,1,'bandpass',0,p,m);noise(.45+indoorK*.4,450,.6,.6,'lowpass',0,p,m)},
   /* suppressed: the report through a can - quiet, dark, a short spit and the action cycling */
   supp(name){if(!AC)return;const buf=SHOT[name+(indoorK>.5?'I':'O')];if(buf){const s=AC.createBufferSource();s.buffer=buf;s.playbackRate.value=1.05+Math.random()*.05;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1500;const g=AC.createGain();g.gain.value=.22;s.connect(lp);lp.connect(g);g.connect(master);s.start()}
-    noise(.035,2600,1.2,.35,'bandpass');noise(.05,900,1,.25,'lowpass',.012)},
+    noise(.04,1300,1.1,.3,'bandpass');noise(.06,500,1,.28,'lowpass',.012)},
   mp(p,m){if(playShot('mp',p,m))return;noise(.12,2300,.8,.8,'bandpass',0,p,m);noise(.28,650,.7,.45,'lowpass',0,p,m)},
   pistol(p,m){if(playShot('pistol',p,m))return;noise(.16,2000,.8,.9,'bandpass',0,p,m);noise(.35,600,.7,.5,'lowpass',0,p,m);tone(190,60,.12,.7,'triangle',0,p,m)},
   enemy(p,m){if(playShot('enemy',p,m))return;noise(.18,1200,.7,.9,'bandpass',0,p,m);noise(.45,350,.6,.6,'lowpass',0,p,m);tone(130,45,.16,.6,'triangle',0,p,m)},
-  click(){noise(.03,4200,3,.5,'highpass')},
+  click(){noise(.03,1400,2.2,.3,'bandpass');noise(.05,420,1,.22,'lowpass',.004)},
   magOut(){if(playFx('magOut',.62))return;noise(.06,1800,2,.45);noise(.05,900,2,.3,'bandpass',.03)},
   magIn(){if(playFx('magIn',.62))return;noise(.05,2600,2.5,.6);noise(.08,700,1.5,.5,'bandpass',.02)},
   bolt(){if(playFx('bolt',.62))return;noise(.05,3200,2,.55);noise(.06,2200,2,.5,'bandpass',.09)},
@@ -718,16 +722,16 @@ const SFX={
   land(){if(playStep(null,.8)){setTimeout(()=>playStep(null,.45),70);return}noise(.12,250,.8,.3,'lowpass')},
   wood(p){noise(.18,700,1,.7,'bandpass',0,p);noise(.1,2400,2,.25,'bandpass',.02,p)},
   drywall(p){noise(.14,500,.8,.5,'lowpass',0,p);noise(.25,1500,.6,.2,'bandpass',.03,p)},
-  metal(p){tone(1900,1700,.25,.18,'sine',0,p);noise(.05,4000,2,.3,'bandpass',0,p)},
-  boom(p){noise(1.6,120,.4,2.2,'lowpass',0,p);noise(.5,900,.5,1.1,'bandpass',0,p);tone(70,25,.9,1.6,'sine',0,p);noise(1.2,2500,.6,.25,'bandpass',.15,p)},
-  beep(p){tone(2200,2200,.06,.25,'square',0,p)},
-  cutter(p){noise(.25,3000,1.5,.15,'bandpass',0,p)},
-  flash(p){noise(.4,3000,.4,1.3,'bandpass',0,p);tone(3500,3400,.4,.2,'sine',0,p)},
-  drone(){noise(.08,180,2,.05,'bandpass')},
-  hitmark(){tone(1400,1200,.05,.15,'square')},
-  kill(){tone(900,1400,.12,.18,'triangle')},
-  hurt(){noise(.15,300,1,.5,'lowpass')},
-  ui(){tone(900,900,.04,.08,'square')}
+  metal(p){tone(880,740,.22,.14,'sine',0,p);noise(.05,1600,1.5,.24,'bandpass',0,p);noise(.08,380,1,.24,'lowpass',0,p)},
+  boom(p){noise(1.7,110,.4,2.3,'lowpass',0,p);noise(.5,800,.5,1.05,'bandpass',0,p);tone(66,24,1,1.7,'sine',0,p);tone(44,20,1.3,1,'sine',.02,p);noise(1.2,1300,.6,.22,'bandpass',.15,p)},
+  beep(p){tone(1000,1000,.07,.15,'sine',0,p);tone(500,500,.07,.07,'triangle',0,p)},
+  cutter(p){noise(.25,1300,1.1,.14,'bandpass',0,p);noise(.25,280,1,.1,'lowpass',0,p)},
+  flash(p){noise(.45,1300,.5,1.25,'bandpass',0,p);noise(.7,200,.6,1.2,'lowpass',0,p);tone(82,32,.55,1.1,'sine',0,p)},
+  drone(){noise(.09,140,1.5,.05,'bandpass')},
+  hitmark(){noise(.028,1100,2,.4,'bandpass');tone(500,380,.05,.13,'sine');noise(.04,320,1,.12,'lowpass')},
+  kill(){tone(270,430,.16,.24,'sine');tone(135,215,.16,.12,'sine');noise(.07,760,1.4,.16,'bandpass',.02)},
+  hurt(){noise(.15,280,1,.5,'lowpass')},
+  ui(){tone(540,480,.05,.07,'sine');noise(.02,900,1.4,.04,'bandpass')}
 };
 
 /* ---------- physics world ---------- */
@@ -2353,7 +2357,7 @@ function updCasings(dt){if(!CAS.im)return;let ch=false;for(const c of CAS.list){
     if(c.b<3){c.v.y-=9.8*dt;c.p.addScaledVector(c.v,dt);c.r.addScaledVector(c.w,dt);if(c.p.y<c.floor+.006&&c.v.y<0){c.p.y=c.floor+.006;c.v.y*=-.33;c.v.x*=.45;c.v.z*=.45;c.w.multiplyScalar(.45);c.b++;if(c.b<3)tink(c.p,c.sh,c.b)}}
     _do.position.copy(c.p);_do.rotation.set(c.r.x,c.r.y,c.r.z);_do.scale.set(c.sh?1.7:1,c.sh?1.7:1,c.sh?1.7:1).multiplyScalar(c.t>3.6?Math.max(0,(4.2-c.t)/.6):1);_do.updateMatrix();CAS.im.setMatrixAt(c.idx,_do.matrix)}
   if(ch)CAS.im.instanceMatrix.needsUpdate=true}
-function tink(p,shell,b){const g=b>1?.5:1;if(shell){noise(.05,900,2,.12*g,'bandpass',0,p);return}tone(3200+Math.random()*1200,2900,.05,.045*g,'triangle',0,p);tone(5400,4800,.035,.025*g,'sine',.01,p)}
+function tink(p,shell,b){const g=b>1?.4:1;if(shell){noise(.05,650,1.6,.11*g,'bandpass',0,p);return}if(b>1)return;tone(1150+Math.random()*250,900,.06,.035,'triangle',0,p);noise(.03,1300,1.8,.04,'bandpass',0,p)}
 function reload(){const w=G.w;if(!w||!P.alive||P.downed||G.reloading||w.ammo>=w.mag||w.reserve<=0||G.equipT>0||G.meleeT>=0)return;G.inspT=-1;
   if(w.key==='sg'){G.reloading=true;G.rT=0;G.shellQ=0;G.rEmpty=w.ammo===0;tip('Reloading',.8);return}
   G.reloading=true;G.rT=0;G.rEmpty=w.ammo===0;G.rDur=G.rEmpty?w.empty:w.reload;G.rStep=0;G.magDropped=false}
@@ -2368,7 +2372,7 @@ function updMags(dt){for(let i=MAGS.length-1;i>=0;i--){const g=MAGS[i],m=g.m;g.t
     if(!g.rest){m.rotation.x+=g.w.x*dt;m.rotation.y+=g.w.y*dt;m.rotation.z+=g.w.z*dt}else m.quaternion.slerp(g.rest,1-Math.exp(-14*dt));
     const lo=g.floor+.015*m.scale.x;if(m.position.y<lo&&g.v.y<0){m.position.y=lo;g.v.y*=-.3;g.v.x*=.45;g.v.z*=.45;g.b++;magClack(m.position,g.b);
       if(!g.rest)g.rest=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,rand(0,TAU),(Math.random()<.5?1:-1)*Math.PI/2,'YXZ'));if(Math.abs(g.v.y)<.35)g.b=3;if(g.b>=3){m.quaternion.copy(g.rest);m.position.y=lo}}}}
-function magClack(p,b){const k=b>1?.45:1;noise(.035,1700,1.5,.17*k,'bandpass',0,p);tone(820,560,.05,.05*k,'triangle',0,p)}
+function magClack(p,b){const k=b>1?.45:1;noise(.04,950,1.3,.18*k,'bandpass',0,p);noise(.06,260,1,.14*k,'lowpass',0,p);tone(420,300,.05,.04*k,'triangle',0,p)}
 function clearMags(){for(const g of MAGS)scene.remove(g.m);MAGS.length=0}
 /* a view-model point (gun space) moved into the world so it lands on the same spot on screen, whatever the two fields of view */
 function vmToWorld(vp,out){const d=vp.length();_vq.copy(vp).project(vmCam);out.set(_vq.x,_vq.y,.5).unproject(cam).sub(cam.position).normalize().multiplyScalar(d).add(cam.position);return out}
@@ -3235,7 +3239,7 @@ function reXP(){const a=awardRound.last,h=$('reStats');if(!h)return;let x=$('reX
   /* the XP number counts up */
   const kids=[...h.children],xi=kids.findIndex(e=>e.textContent==='XP earned');if(xi>=0&&kids[xi+1]){const vb=kids[xi+1],full=vb.textContent,t0=performance.now()+450;vb.textContent=full.replace(/\+\d+/,'+0');
     const step=()=>{const k=clamp((performance.now()-t0)/900,0,1);vb.textContent=full.replace(/\+\d+/,'+'+Math.round(a.xp*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}}
-function toggleMag(){const w=G.w;if(!w||!w.magAds||!P.alive||GV.type)return;w.magOn=!w.magOn;noise(.04,2600,2.2,.22,'bandpass');tone(900,700,.03,.05,'triangle',.03);tip(w.magOn?'Magnifier in · 3.0X':'Magnifier flipped out · 1X',.8)}
+function toggleMag(){const w=G.w;if(!w||!w.magAds||!P.alive||GV.type)return;w.magOn=!w.magOn;noise(.05,1100,1.6,.2,'bandpass');noise(.05,300,1,.12,'lowpass',.02);tip(w.magOn?'Magnifier in · 3.0X':'Magnifier flipped out · 1X',.8)}
 function scopeOff(){G.ads=0;const ov=$('scopeOv');if(ov&&ov._v!==0){ov._v=0;ov.style.display='none';ov.style.opacity=0}}
 function onPlayerDown(){scopeOff();endRappel();if(REINVM.on){REINVM.on=false;if(REINVM.g)REINVM.g.visible=false}const kb=P.lastHit&&P.lastHit.by;if(!(self.NETG&&NETG.active))mstKill(kb&&kb.name||null,'me',!!kb&&kb.team===PSIDE);if(kb&&kb.name)killFeed(kb.name,kb.team||(PSIDE==='atk'?'def':'atk'),SET.name,PSIDE,!!(P.lastHit&&P.lastHit.head),kb.op||null,PSIDE==='def'?SET.dop:SET.op);camShake(.6);if(DRONE.active)endDrone();if(GV.type)endGV(false);mouseL=mouseR=false;
   // leave a body behind
@@ -3375,8 +3379,8 @@ function dfzModel(){if(DFZ.g)return DFZ.g;const g=new THREE.Group(),add=(geo,m,x
 function keyClick(p,muf,space){if(!AC)return;const out=outNode(p,muf,900,true);if(!out)return;const t=AC.currentTime;
   const hit=(f,q,g,d)=>{const s=AC.createBufferSource();s.buffer=noiseBuf;const fl=AC.createBiquadFilter();fl.type='bandpass';fl.frequency.value=f*(.88+Math.random()*.24);fl.Q.value=q;const gn=AC.createGain();
     gn.gain.setValueAtTime(g,t);gn.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(fl);fl.connect(gn);gn.connect(out);s.start(t,Math.random()*.8);s.stop(t+d+.02)};
-  if(space){hit(240,2.2,.55,.07);hit(1600,1.6,.22,.025)}else{hit(3800,2.4,.5,.009);hit(1500,1.5,.24,.016);hit(330,1.8,.32,.035)}}
-function dfzBeep(p,hi){tone(hi?2600:1950,hi?2600:1950,.07,.2,'square',0,p,p?blocked(cam.position,p):false)}
+  if(space){hit(200,2,.55,.08);hit(850,1.3,.2,.03)}else{hit(1700,1.8,.24,.011);hit(900,1.3,.26,.02);hit(260,1.6,.38,.04)}}
+function dfzBeep(p,hi){const m=p?blocked(cam.position,p):false;tone(hi?1150:880,hi?1150:880,.09,.18,'sine',0,p,m);tone(hi?575:440,hi?575:440,.09,.1,'triangle',0,p,m)}
 /* someone typing on a defuser: the local player (key 'me'), an AI, or a remote player */
 function dfzType(key,p,dt){let ty=DFZ.typists.get(key);if(!ty){ty={t:0,beep:.9};DFZ.typists.set(key,ty)}ty.seen=true;ty.t-=dt;ty.beep-=dt;
   if(ty.t<=0){const sp=Math.random()<.08;ty.t=sp?rand(.22,.38):rand(.06,.15);keyClick(p,p&&key!=='me'?blocked(cam.position,V3(p.x,p.y+.5,p.z)):false,sp);if(key==='me'){DFZVM.tap=1;DFZVM.key=sp?12:Math.floor(Math.random()*12)}}
@@ -4970,13 +4974,15 @@ const ADMIN_H='344da7fd677d274db368fd69e91f3e520a7d124d91d29d46f7ceadeb3ead01b4'
 async function adminCheck(v){try{if(!(crypto&&crypto.subtle))return null;const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')===ADMIN_H}catch(e){return null}}
 /* dev: render a sound effect offline into a WAV, to listen to changes outside the game */
 async function sfxWav(fn,dur=1.5){const keep={AC,master,compNode,hurtLP,noiseBuf,HEART,ringG,RINGO,ringFl};const sr=44100,off=new OfflineAudioContext(2,Math.ceil(sr*dur),sr);
-  try{AC=off;master=off.createGain();master.gain.value=1;hurtLP=off.createBiquadFilter();hurtLP.type='lowpass';hurtLP.frequency.value=20000;hurtLP.Q.value=.6;compNode=off.createDynamicsCompressor();master.connect(hurtLP);hurtLP.connect(compNode);compNode.connect(off.destination);
+  try{AC=off;master=off.createGain();master.gain.value=1;hurtLP=off.createBiquadFilter();hurtLP.type='lowpass';hurtLP.frequency.value=20000;hurtLP.Q.value=.6;compNode=off.createDynamicsCompressor();compNode.threshold.value=-16;compNode.knee.value=8;compNode.ratio.value=4;compNode.attack.value=.003;compNode.release.value=.18;
+    const eqLo=off.createBiquadFilter();eqLo.type='lowshelf';eqLo.frequency.value=150;eqLo.gain.value=3.5;const eqHi=off.createBiquadFilter();eqHi.type='highshelf';eqHi.frequency.value=3200;eqHi.gain.value=-6;const eqLp=off.createBiquadFilter();eqLp.type='lowpass';eqLp.frequency.value=8500;eqLp.Q.value=.5;
+    master.connect(hurtLP);hurtLP.connect(eqLo);eqLo.connect(eqHi);eqHi.connect(eqLp);eqLp.connect(compNode);compNode.connect(off.destination);
     noiseBuf=off.createBuffer(1,sr*1.2,sr);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;HEART=null;ringG=null;RINGO=[];buildHeart();fn(off)}
   finally{}const buf=await off.startRendering();Object.assign(window,{});AC=keep.AC;master=keep.master;compNode=keep.compNode;hurtLP=keep.hurtLP;noiseBuf=keep.noiseBuf;HEART=keep.HEART;ringG=keep.ringG;RINGO=keep.RINGO;ringFl=keep.ringFl;
   const n=buf.length,ch=[buf.getChannelData(0),buf.getChannelData(1)],out=new DataView(new ArrayBuffer(44+n*4)),ws=(o,s)=>{for(let i=0;i<s.length;i++)out.setUint8(o+i,s.charCodeAt(i))};
   ws(0,'RIFF');out.setUint32(4,36+n*4,true);ws(8,'WAVE');ws(12,'fmt ');out.setUint32(16,16,true);out.setUint16(20,1,true);out.setUint16(22,2,true);out.setUint32(24,sr,true);out.setUint32(28,sr*4,true);out.setUint16(32,4,true);out.setUint16(34,16,true);ws(36,'data');out.setUint32(40,n*4,true);
   for(let i=0;i<n;i++)for(let c=0;c<2;c++)out.setInt16(44+i*4+c*2,Math.max(-1,Math.min(1,ch[c][i]))*32767,true);let s='';const u8=new Uint8Array(out.buffer);for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)}
-self.sfxWav=sfxWav;   // async functions in this block are not global on their own
+self.sfxWav=sfxWav;self.__sfx=SFX;   // async functions in this block are not global on their own
 self.__opList=()=>OP_KEYS.map(k=>[k,'atk',OPS[k].name,OPS[k].color]).concat(DOP_KEYS.map(k=>[k,'def',DOPS[k].name,DOPS[k].color]));   // dev: every operator, for portrait sheets
 /* dev: n heartbeats at the game's spacing and strength (renders offline inside sfxWav) */
 self.sfxDemoHeart=(n,gap,g)=>{for(let i=0;i<n;i++){const s=AC.createBufferSource();s.buffer=HEART;const gn=AC.createGain();gn.gain.value=g*SET.vol;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=180;s.connect(lp);lp.connect(gn);gn.connect(compNode);s.start(.05+i*gap)}};
