@@ -129,7 +129,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .ilocs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ilocs.two{grid-template-columns:repeat(2,1fr)}
 .iloc{display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);cursor:pointer;color:var(--dim)}
 .iloc b{font:800 15px var(--hf);letter-spacing:1px;color:#e8edf2}.iloc span{font-size:12.5px;line-height:1.35}.iloc.on{border-color:var(--acc);background:rgba(255,176,32,.1)}.iloc.on b{color:var(--acc)}
-.imap{width:100%;max-width:360px;margin-top:10px;display:block}
+.imapw{margin-top:10px;max-width:430px}
+.imap{width:100%;display:block;border-radius:10px;background:#10261a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.mapfl{display:flex;gap:4px;margin-bottom:6px}.mapfl button{flex:1;padding:5px 0;border:0;border-radius:7px;cursor:pointer;background:#1a222c;color:#8d99a8;font:700 11px var(--hf);letter-spacing:2px}
+.mapfl button:hover{color:#dfe4e8}.mapfl button.on{background:var(--acc);color:#1b1305}.mapfl button i{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-left:6px;vertical-align:1px}
+.imap .pul{animation:mpul 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes mpul{from{transform:scale(.7);opacity:.9}to{transform:scale(2.4);opacity:0}}
 .iops{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.iop{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);cursor:pointer;color:var(--dim)}
 .iop svg{width:42px;height:42px}.iop b{font:800 13px var(--hf);letter-spacing:1px;color:#e8edf2}.iop span{font-size:11px}.iop.on{border-color:var(--acc);background:rgba(255,176,32,.1)}
 .iguns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.igun{display:flex;flex-direction:column;gap:2px;text-align:left;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);cursor:pointer;color:var(--dim)}
@@ -3903,12 +3908,36 @@ function renderInter(){const box=$('interBody'),keepY=box.scrollTop;box.innerHTM
     sum=el('div','isum');sum.innerHTML=`<b>${where}</b> · ${(opn.name||'').toUpperCase()} · ${GUNS[SET.primary].short} + ${OPTIC_NAMES[sightFor(SET.primary)]||''} · ${((SEC2[INTER.side].find(x=>x[0]===sec2For(INTER.side))||[0,''])[1])}`;
   const bb=el('div','btns ibar');bb.append(sum,go);box.append(bb);box.scrollTop=keepY}
 const OPTIC_NAMES={red:'RED DOT',holo:'HOLOGRAPHIC',reflex:'REFLEX',x15a:'1.5X PRISM',x15b:'1.5X TUBE',x25:'2.0X SCOPE',x30:'3.0X COMBAT',x25d:'2.5X MARKSMAN',x40:'4.0X LONG'};
-/* small top-down map of the house showing the choice */
-function mapMini(atk){const W=260,H=150,sx=x=>(x+34)/68*W,sz=z=>(z+26)/52*H;let s=`<svg viewBox="0 0 ${W} ${H}" class="imap"><rect width="${W}" height="${H}" rx="10" fill="#16301f"/><rect x="0" y="${sz(18)}" width="${W}" height="${sz(30)-sz(18)}" fill="#2b2f33"/>`;
-  s+=`<rect x="${sx(-10)}" y="${sz(-7)}" width="${sx(10)-sx(-10)}" height="${sz(7)-sz(-7)}" fill="#7a3b2e" stroke="#0c0c0c"/><rect x="${sx(-19)}" y="${sz(-7)}" width="${sx(-10)-sx(-19)}" height="${sz(5)-sz(-7)}" fill="#6b5a4a" stroke="#0c0c0c"/><rect x="${sx(10)}" y="${sz(-7)}" width="${sx(17.5)-sx(10)}" height="${sz(-1)-sz(-7)}" fill="#6b5a4a" stroke="#0c0c0c"/><rect x="${sx(-19)}" y="${sz(-18.4)}" width="${sx(-13)-sx(-19)}" height="${sz(-13.4)-sz(-18.4)}" fill="#5d6b5a" stroke="#0c0c0c"/>`;
-  if(atk)ENTRIES.forEach((e,i)=>{const on=INTER.entry===i;s+=`<circle cx="${sx(e.p.x)}" cy="${sz(e.p.z)}" r="${on?9:6}" fill="${on?'#ffb020':'#9aa4ad'}" stroke="#0b0b0b" stroke-width="2"/>`});
-  else OBJ_SITES.forEach((o,i)=>{const on=INTER.site===i;s+=`<rect x="${sx(o.min.x)}" y="${sz(o.min.z)}" width="${sx(o.max.x)-sx(o.min.x)}" height="${sz(o.max.z)-sz(o.min.z)}" fill="${on?'rgba(255,176,32,.55)':'rgba(255,255,255,.12)'}" stroke="${on?'#ffb020':'#cfd6dc'}" stroke-dasharray="${o.min.y<-1?'4 3':''}"/>`});
-  const d=document.createElement('div');d.innerHTML=s+'</svg>';return d.firstChild}
+/* top-down blueprint of the house drawn from the real walls: doors are gaps, windows blue, room names from the nav graph, floor tabs */
+const MAP_FOOT={B:[[-19,-7,-10,5]],G:[[-10,-7,10,7],[-19,-7,-10,5],[10,-7,17.5,-1],[-19,-18.4,-13,-13.4]],U:[[-10,-7,10,7],[-19,-7,-10,5],[10,-7,17.5,-1]]};
+const MAP_ROOMS={hall:'HALL',living:'LIVING',kitchen:'KITCHEN',office:'OFFICE',stairs:'STAIRS',mud:'MUDROOM',den:'DEN',garage:'GARAGE',garage2:'EAST GARAGE',landing:'LANDING',hall2:'HALL',obj:'MASTER BED',study:'STUDY',bed2:'BEDROOM',loft:'LOFT',bonus:'BONUS ROOM',util:'UTILITY',storage:'STORAGE',server:'SERVER'};
+const MAP_FIX={'G|den':[-14.5,-5.2],'G|mud':[-11.5,.6,.72],'G|stairs':[6,-4.5],'G|garage2':[13.75,-4,.85],'U|landing':[6,-4.5],'U|bonus':[13.75,-4,.85],'G|hall':[.5,.3,.8],'U|hall2':[.3,.3,.8],'U|loft':[-14.5,2.3]};
+const mapFl=y=>y<-1?'B':y<2?'G':'U';let MAP_LBL=null;
+function mapLabels(){if(MAP_LBL)return MAP_LBL;const acc={};for(const id in NAV.nodes){const n=NAV.nodes[id],nm=MAP_ROOMS[n.room];if(!nm)continue;const f=mapFl(n.p.y+.1),k=f+'|'+n.room,a=acc[k]||(acc[k]={x:0,z:0,n:0,nm,f});a.x+=n.p.x;a.z+=n.p.z;a.n++}
+  MAP_LBL=Object.entries(acc).map(([k,a])=>{const fx=MAP_FIX[k];return {f:a.f,nm:a.nm,x:fx?fx[0]:a.x/a.n,z:fx?fx[1]:a.z/a.n,k:fx&&fx[2]||1}});MAP_LBL.push({f:'G',nm:'WORKSHOP',x:-16,z:-15.9,k:.8},{f:'U',nm:'LOFT OFFICE',x:-14.5,z:-5.4,k:.85});return MAP_LBL}
+function mapMini(atk){const key=(atk?'a':'d')+(atk?INTER.entry:INTER.site);if(INTER.mapKey!==key){INTER.mapKey=key;INTER.mapFl=null}
+  const site=OBJ_SITES[INTER.site]||OBJ_SITES[0],sfl=mapFl(site.min.y+.1),fl=INTER.mapFl||(atk?'G':sfl),fs=atk?1.2:1.05;
+  const [x0,z0,x1,z1]=atk?[-31.5,-22.8,20,15.2]:fl==='G'?[-20.5,-19.6,19,8.6]:[-20.5,-8.4,19,8.6],W=x1-x0,H=z1-z0;
+  let s=`<svg viewBox="${x0} ${z0} ${W} ${H}" class="imap" font-family="Rajdhani,Arial,sans-serif" font-weight="700" text-anchor="middle">`;
+  if(atk)s+=`<rect x="${x0}" y="11.6" width="${W}" height="${z1-11.6}" fill="#24292e"/><line x1="${x0}" y1="13.4" x2="${x1}" y2="13.4" stroke="#6b6f5a" stroke-width=".12" stroke-dasharray="1.2 1"/>`;
+  if(fl!=='G')for(const [a,b,c,d] of MAP_FOOT.G)if(b>-10)s+=`<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width=".12" stroke-dasharray=".5 .4"/>`;
+  for(const [a,b,c,d] of MAP_FOOT[fl])s+=`<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}" fill="#1c232c"/>`;
+  if(!atk)OBJ_SITES.forEach((o,i)=>{if(mapFl(o.min.y+.1)!==fl)return;const on=INTER.site===i;s+=`<rect x="${o.min.x}" y="${o.min.z}" width="${o.max.x-o.min.x}" height="${o.max.z-o.min.z}" fill="${on?'rgba(255,176,32,.3)':'rgba(255,255,255,.04)'}" stroke="${on?'#ffb020':'rgba(220,228,235,.3)'}" stroke-width="${on?.22:.14}"${on?'':' stroke-dasharray=".7 .45"'}/>`});
+  s+='<g stroke-linecap="square">';
+  for(const w of WALLS){if(mapFl(w.y0+.1)!==fl)continue;const dry=w.type==='drywall',col=dry?'#7f8a95':'#dfe4e8',t=dry?.14:.3;
+    const ln=(u0,u1,c,tt)=>{if(u1-u0<.02)return;s+=w.axis==='x'?`<line x1="${u0}" y1="${w.c}" x2="${u1}" y2="${w.c}" stroke="${c}" stroke-width="${tt}"/>`:`<line x1="${w.c}" y1="${u0}" x2="${w.c}" y2="${u1}" stroke="${c}" stroke-width="${tt}"/>`};
+    let u=w.a;for(const o of (w.open||[]).slice().sort((p,q)=>p.at-q.at)){const a=o.at-o.w/2,b=o.at+o.w/2;ln(u,a,col,t);if(o.sill)ln(a,b,'#5fb2ff',.12);u=b}ln(u,w.b,col,t)}
+  s+='</g>';
+  for(const h of HATCHES){if(!h.c)continue;const hf=mapFl(h.c.y+.1),below=hf==='U'?'G':hf==='G'?'B':null;if(hf!==fl&&below!==fl)continue;s+=`<rect x="${h.c.x-.5}" y="${h.c.z-.5}" width="1" height="1" fill="none" stroke="#c9a227" stroke-width=".12" stroke-dasharray=".3 .2"/>`}
+  const showSite=!atk&&sfl===fl;
+  for(const L of mapLabels()){if(L.f!==fl)continue;if(showSite&&L.x>site.min.x&&L.x<site.max.x&&L.z>site.min.z&&L.z<site.max.z)continue;s+=`<text x="${L.x.toFixed(1)}" y="${(L.z+fs*L.k*.35).toFixed(2)}" font-size="${(fs*L.k).toFixed(2)}" fill="#77828e" letter-spacing=".08">${L.nm}</text>`}
+  if(showSite){const sw=site.max.x-site.min.x-.8,one=sw/(site.name.length*.66),words=site.name.split(' '),two=words.length>1&&one<.8,k=Math.min(1.15,two?sw/(Math.max(...words.map(w=>w.length))*.66):one),cx=(site.min.x+site.max.x)/2,cz=(site.min.z+site.max.z)/2;
+    if(two)s+=`<text x="${cx}" y="${(cz-k*.25).toFixed(2)}" font-size="${k.toFixed(2)}" fill="#ffc24a" letter-spacing=".1">${words[0]}</text><text x="${cx}" y="${(cz+k*.95).toFixed(2)}" font-size="${k.toFixed(2)}" fill="#ffc24a" letter-spacing=".1">${words.slice(1).join(' ')}</text>`;
+    else s+=`<text x="${cx}" y="${(cz+k*.36).toFixed(2)}" font-size="${k.toFixed(2)}" fill="#ffc24a" letter-spacing=".1">${site.name}</text>`}
+  if(atk)ENTRIES.forEach((e0,i)=>{const on=INTER.entry===i,e={name:e0.name,p:{x:Math.min(Math.max(e0.p.x,x0+2),x1-2),z:Math.min(Math.max(e0.p.z,z0+2),z1-1.8)}},lx=Math.min(Math.max(e.p.x,x0+5.5),x1-5.5);if(on)s+=`<circle class="pul" cx="${e.p.x}" cy="${e.p.z}" r="1.8" fill="none" stroke="#ffb020" stroke-width=".3"/>`;
+    s+=`<circle cx="${e.p.x}" cy="${e.p.z}" r="${on?1.6:1.1}" fill="${on?'#ffb020':'#9aa4ad'}" stroke="#0b0b0b" stroke-width=".3"/><text x="${lx}" y="${e.p.z+(e.p.z>0?-2.2:3.4)}" font-size="${fs}" fill="${on?'#ffc24a':'#9aa4ad'}" letter-spacing=".1">${e.name}</text>`});
+  const wrap=el('div','imapw'),tabs=el('div','mapfl');[['B','BASEMENT'],['G','GROUND'],['U','UPPER']].forEach(([f,nm])=>{const b=el('button',f===fl?'on':'',nm);if(!atk&&sfl===f)b.append(el('i'));b.onclick=e=>{e.stopPropagation();SFX.ui();INTER.mapFl=f;renderInter()};tabs.append(b)});
+  const d=document.createElement('div');d.innerHTML=s+'</svg>';wrap.append(tabs,d.firstChild);return wrap}
 
 /* ---------- smoke grenade: a cloud of soft billboards that grows, hangs, and thins out; AI can't see through it */
 const SMOKES=[];let smokeTex=null;
