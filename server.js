@@ -60,7 +60,7 @@ server.on('upgrade', (req, sock) => {
   const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + '\r\n\r\n');
   sock.setNoDelay(true);
-  const c = { id: 'p' + (nextId++) + (100 + rnd(900)), name: 'Player', team: 'A', op: null, party: null, inMatch: false, admin: false, badge: null, adminTries: 0, alive: false, inSite: false, ready: false, entry: 0, site: 0, sock, open: true };
+  const c = { id: 'p' + (nextId++) + (100 + rnd(900)), name: 'Player', team: 'A', op: null, party: null, inMatch: false, admin: false, badge: null, lvl: 0, adminTries: 0, alive: false, inSite: false, ready: false, entry: 0, site: 0, sock, open: true };
   clients.add(c); log('player connected (' + clients.size + ' online)');
   let buf = Buffer.alloc(0), frag = [], fragLen = 0;
   const close = () => {
@@ -100,7 +100,7 @@ function withId(s, id) { s = s.trimEnd(); const e = s.lastIndexOf('}'); if (e < 
 
 /* ------------------------------------------------ lobby */
 function pushParty(p) {
-  const list = p.members.map(x => ({ id: x.id, name: x.name, team: x.team, admin: !!x.admin, badge: x.badge || null }));
+  const list = p.members.map(x => ({ id: x.id, name: x.name, team: x.team, admin: !!x.admin, badge: x.badge || null, lvl: x.lvl || 0 }));
   const set = { rounds: p.rounds, prep: p.prep, action: p.action, secure: p.secure, swap: p.swap, ff: p.ff !== false, night: p.night || 'day', outage: p.outage !== false };
   for (const x of p.members) send(x, { t: 'party', you: x.id, host: p.host.id, members: list, code: p.code, public: p.public, settings: set, playing: !!p.match, waiting: !!(p.match && !x.inMatch) });
 }
@@ -144,7 +144,7 @@ function onMsg(c, s) {
       if ((c.adminTries = c.adminTries + 1) > 8) break; const code = clean(str(m, 'code'), 40);
       const ok = !!code && crypto.createHash('sha256').update(code).digest('hex') === ADMIN_HASH; if (ok) { c.admin = true; log(c.name + ' is an admin'); }
       send(c, { t: 'admin', ok }); if (p) pushParty(p); break; }
-    case 'badge': { const b = clean(str(m, 'k'), 10).replace(/[^a-z]/g, ''); c.badge = BADGE_OK.includes(b) ? b : null; if (p) pushParty(p); if (mt) pushReady(mt); break; }
+    case 'badge': { const b = clean(str(m, 'k'), 10).replace(/[^a-z]/g, ''); c.badge = BADGE_OK.includes(b) ? b : null; c.lvl = Math.max(0, Math.min(999, Math.trunc(num(m, 'lvl', c.lvl || 0)))); if (p) pushParty(p); if (mt) pushReady(mt); break; }
     case 'pick': {   // live site vote / entry choice during the intermission, shown to teammates
       if (!mt || !c.inMatch || mt.state !== 'inter' || c.ready) break; const pk = (m.pick && typeof m.pick === 'object') ? m.pick : {};
       c.entry = Math.max(0, Math.min(2, Math.trunc(num(pk, 'entry', 0)))); c.site = Math.max(0, Math.min(3, Math.trunc(num(pk, 'site', 0)))); pushReady(mt); break; }
@@ -213,7 +213,7 @@ function startMatch(p) {
   nextInter(p);
 }
 function pushReady(m) {
-  for (const x of m.players) send(x, { t: 'readyState', list: m.players.filter(y => y.team === x.team).map(y => ({ id: y.id, name: y.name, ready: !!y.ready, op: y.ready ? y.op : null, badge: y.badge || null, admin: !!y.admin, site: y.site, entry: y.entry })) });
+  for (const x of m.players) send(x, { t: 'readyState', list: m.players.filter(y => y.team === x.team).map(y => ({ id: y.id, name: y.name, ready: !!y.ready, op: y.ready ? y.op : null, badge: y.badge || null, admin: !!y.admin, lvl: y.lvl || 0, site: y.site, entry: y.entry })) });
 }
 function nextInter(p) {
   const m = p.match; m.round++; m.state = 'inter'; m.wait = INTER + 1.5;
