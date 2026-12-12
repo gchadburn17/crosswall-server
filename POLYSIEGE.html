@@ -583,13 +583,18 @@ function ringOn(){if(!AC||ringG||!compNode)return;ringG=AC.createGain();ringG.ga
   const ns=AC.createBufferSource();ns.buffer=noiseBuf;ns.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2700;bp.Q.value=6;const ng=AC.createGain();ng.gain.value=.06;ns.connect(bp);bp.connect(ng);ng.connect(ringG);ns.start()}
 function setHurtAudio(lpHz,ring){if(!AC)return;const t=AC.currentTime;if(hurtLP)hurtLP.frequency.setTargetAtTime(lpHz,t,.12);if(ring>0.0005&&!ringG)ringOn();if(ringG)ringG.gain.setTargetAtTime(ring*SET.vol,t,ring>ringG.gain.value?.05:.35);
   if(ringG&&ring>.0005&&Math.random()<.05){for(const r of RINGO)r.o.frequency.setTargetAtTime(r.f*(1+(Math.random()-.5)*.045),t,.25+Math.random()*.5);ringFl.gain.setTargetAtTime(.45+Math.random()*.55,t,.08+Math.random()*.25)}}
-/* a bullet passing close: a falling whoosh panned where it passed, plus a sharp crack when it was really close */
-function whiz(p,k){if(!AC)return;const out=outNode(p,false),t=AC.currentTime,s=AC.createBufferSource();s.buffer=noiseBuf;
-  const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=3;f.frequency.setValueAtTime(3600+Math.random()*1200,t);f.frequency.exponentialRampToValueAtTime(650+Math.random()*250,t+.17);
-  const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.6*k*SET.vol+.0002,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+.21);
-  s.connect(f).connect(g).connect(out);s.start(t,Math.random()*.4);s.stop(t+.24);if(k>.6)noise(.022,5600,1.1,.32*k,'highpass',0,p)}
-/* a round hitting you: a dull body thud, a short crunch, a low punch; a metallic ting off the helmet on a headshot */
-function bodyHitSfx(head){if(!AC)return;noise(.1,240,1.1,.95,'lowpass');noise(.045,1300,1.6,.38,'bandpass',.004);tone(150,55,.13,.4,'sine');if(head){tone(2500,1900,.16,.14,'triangle');noise(.03,6000,1,.2,'highpass')}}
+/* a bullet passing close: a high, fast zip falling in pitch (about 7 kHz down to 2.6), a thin whistle under it, and a sharp
+   supersonic crack when it was really close; panned to where it went past */
+function whiz(p,k,when=0){if(!AC)return;const out=outNode(p,false),t=AC.currentTime+when,s=AC.createBufferSource();s.buffer=noiseBuf;
+  const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=5.5;f.frequency.setValueAtTime(7200+Math.random()*1500,t);f.frequency.exponentialRampToValueAtTime(2600+Math.random()*600,t+.13);
+  const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=1800;const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.85*k*SET.vol+.0002,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.15);
+  s.connect(f).connect(hp).connect(g).connect(out);s.start(t,Math.random()*.4);s.stop(t+.17);
+  const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.setValueAtTime(5600+Math.random()*900,t);o.frequency.exponentialRampToValueAtTime(2300+Math.random()*400,t+.11);
+  og.gain.setValueAtTime(.0001,t);og.gain.exponentialRampToValueAtTime(.09*k*SET.vol+.0002,t+.01);og.gain.exponentialRampToValueAtTime(.0001,t+.12);o.connect(og).connect(out);o.start(t);o.stop(t+.13);
+  if(k>.5){noise(.012,6500,.9,.55*k,'highpass',when,p);noise(.02,3200,1.5,.25*k,'bandpass',when+.002,p)}}
+/* a round hitting you: a deep, dull thud going into the body (low punch, heavy thump, a short muffled impact); a dull tonk off the helmet on a headshot */
+function bodyHitSfx(head,when=0){if(!AC)return;tone(115,40,.17,.75,'sine',when);noise(.15,170,.8,1.15,'lowpass',when);noise(.07,480,1.3,.38,'bandpass',when+.008);noise(.03,900,1,.12,'lowpass',when);
+  if(head){tone(880,640,.2,.1,'triangle',when);noise(.05,1500,2,.18,'bandpass',when)}}
 const inHouseP=p=>!!p&&((Math.abs(p.x)<10&&Math.abs(p.z)<7)||(p.x>-19&&p.x<-10&&p.z>-7&&p.z<5&&p.y<6.1)||(p.x>10&&p.x<17.5&&p.z>-7&&p.z<-1&&p.y<6.1));
 function playShot(name,p,m){if(!AC)return false;const inside=p?inHouseP(p):indoorK>.5,buf=SHOT[name+(inside?'I':'O')];if(!buf)return false;
   /* far shots lose their top end in the air; shots through walls are muffled */
@@ -1573,7 +1578,7 @@ function buildWingRest(){const S=STATIC,P=place;
   SF.appliance(-15.6,4.61,1.6,.62,.92,'workbench',Math.PI);SF.appliance(-13.72,4.61,1.2,.55,1.9,'shelving',Math.PI);
   S.fbox(2.2,.005,3.6,MT.black,-16,.004,2.2);
   P(FB.toolbox(),.5,.28,.24,-15.3,.92,4.62,6,Math.PI);P(FB.paintCan(MT.plasticB),.2,.22,.2,-15.0,0,3.9,2);P(FB.paintCan(MT.plasticR),.2,.22,.2,-14.75,0,3.95,2);
-  [[-15.0,0,2.4],[-15.0,.3,2.4],[-14.5,0,2.5]].forEach(([x,y,z])=>P(FB.box(.45,.3,.4),.45,.3,.4,x,y,z,8,rand(-.3,.3)));P(FB.bin(),.3,.42,.3,-16.45,0,3.2,4);
+  [[-14.95,0,3.02],[-14.95,.3,3.02],[-14.45,0,3.06]].forEach(([x,y,z])=>P(FB.box(.45,.3,.4),.45,.3,.4,x,y,z,8,rand(-.3,.3)));P(FB.bin(),.3,.42,.3,-16.45,0,3.2,4);
   /* MUDROOM: bench, coat rack, washer */
   P(FB.bench(1.0),1.0,.47,.36,-10.4,0,1.2,12,-Math.PI/2);P(FB.coatRack(),.5,1.8,.5,-12.6,0,4.4,6);SF.appliance(-12.6,-.55,.66,.62,.9,'washer');P(FB.laundry(),.5,.35,.36,-12.6,.9,-.5,3);
   /* DEN / WORKSHOP: desk with computer, sofa, filing, bookshelf */
@@ -4376,7 +4381,7 @@ function netTick(dt){if(!NET.active||!running&&!netPaused())return;NET.sendT-=dt
 /* another player's shot, seen and heard here */
 /* an enemy round passed near you (within 2.4 m): whiz it and point an amber arc at where it came from */
 function nearMiss(o,end){if(!P.alive)return;const e=cam.position,ab=end.clone().sub(o),L=ab.length();if(L<.5)return;const t=clamp(e.clone().sub(o).dot(ab)/(L*L),0,1),cp=o.clone().addScaledVector(ab,t),dist=cp.distanceTo(e);
-  if(dist>2.4||t<=0||o.distanceTo(e)<1.2)return;if(time-(HFX.lastHurt||-9)<.05)return;
+  if(dist>2.4||t<=0||o.distanceTo(e)<1.2)return;if(time-(HFX.lastHurt||-9)<.05||time-(HFX.lastWhiz||-9)<.05)return;HFX.lastWhiz=time;
   whiz(cp,clamp(1.25-dist/2,0.2,1));const d=o.clone().sub(P.pos);const a=Math.atan2(d.x,d.z);const old=hurtDirs.find(h=>h.k==='near'&&Math.abs(h.a-a)<.3);if(old)old.t=1.1;else hurtDirs.push({a,t:1.1,k:'near'})}
 function netShotFx(m){const o=V3(...m.o),d=V3(...m.d);const hit=rayCast(o,d,120)[0],end=hit?hit.p:o.clone().addScaledVector(d,120);
   const muf=blocked(cam.position,o);if(m.s)noise(.05,1800,1,.3,'bandpass',0,o,muf);else (SFX[m.g]||SFX.ar)(o,muf);tracer(o.clone().addScaledVector(d,.6),end);if(!m.s)fxLight(o,0xffb050,2,.05,8);
@@ -4519,7 +4524,7 @@ self.sfxWav=sfxWav;   // async functions in this block are not global on their o
 self.sfxDemoHeart=(n,gap,g)=>{for(let i=0;i<n;i++){const s=AC.createBufferSource();s.buffer=HEART;const gn=AC.createGain();gn.gain.value=g*SET.vol;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=180;s.connect(lp);lp.connect(gn);gn.connect(compNode);s.start(.05+i*gap)}};
 /* dev: a big hit with your hearing dampened while distant shots carry on (scheduled ahead, renders offline inside sfxWav) */
 self.sfxDemoBigHit=()=>{const E=V3(6,0,-8),shot=t=>{noise(.16,700,.7,1.2,'lowpass',t,E);noise(.05,2400,1,.7,'bandpass',t,E);noise(.4,300,.6,.35,'lowpass',t+.04,E)};[.15,.45,1.15,1.6,2.1,2.7,3.3].forEach(shot);
-  noise(.1,240,1.1,.95,'lowpass',.85);noise(.045,1300,1.6,.38,'bandpass',.854);tone(150,55,.13,.4,'sine',.85);ringOn();const f=hurtLP.frequency;f.setValueAtTime(20000,0);f.setValueAtTime(650,.86);f.setTargetAtTime(20000,1.1,.9);
+  bodyHitSfx(false,.85);ringOn();const f=hurtLP.frequency;f.setValueAtTime(20000,0);f.setValueAtTime(650,.86);f.setTargetAtTime(20000,1.1,.9);
   ringG.gain.setValueAtTime(0,0);ringG.gain.setValueAtTime(.012,.86);ringG.gain.setTargetAtTime(0,1.2,.7);RINGO.forEach(r=>{for(let t=.9;t<3.5;t+=.35+Math.random()*.3)r.o.frequency.setTargetAtTime(r.f*(1+(Math.random()-.5)*.045),t,.3)});
   for(let t=.9;t<3.5;t+=.2+Math.random()*.25)ringFl.gain.setTargetAtTime(.45+Math.random()*.55,t,.12)};
 /* intro: the loading bar fills while the first frames warm up, then a click or key enters the menu (and switches sound on) */
