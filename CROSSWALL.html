@@ -1195,15 +1195,16 @@ function buildMap(){
   [9,12].forEach(x=>{S.box(.08,2.6,.08,MT.metalDark,x,1.2,-13.4,[.3,0,0]);S.box(.08,2.6,.08,MT.metalDark,x,1.2,-14.6,[-.3,0,0])});S.cyl(.05,3.0,MT.metalDark,10.5,2.4,-14,[0,0,Math.PI/2],8);
   [9.8,11.2].forEach(x=>{S.box(.01,1.7,.01,MT.metalDark,x-.2,1.5,-14);S.box(.01,1.7,.01,MT.metalDark,x+.2,1.5,-14);S.fbox(.46,.04,.2,MT.plasticR,x,.62,-14)});
   // cars
+  const TAIL=std({color:0x8a1010});
   const car=(x,z,yaw,col)=>{const k=new Kit(),m=std({color:col,metalness:.6,roughness:.3});k.fbox(4.3,.62,1.84,m,0,.32,0);k.box(4.36,.28,1.86,m,0,.86,0);k.box(2.3,.06,1.7,m,-.25,1.5,0);
       k.box(2.1,.5,1.66,MT.windowDark,-.25,1.24,0);[[-1.38,-.9],[1.38,-.9],[-1.38,.9],[1.38,.9]].forEach(([a,b])=>{k.cyl(.35,.24,MT.rubber,a,.35,b,[Math.PI/2,0,0],18);k.cyl(.2,.25,MT.chrome,a,.35,b,[Math.PI/2,0,0],12)});
-      [-1,1].forEach(s=>{k.box(.05,.12,.4,MT.bulb,2.16,.82,s*.62);k.box(.05,.12,.32,std({color:0x8a1010}),-2.16,.86,s*.66)});k.box(.05,.2,1.4,MT.black,2.16,.56,0);
-      const gr=k.build();gr.position.set(x,0,z);gr.rotation.y=yaw;scene.add(gr);const c=Math.abs(Math.cos(yaw)),s2=Math.abs(Math.sin(yaw)),hx=2.15*c+.92*s2,hz=2.15*s2+.92*c;
+      [-1,1].forEach(s=>{k.box(.05,.12,.4,MT.bulb,2.16,.82,s*.62);k.box(.05,.12,.32,TAIL,-2.16,.86,s*.66)});k.box(.05,.2,1.4,MT.black,2.16,.56,0);
+      k.mergeInto(STATIC,x,0,z,yaw);const c=Math.abs(Math.cos(yaw)),s2=Math.abs(Math.sin(yaw)),hx=2.15*c+.92*s2,hz=2.15*s2+.92*c;
       sol(V3(x-hx,0,z-hz),V3(x+hx,1.0,z+hz),'metal','static');addSolid(V3(x-hx*.55,1.0,z-hz*.55),V3(x+hx*.55,1.52,z+hz*.55),{mat:'metal',kind:'furn'})};
   car(-14,20.3,0,0x7a2f2f);car(-24.5,-6.5,Math.PI/2,0x4c5340);car(-1.5,-16.8,0,0x5a5f66);car(12,25.7,Math.PI,0xd8d8d8);car(13.4,3.5,Math.PI/2,0x2f4f6f);car(26,20.3,0,0x3b3f45);
   const van=new Kit();const vm=std({color:0x222831,roughness:.55,metalness:.3});van.fbox(5.4,2.1,2.2,vm,0,.35,0);van.box(1.2,.7,2.0,MT.windowDark,2.2,1.85,0);
   [[-1.8,-1.05],[1.8,-1.05],[-1.8,1.05],[1.8,1.05]].forEach(([a,b])=>van.cyl(.38,.26,MT.rubber,a,.38,b,[Math.PI/2,0,0],18));van.box(.02,1.6,1.5,MT.black,-2.71,1.3,0);
-  const vg=van.build();vg.position.set(-4,0,26.3);scene.add(vg);sol(V3(-6.7,0,25.2),V3(-1.3,2.45,27.4),'metal','static');
+  van.mergeInto(STATIC,-4,0,26.3,0);sol(V3(-6.7,0,25.2),V3(-1.3,2.45,27.4),'metal','static');
   /* ---------- ATTACHED GARAGE (x 10..17.5, z -7..-1): a car bay with a door into the laundry, and a wrapping
      staircase up to a bonus room that opens onto the upstairs landing ---------- */
   {const ix0=10.08,ix1=17.42,iz0=-6.92,iz1=-1.08,SH={x0:11.6,z0:-6.92,x1:15.6,z1:-4.68};
@@ -1238,8 +1239,8 @@ function buildMap(){
       const tri2=new THREE.Shape();tri2.moveTo(-d/2,0);tri2.lineTo(d/2,0);tri2.lineTo(0,(d/2)*Math.tan(rp));tri2.closePath();
       const fl=Math.round(h/3);for(let f=0;f<fl;f++)for(let x=-w/2+1.6;x<w/2-1;x+=2.8){if(f===0&&Math.abs(x)<1.2)continue;k.box(1.1,1.2,.06,MT.windowDark,x,f*3+1.7,d/2+.02);k.box(1.25,1.35,.04,MT.trim,x,f*3+1.7,d/2+.01)}
       k.fbox(1.1,2.1,.06,MT.door,0,0,d/2+.02);k.fbox(1.3,2.25,.04,MT.trim,0,0,d/2+.01);k.fbox(.9,2.4,.9,MT.brick,w/2-1.5,h+1.2,-d/4);
-      const gr=k.build();const gm=[-1,1].map(s=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(tri2),sid[si]);m.position.set(s*w/2,h,0);m.rotation.y=s*Math.PI/2;m.castShadow=true;gr.add(m);return m});
-      gr.position.set(cx,0,cz);gr.rotation.y=yaw;scene.add(gr)};
+      const tg=new THREE.ShapeGeometry(tri2);[-1,1].forEach(s=>k.add(tg,sid[si],s*w/2,h,0,[0,s*Math.PI/2,0],1,1,1));
+      k.mergeInto(STATIC,cx,0,cz,yaw)};
   house(-38,-2,13,11,6,Math.PI/2,0);house(38,-2,13,11,6,-Math.PI/2,1);house(-24,41,12,9,3.2,Math.PI,2);house(0,42,14,10,6,Math.PI,3);house(24,41,12,9,3.2,Math.PI,0);
   [[-38,9],[38,9],[-36,-14]].forEach(([x,z])=>S.fbox(.06,1.9,12,MT.fence,x,0,z));
   /* ---------- trees, bushes, grass ---------- */
@@ -2046,6 +2047,25 @@ const hCap=(r1,r0,len)=>hGeo('cap'+r1+'_'+r0+'_'+len,[[hCyl(r1,r0,len),M4(0,-len
 function limb(parent,name,len,w,mat,at,list,r1,r0){const piv=new THREE.Group();piv.position.copy(at);parent.add(piv);
   const m=new THREE.Mesh(r1?hCap(r1,r0,len):hBox(w,len,w),mat);if(!r1)m.position.y=-len/2;m.castShadow=true;piv.add(m);list.push({name,piv,m,len,w});return piv}
 function addPart(parent,geo,mat,shadow=true){const m=new THREE.Mesh(geo,mat);m.castShadow=shadow;parent.add(m);return m}
+/* a living soldier draws as ONE skinned mesh (one draw call per material instead of one per part, ~28 -> 7),
+   driven by the same joints the animation already moves. The separate parts stay in the hierarchy, hidden,
+   as the template the ragdoll is cut from. Geometry is shared by every soldier of a team. */
+const SKGEO={},SKMAT={};
+function skinBody(b,team){const root=b.root;root.updateMatrixWorld(true);const meshes=[];root.traverse(o=>{if(o.isMesh)meshes.push(o)});
+  const bones=[],bi=new Map();for(const m of meshes){const p=m.parent;if(!bi.has(p)){bi.set(p,bones.length);bones.push(p)}}
+  const key=team+'|'+meshes.length+'|'+bones.length;let G=SKGEO[key];
+  if(!G){const mats=[],by=new Map();for(const m of meshes){if(!by.has(m.material)){by.set(m.material,[]);mats.push(m.material)}by.get(m.material).push(m)}
+    let nv=0,ni=0;for(const m of meshes){const g=m.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
+    const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),si=new Uint16Array(nv*4),sw=new Float32Array(nv*4),idx=new (nv>65535?Uint32Array:Uint16Array)(ni),geo=new THREE.BufferGeometry(),Mx=new THREE.Matrix4(),N=new THREE.Matrix3(),v=V3(),rootInv=root.matrixWorld.clone().invert();let vo=0,io=0;
+    mats.forEach((mat,mi)=>{const g0=io;for(const m of by.get(mat)){const g=m.geometry,p=g.attributes.position,n=g.attributes.normal,bn=bi.get(m.parent);Mx.multiplyMatrices(rootInv,m.matrixWorld);N.getNormalMatrix(Mx);
+        for(let i=0;i<p.count;i++){const k=vo+i;v.fromBufferAttribute(p,i).applyMatrix4(Mx);pos[k*3]=v.x;pos[k*3+1]=v.y;pos[k*3+2]=v.z;if(n){v.fromBufferAttribute(n,i).applyMatrix3(N).normalize();nor[k*3]=v.x;nor[k*3+1]=v.y;nor[k*3+2]=v.z}si[k*4]=bn;sw[k*4]=1}
+        if(g.index)for(let i=0;i<g.index.count;i++)idx[io++]=g.index.getX(i)+vo;else for(let i=0;i<p.count;i++)idx[io++]=vo+i;vo+=p.count}
+      geo.addGroup(g0,io-g0,mi)});
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));geo.setIndex(new THREE.BufferAttribute(idx,1));
+    geo.computeBoundingSphere();geo.boundingSphere.radius+=.6;   // crouch, lean and aim poses stay inside
+    G=SKGEO[key]={geo,mats:mats.map(m=>SKMAT[m.uuid]||(SKMAT[m.uuid]=Object.assign(m.clone(),{skinning:true})))}}
+  const sm=new THREE.SkinnedMesh(G.geo,G.mats);sm.castShadow=true;root.add(sm);sm.bind(new THREE.Skeleton(bones));
+  for(const m of meshes)m.visible=false;b.skin=sm}
 function buildHumanoid(team){const M=teamMats(team),root=new THREE.Group(),L=[],atk=team==='atk';
   const pelvis=new THREE.Group();pelvis.position.y=.95;root.add(pelvis);
   const hip=addPart(pelvis,hGeo('hips',[[hCyl(.17,.155,.2,12),M4(0,0,0,0,0,0,1,1,.7)],[hSph(.155,10,8),M4(-.07,-.08,0,0,0,0,.75,.8,.75)],[hSph(.155,10,8),M4(.07,-.08,0,0,0,0,.75,.8,.75)]]),M.suit);
@@ -2082,7 +2102,7 @@ function buildHumanoid(team){const M=teamMats(team),root=new THREE.Group(),L=[],
   const gb=new THREE.Mesh(hMerge('gun',[[hBox(.06,.09,.62),0,0,0],[hBox(.04,.16,.07),0,-.1,-.05],[hBox(.045,.05,.08),0,.07,.02],[hBox(.05,.05,.1),0,.08,.06],[hBox(.03,.04,.2),0,-.02,-.36]]),M.gun);gb.castShadow=true;gun.add(gb);
   // aiming pose: two-bone IK puts the right hand on the grip and the left hand on the handguard
   solveArm(arms.R,V3(.25,.52,0),V3(.085,.25,.2),V3(.7,-1,-.25),.28,.31);solveArm(arms.L,V3(-.25,.52,0),V3(-.01,.27,.42),V3(-.7,-1,-.1),.28,.31);
-  return {root,pelvis,torso,neck,head,arms,legs,gun,L,M}}
+  const B={root,pelvis,torso,neck,head,arms,legs,gun,L,M};if(!window.__noskin)skinBody(B,team);return B}
 
 const _dn=V3(0,-1,0);
 function solveArm(arm,S,T,pole,u=.3,f=.28){const st=T.clone().sub(S);let d=st.length();d=Math.min(d,(u+f)*.985);st.normalize();
@@ -2255,9 +2275,9 @@ function makeRagdoll(a,dir,hitP,head){const b=a.body;a.root.updateMatrixWorld(tr
     const g=m.geometry;g.computeBoundingBox();const s=g.boundingBox.getSize(V3()).multiply(m.scale);
     const rb=new CANNON.Body({mass:L.name==='torso'?18:L.name==='pelvis'?12:L.name==='head'?5:4,shape:L.name==='head'?new CANNON.Sphere(.12):new CANNON.Box(new CANNON.Vec3(s.x/2,s.y/2,s.z/2)),
       position:cv(wp),linearDamping:.12,angularDamping:.35});rb.quaternion.set(wq.x,wq.y,wq.z,wq.w);PW.addBody(rb);
-    const vis=m.clone();vis.position.copy(wp);vis.quaternion.copy(wq);scene.add(vis);
+    const vis=m.clone();vis.visible=true;vis.position.copy(wp);vis.quaternion.copy(wq);scene.add(vis);
     // carry the small attached pieces (helmet, vest, boots) along with each limb
-    const extras=[];L.piv.children.forEach(ch=>{if(ch!==m&&ch.isMesh&&!b.L.some(x=>x.piv===ch)){const c=ch.clone();c.matrixAutoUpdate=false;extras.push({c,src:ch});scene.add(c)}});
+    const extras=[];L.piv.children.forEach(ch=>{if(ch!==m&&ch.isMesh&&!b.L.some(x=>x.piv===ch)){const c=ch.clone();c.visible=true;c.matrixAutoUpdate=false;extras.push({c,src:ch});scene.add(c)}});
     bodies[L.name]={rb,vis,L,extras,offset:m.matrixWorld.clone().invert()};meshes.push(vis)}
   // joints
   const J=(a1,a2,pivotObj)=>{const A=bodies[a1],B=bodies[a2];if(!A||!B)return;const wp=pivotObj.getWorldPosition(V3());
@@ -2270,7 +2290,7 @@ function makeRagdoll(a,dir,hitP,head){const b=a.body;a.root.updateMatrixWorld(tr
   const kick=dir.clone().normalize().multiplyScalar(head?55:70);const tgt=head?bodies.head:bodies.torso;tgt.rb.applyImpulse(cv(kick),cv(hitP||tgt.rb.position));
   Object.values(bodies).forEach(x=>{x.rb.velocity.y+=.5});
   // the weapon drops as its own body
-  const gw=b.gun.getWorldPosition(V3()),gq=b.gun.getWorldQuaternion(new THREE.Quaternion()),gv=b.gun.clone();gv.position.copy(gw);gv.quaternion.copy(gq);scene.add(gv);
+  const gw=b.gun.getWorldPosition(V3()),gq=b.gun.getWorldQuaternion(new THREE.Quaternion()),gv=b.gun.clone();gv.traverse(o=>{if(o.isMesh)o.visible=true});gv.position.copy(gw);gv.quaternion.copy(gq);scene.add(gv);
   const gb=new CANNON.Body({mass:3,shape:new CANNON.Box(new CANNON.Vec3(.04,.06,.32)),position:cv(gw)});gb.quaternion.set(gq.x,gq.y,gq.z,gq.w);gb.velocity.set(dir.x*2,1,dir.z*2);PW.addBody(gb);
   scene.remove(a.root);const rd={bodies,cons,gun:{b:gb,v:gv},t:0};RAGDOLLS.push(rd);
   /* past ten bodies the oldest freezes in place (cheap static bodies); it is still cleaned up with the round */
@@ -3557,12 +3577,17 @@ function fortGeos(){if(wireGeo)return;const parts=[];
 function addWire(x,y,z,axis){fortGeos();const m=new THREE.Mesh(wireGeo,wireMat);m.position.set(x,y,z);if(axis==='z')m.rotation.y=Math.PI/2;m.castShadow=true;scene.add(m);
   const hx=axis==='x'?.9:.32,hz=axis==='x'?.32:.9;FORT.wires.push({m,min:V3(x-hx,y,z-hz),max:V3(x+hx,y+.55,z+hz),hp:90,alive:true,rT:0})}
 let SHM=null;
-function shieldModel(){if(!SHM)SHM={plate:new THREE.BoxGeometry(1.08,.74,.05),top:new THREE.BoxGeometry(.47,.17,.05),band:new THREE.BoxGeometry(1.1,.06,.06),leg:new THREE.BoxGeometry(.05,.6,.05),bolt:new THREE.CylinderGeometry(.018,.018,.02,8),
+function shieldModel0(){if(!SHM)SHM={plate:new THREE.BoxGeometry(1.08,.74,.05),top:new THREE.BoxGeometry(.47,.17,.05),band:new THREE.BoxGeometry(1.1,.06,.06),leg:new THREE.BoxGeometry(.05,.6,.05),bolt:new THREE.CylinderGeometry(.018,.018,.02,8),
     mat:new THREE.MeshStandardMaterial({color:0x434a52,metalness:.75,roughness:.42}),dark:new THREE.MeshStandardMaterial({color:0x1c2024,metalness:.55,roughness:.6}),stripe:new THREE.MeshStandardMaterial({color:0xd9a21b,metalness:.25,roughness:.55})};
   const S=SHM,g=new THREE.Group(),add=(geo,mat,x,y,z,rx=0,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,0,rz);m.castShadow=m.receiveShadow=true;g.add(m);return m};
   add(S.plate,S.mat,0,.42,0,-.07);add(S.top,S.mat,-.305,.86,-.03,-.07);add(S.top,S.mat,.305,.86,-.03,-.07);   // a viewing slit between the two top blocks
   add(S.band,S.stripe,0,.12,.012,-.07);add(S.band,S.dark,0,.79,-.012,-.07);add(S.leg,S.dark,-.4,.3,-.2,.55);add(S.leg,S.dark,.4,.3,-.2,.55);
   for(const x of [-.46,.46])for(const y of [.2,.66])add(S.bolt,S.dark,x,y,.03-.005*y,Math.PI/2-.07);return g}
+/* the same shield as three meshes (one per material) instead of twelve */
+let SHMG=null;
+function shieldModel(){if(!SHMG){const src=shieldModel0();src.updateMatrixWorld(true);const by=new Map();src.children.forEach(m=>{if(!by.has(m.material))by.set(m.material,[]);by.get(m.material).push([m.geometry,m.matrix.clone()])});
+    SHMG=[...by].map(([mat,list])=>[mergeGeos(list),mat])}
+  const g=new THREE.Group();for(const [geo,mat] of SHMG){const m=new THREE.Mesh(geo,mat);m.castShadow=m.receiveShadow=true;g.add(m)}return g}
 function addShield(p,yaw,mine=false){fortGeos();const m=shieldModel();m.position.copy(p);m.rotation.y=yaw;scene.add(m);
   const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw)),hx=.55*c+.15*s,hz=.55*s+.15*c;
   const sol=addSolid(V3(p.x-hx,p.y,p.z-hz),V3(p.x+hx,p.y+.95,p.z+hz),{mat:'metal',kind:'static'});const sh={m,sol,alive:true,hp:750,mine};sol.shield=sh;FORT.shields.push(sh)}
@@ -3627,7 +3652,7 @@ const rfTex=canvasTex(256,(c,S)=>{c.fillStyle='#7d838a';c.fillRect(0,0,S,S);
 rfTex.anisotropy=8;
 const rfMat=new THREE.MeshStandardMaterial({color:0xffffff,map:rfTex,metalness:.6,roughness:.5});
 let rfIM=null;const RF=[],_rfm=new THREE.Matrix4(),_rz=new THREE.Matrix4().makeScale(0,0,0);
-function clearRein(){for(const p of RPANELS)if(p.brace){scene.remove(p.brace);p.brace=null}for(const p of RPANELS)for(const c of p.cells)c.rfI=null;for(const c of RF){c.type=c.rfPrev;c.hpMax=CELLHP[c.type];c.hp=c.hpMax;c.solid.mat=c.rfMat0;c.rfI=null}RF.length=0;if(rfIM){rfIM.count=0;rfIM.instanceMatrix.needsUpdate=true}}
+function clearRein(){for(const p of RPANELS)if(p.brace){scene.remove(p.brace);p.brace.traverse(o=>{if(o.geometry)o.geometry.dispose()});p.brace=null}for(const p of RPANELS)for(const c of p.cells)c.rfI=null;for(const c of RF){c.type=c.rfPrev;c.hpMax=CELLHP[c.type];c.hp=c.hpMax;c.solid.mat=c.rfMat0;c.rfI=null}RF.length=0;if(rfIM){rfIM.count=0;rfIM.instanceMatrix.needsUpdate=true}}
 const RPANELS=[];
 function reinforceSite(){clearRein();RPANELS.length=0;if(!rfIM){rfIM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),rfMat,400);rfIM.count=0;   /* a new InstancedMesh starts full: without this the first round's panels landed past the end and never showed */rfIM.castShadow=rfIM.receiveShadow=true;rfIM.frustumCulled=false;scene.add(rfIM)}
   if(MODE!=='assault'||(self.NETG&&NETG.active))return;let list=REIN_AT[OBJ.name]||[];if(PSIDE==='def')list=list.slice(0,Math.ceil(list.length/2));list.forEach(([axis,cc,y0,u],pi)=>{const w=WALLS.find(w=>w.axis===axis&&w.c===cc&&Math.abs(w.y0-y0)<.01&&SOFT(w.type)&&u>=w.a-.01&&u<=w.b+.01);if(!w)return;
@@ -3661,13 +3686,13 @@ function reinCellKilled(c){if(c.rfI!=null&&rfIM){rfIM.setMatrixAt(c.rfI,_rz);rfI
 let REIN_ASSIGNED=false;
 const braceMat=new THREE.MeshStandardMaterial({color:0x4d5258,metalness:.75,roughness:.45}),braceDark=new THREE.MeshStandardMaterial({color:0x2c3035,metalness:.6,roughness:.55});
 function siteSide(p){const c=p.from||OBJ.center;return p.axis==='x'?(Math.sign(c.z-p.c.z)||1):(Math.sign(c.x-p.c.x)||1)}
-function buildBrace(p){const s=siteSide(p),g=new THREE.Group(),cs=p.cells,ax=p.axis;
+function buildBrace(p){const s=siteSide(p),K=new Kit(),cs=p.cells,ax=p.axis;
   const u0=Math.min(...cs.map(c=>ax==='x'?c.min.x:c.min.z)),u1=Math.max(...cs.map(c=>ax==='x'?c.max.x:c.max.z)),face=s>0?Math.max(...cs.map(c=>ax==='x'?c.max.z:c.max.x)):Math.min(...cs.map(c=>ax==='x'?c.min.z:c.min.x));
-  const H=p.top-p.base,put=(u,y,n,wu,h,wn,mat)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(ax==='x'?wu:wn,h,ax==='x'?wn:wu),mat);m.position.set(ax==='x'?u:face+s*n,y,ax==='x'?face+s*n:u);m.castShadow=true;g.add(m)};
+  const H=p.top-p.base,put=(u,y,n,wu,h,wn,mat)=>K.box(ax==='x'?wu:wn,h,ax==='x'?wn:wu,mat,ax==='x'?u:face+s*n,y,ax==='x'?face+s*n:u);
   [u0+.28,u1-.28].forEach(u=>{put(u,p.base+H/2,.045,.07,H-.12,.05,braceMat);put(u,p.base+.05,.16,.12,.1,.3,braceDark);                 // struts and floor feet
-    const k=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.62),braceMat);k.position.set(ax==='x'?u:face+s*.25,p.base+.32,ax==='x'?face+s*.25:u);k.rotation[ax==='x'?'x':'z']=(ax==='x'?-1:1)*s*Math.atan2(.48,.38);if(ax!=='x')k.rotation.y=Math.PI/2;g.add(k)});
+    const an=(ax==='x'?-1:1)*s*Math.atan2(.48,.38);K.box(.05,.05,.62,braceMat,ax==='x'?u:face+s*.25,p.base+.32,ax==='x'?face+s*.25:u,ax==='x'?[an,0,0]:[0,Math.PI/2,an])});
   [.3,.62].forEach(f=>put((u0+u1)/2,p.base+H*f,.085,u1-u0-.3,.07,.04,braceMat));put((u0+u1)/2,p.base+H*.46,.1,.22,.2,.05,braceDark);   // cross bars and the lock box
-  g.visible=false;scene.add(g);return g}
+  const g=K.build();g.visible=false;scene.add(g);return g}
 function reinStand(p){const s=siteSide(p),pt=p.c.clone();pt.y=p.base;if(p.axis==='x'){pt.z+=s*.8;p.face=Math.atan2(0,-s)}else{pt.x+=s*.8;p.face=Math.atan2(-s,0)}return pt}
 function assignRein(){REIN_ASSIGNED=true;const defs=ACTORS.filter(a=>a.team==='def'&&a.alive);if(!defs.length)return;const load=new Map(defs.map(d=>[d,0]));
   for(const p of RPANELS){p.stand=reinStand(p);let best=null,bd=1e9;for(const d of defs){const c=d.pos.distanceTo(p.stand)+load.get(d)*7+(Math.abs(d.pos.y-p.base)>1.5?8:0);if(c<bd){bd=c;best=d}}
@@ -3692,11 +3717,11 @@ function setupArmor(){clearArmor();if(MODE!=='assault')return;const S=OBJ_SITES.
     const c=w.axis==='x'?V3(u,cy,w.c):V3(w.c,cy,u);const pad=.35;if(c.x<S.min.x-pad||c.x>S.max.x+pad||c.z<S.min.z-pad||c.z>S.max.z+pad||cy<S.min.y||cy>S.min.y+3)continue;
     o.planks.forEach(p=>{if(p.alive){p.alive=false;p.solid.alive=false;PW.removeBody(p.body);plankSync(p)}});   // the planks come down, the armor goes in
     addArmor(w,o,y0)}}
-function addArmor(w,o,y0){const W=o.w+.06,H=o.h+.04,T=.1,ax=w.axis,g=new THREE.Group(),c=ax==='x'?V3(o.at,y0+o.h/2,w.c):V3(w.c,y0+o.h/2,o.at);
-  const B=(x,y,z,sx,sy,sz,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);b.position.set(x,y,z);b.castShadow=b.receiveShadow=true;g.add(b)};
+function addArmor(w,o,y0){const W=o.w+.06,H=o.h+.04,T=.1,ax=w.axis,K=new Kit(),c=ax==='x'?V3(o.at,y0+o.h/2,w.c):V3(w.c,y0+o.h/2,o.at);
+  const B=(x,y,z,sx,sy,sz,m)=>K.box(sx,sy,sz,m,x,y,z);   // one mesh per material (4) instead of 19
   B(0,0,0,W,H,T,armorMat);[-1,1].forEach(sd=>{for(let i=0;i<3;i++)B((i-1)*W*.3,0,sd*(T/2+.012),.07,H-.1,.024,armorRib);B(0,sd>0?H/2-.05:-H/2+.05,0,W+.02,.06,T+.03,armorRib);
     [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>B(a*(W/2-.07),b*(H/2-.1),sd*(T/2+.006),.035,.035,.015,armorBolt));B(0,H/2-.16,sd*(T/2+.005),W*.7,.035,.01,armorTape)});
-  g.position.copy(c);if(ax!=='x')g.rotation.y=Math.PI/2;scene.add(g);
+  const g=K.build();g.position.copy(c);if(ax!=='x')g.rotation.y=Math.PI/2;scene.add(g);
   const hw=W/2,ht=T/2+.02,min=ax==='x'?V3(c.x-hw,y0-.02,c.z-ht):V3(c.x-ht,y0-.02,c.z-hw),max=ax==='x'?V3(c.x+hw,y0+o.h+.02,c.z+ht):V3(c.x+ht,y0+o.h+.02,c.z+hw);
   const a={g,c,w,o,alive:true,min,max};a.sol=addSolid(min,max,{mat:'metal',kind:'armor',ref:a});a.body=physBox(min,max);ARMOR.push(a);return a}
 function destroyArmor(a,from){if(!a.alive)return;if(self.NETG&&NETG.active)NETG.w('armor',{i:ARMOR.indexOf(a),f:from?[from.x,from.y,from.z]:null});a.alive=false;a.sol.alive=false;PW.removeBody(a.body);scene.remove(a.g);SFX.metal(a.c);noise(.4,300,1,.6,'lowpass',0,a.c);
