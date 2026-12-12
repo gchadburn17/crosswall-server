@@ -175,6 +175,14 @@ function onMsg(c, s) {
       if (!live || !c.alive) break; c.alive = false; c.inSite = false;
       cast(mt, { t: 'dead', id: c.id, head: bool(m, 'head'), dir: Array.isArray(m.dir) ? m.dir.slice(0, 3) : null, by: str(m, 'by') }); break; }
     case 'insite': if (live && c.alive) c.inSite = bool(m, 'v'); break;
+    case 'plant': {   // an attacker finished planting the defuser (7 s of typing on their side)
+      if (!live || !c.alive || mt.state !== 'action' || side(mt, c) !== 'atk' || mt.plant) break;
+      const pp = Array.isArray(m.p) ? m.p.slice(0, 3).map(v => Number.isFinite(+v) ? +v : 0) : [0, 0, 0];
+      mt.plant = { p: pp, left: DFZ_RUN, by: c.id, t: 0 }; cast(mt, { t: 'planted', id: c.id, p: pp, left: DFZ_RUN });
+      log('lobby ' + p.code + ': defuser planted by ' + c.name); break; }
+    case 'disable': {   // a defender finished disabling it
+      if (!live || !c.alive || mt.state !== 'action' || !mt.plant || side(mt, c) !== 'def') break;
+      endRound(p, 'def', 'Defuser disabled by ' + c.name + '.'); break; }
     case 'leave': if (mt && c.inMatch) matchDrop(p, c); break;
   }
 }
@@ -206,13 +214,13 @@ function startRound(p) {
   let site = 0; if (any) { for (let i = 1; i < 4; i++) if (votes[i] > votes[site]) site = i; } else site = rnd(4);
   const sd = {}, entries = {}, picks = {};
   for (const x of m.players) { sd[x.id] = side(m, x); if (side(m, x) === 'atk') entries[x.id] = x.entry; if (x.op) picks[x.id] = { op: x.op }; x.alive = true; x.inSite = false; }
-  m.state = 'prep'; m.left = m.prep; m.secureT = 0; m.overtime = false;
+  m.state = 'prep'; m.left = m.prep; m.secureT = 0; m.overtime = false; m.plant = null;
   cast(m, { t: 'round', side: sd, site, entries, picks, prep: m.prep, action: m.action, secure: m.secure });
   log('lobby ' + p.code + ': round ' + m.round + ' started');
 }
 function checkElim(p) {
   const m = p.match, atk = m.players.filter(x => x.alive && side(m, x) === 'atk').length, def = m.players.filter(x => x.alive && side(m, x) === 'def').length;
-  if (!atk) { endRound(p, 'def', 'All attackers eliminated.'); return true; }
+  if (!atk && !m.plant) { endRound(p, 'def', 'All attackers eliminated.'); return true; }   // a running defuser keeps the round going
   if (!def) { endRound(p, 'atk', 'All defenders eliminated.'); return true; }
   return false;
 }
@@ -237,6 +245,7 @@ function matchDrop(p, c) {
   if (m.state === 'inter' && m.players.every(x => x.ready)) startRound(p);
 }
 
+const DFZ_RUN = 45;
 let last = Date.now(), pingT = 0;
 /* position bundler: one message per player per 0.1 s holding everyone else's latest position */
 setInterval(() => {
@@ -259,13 +268,10 @@ setInterval(() => {
       else if (m.state === 'prep') { if (checkElim(p)) continue; if ((m.left -= dt) <= 0) { m.state = 'action'; m.left = m.action; cast(m, { t: 'phase', phase: 'action', left: m.action }); } }
       else if (m.state === 'action') {
         if (checkElim(p)) continue;
-        const atkIn = m.players.some(x => x.alive && x.inSite && side(m, x) === 'atk'), defIn = m.players.some(x => x.alive && x.inSite && side(m, x) === 'def');
-        if (atkIn && !defIn) { if ((m.secureT += dt) >= m.secure) { endRound(p, 'atk', 'Objective secured.'); continue; } }
-        else if (!atkIn) m.secureT = Math.max(0, m.secureT - dt * .5);
-        if ((m.secT += dt) >= .5) { m.secT = 0; cast(m, { t: 'sec', k: Math.round(m.secureT / m.secure * 100) / 100, a: atkIn, d: defIn }); }
-        if ((m.left -= dt) <= 0) { m.left = 0;
-          if (!atkIn) { endRound(p, 'def', 'Time ran out.'); continue; }
-          if (!m.overtime) { m.overtime = true; cast(m, { t: 'phase', phase: 'action', left: 0, overtime: true }); } }
+        /* defuser: once planted it runs DFZ_RUN seconds; it finishing wins for the attackers, a defender disabling it ('disable') wins for the defenders */
+        if (m.plant) { m.plant.left -= dt; if ((m.plant.t += dt) >= 1) { m.plant.t = 0; cast(m, { t: 'dfz', left: Math.max(0, Math.round(m.plant.left * 10) / 10) }); }
+          if (m.plant.left <= 0) { endRound(p, 'atk', 'The defuser finished its job.'); continue; } }
+        if ((m.left -= dt) <= 0) { m.left = 0; if (!m.plant) { endRound(p, 'def', 'Time ran out.'); continue; } }
       }
     }
   } catch (e) { log('tick error: ' + e.message); }
