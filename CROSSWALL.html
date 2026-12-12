@@ -4004,13 +4004,15 @@ function partyConnect(join){const S=serverHost();if(!S){PARTY.status='needs-serv
   wakeServer(S).then(ok=>{if(!ok){PARTY.busy=false;PARTY.status='down';mpRefresh();return}partyOpen(S,join)})}
 function partyOpen(S,join){try{
     const ws=new WebSocket((S.sec?'wss://':'ws://')+S.host+'/cw');PARTY.ws=ws;PARTY.status='connecting';mpRefresh();
-    ws.onopen=()=>{PARTY.busy=false;PARTY.online=true;PARTY.status='online';ws.send(JSON.stringify({t:'party',code:join||partyCode(),name:SET.name||'Player'}));mpRefresh()};
+    ws.onopen=()=>{PARTY.busy=false;PARTY.online=true;PARTY.status='online';if(PARTY.retry){toast('Reconnected')}PARTY.retry=0;ws.send(JSON.stringify({t:'party',code:join||partyCode(),name:SET.name||'Player'}));mpRefresh()};
     ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.t==='party'){PARTY.members=m.members||[];PARTY.code=m.code;PARTY.public=!!m.public;PARTY.settings=m.settings;PARTY.playing=!!m.playing;PARTY.waiting=!!m.waiting;mpRefresh()}
       if(m.t==='kicked'){toast('You were removed from the lobby');PARTY.members=[];ws.send(JSON.stringify({t:'create'}))}if(m.t==='busy')toast('That lobby is in a match right now');
       if(m.t==='list'){PARTY.onlineN=m.online||PARTY.onlineN;const j=JSON.stringify(m.parties)+'|'+m.online;if(j!==PARTY._lj){PARTY._lj=j;PARTY.list=m.parties||[];mpRefresh()}}
       if(m.t==='full'){toast('That party is full')}if(m.t==='chat'){chatAdd(m);return}if(self.NETG&&NETG.onMsg)NETG.onMsg(m)};
     ws.onclose=()=>{const never=!PARTY.online&&PARTY.busy;PARTY.busy=false;PARTY.online=false;PARTY.status=never?'down':'offline';PARTY.members=[];PARTY._asked=false;clearInterval(PARTY.listT);
-      if(self.NETG&&NETG.active){NETG.active=false;toMenu();TAB='mp';toast('Lost connection to the CROSSWALL server')}
+      const back=(!never||PARTY.retry>0)&&!!PARTY.code&&(PARTY.retry||0)<4;
+      if(self.NETG&&NETG.active){NETG.active=false;toMenu();TAB='mp';toast(back?'Lost connection. Reconnecting to your lobby…':'Lost connection to the CROSSWALL server')}
+      if(back){const code=PARTY.code,n=PARTY.retry=(PARTY.retry||0)+1;PARTY.status='reconnecting';setTimeout(()=>{if(!PARTY.online&&!PARTY.busy)partyConnect(code)},[1500,4000,8000,15000][n-1])}
       mpRefresh()};
     clearInterval(PARTY.listT);PARTY.listT=setInterval(()=>{if(ws.readyState===1&&TAB==='mp'&&!running)ws.send(JSON.stringify({t:'list'}))},3000);
   }catch(e){PARTY.busy=false;PARTY.status='down';mpRefresh()}}
@@ -4024,7 +4026,7 @@ function mpPane(w){
   const top=el('div','mptop');const nm=document.createElement('input');nm.className='mpname';nm.value=SET.name||'Player';nm.maxLength=16;nm.setAttribute('aria-label','Your name');
   const saveName=()=>{const v=nm.value.trim()||'Player';if(v===SET.name)return;SET.name=v;saveSet();if(PARTY.ws&&PARTY.ws.readyState===1)PARTY.ws.send(JSON.stringify({t:'name',name:v}));toast('Name changed to '+v)};
   nm.onchange=saveName;nm.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')nm.blur()};
-  const st=PARTY.online?`● ONLINE · ${PARTY.onlineN||1} on the server`:({'needs-server':'Online play needs the CROSSWALL server.',waking:'Waking up the online server… (up to a minute after a quiet spell)',connecting:'Connecting…',down:'Could not reach the online server.'})[PARTY.status]||'Offline';
+  const st=PARTY.online?`● ONLINE · ${PARTY.onlineN||1} on the server`:({'needs-server':'Online play needs the CROSSWALL server.',waking:'Waking up the online server… (up to a minute after a quiet spell)',connecting:'Connecting…',reconnecting:'Connection lost. Reconnecting…',down:'Could not reach the online server.'})[PARTY.status]||'Offline';
   const sb=el('span','mpstat'+(PARTY.online?' on':''),st);top.append(el('span','mplab','YOUR NAME'),nm,sb);
   if(!PARTY.online){const go=el('button','mpgo',PARTY.busy?'CONNECTING…':'GO ONLINE');go.disabled=!!PARTY.busy;go.onclick=()=>{SFX.ui();partyConnect()};top.append(go)}
   w.append(top);if(PARTY.busy)w.append(el('div','mpwake'));if(!PARTY.online)return;
