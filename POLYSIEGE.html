@@ -745,6 +745,11 @@ Object.assign(TX,{
       const gr=g.createLinearGradient(0,y,0,y+bh);gr.addColorStop(0,`rgba(255,255,255,${.14+v})`);gr.addColorStop(.85,'rgba(0,0,0,0)');gr.addColorStop(.86,'rgba(0,0,0,.32)');gr.addColorStop(1,'rgba(0,0,0,.12)');g.fillStyle=gr;g.fillRect(0,y,S,bh);
       for(let k=0;k<3;k++){const x=srnd()*S;g.fillStyle='rgba(0,0,0,.18)';g.fillRect(x,y,2,bh*.86)}}
     for(let i=0;i<6000;i++){g.fillStyle=`rgba(0,0,0,${srnd()*.05})`;g.fillRect(srnd()*S,srnd()*S,srnd()*12,1)}}),
+  sidingY:canvasTex(512,(g,S)=>{const R=Math.random;g.fillStyle='#ecc85e';g.fillRect(0,0,S,S);const n=12,bh=S/n;for(let r=0;r<n;r++){const y=r*bh,v=R()*.06;
+      const gr=g.createLinearGradient(0,y,0,y+bh);gr.addColorStop(0,`rgba(255,248,222,${.24+v})`);gr.addColorStop(.85,'rgba(0,0,0,0)');gr.addColorStop(.86,'rgba(74,44,0,.36)');gr.addColorStop(1,'rgba(74,44,0,.14)');g.fillStyle=gr;g.fillRect(0,y,S,bh);
+      for(let k=0;k<3;k++){g.fillStyle='rgba(84,52,8,.22)';g.fillRect(R()*S,y,2,bh*.86)}
+      for(let k=0;k<26;k++){g.fillStyle=`rgba(128,86,22,${.05+R()*.07})`;g.fillRect(R()*S,y+2+R()*bh*.78,20+R()*90,1)}}
+    for(let i=0;i<5000;i++){g.fillStyle=`rgba(60,40,0,${R()*.05})`;g.fillRect(R()*S,R()*S,R()*12,1)}}),
   carpet:canvasTex(256,(g,S)=>{g.fillStyle='#b9ad9a';g.fillRect(0,0,S,S);for(let i=0;i<22000;i++){const v=srnd();g.fillStyle=`rgba(${v>.5?255:60},${v>.5?250:50},${v>.5?240:40},${srnd()*.12})`;g.fillRect(srnd()*S,srnd()*S,1.5,1.5)}},1),
   rug1:canvasTex(256,(g,S)=>{g.fillStyle='#7a2e2a';g.fillRect(0,0,S,S);g.strokeStyle='#d8c39a';g.lineWidth=8;g.strokeRect(14,14,S-28,S-28);g.lineWidth=3;g.strokeRect(30,30,S-60,S-60);
     g.fillStyle='#2f3e5a';for(let i=0;i<5;i++)for(let j=0;j<5;j++){g.save();g.translate(52+i*38,52+j*38);g.rotate(Math.PI/4);g.fillRect(-9,-9,18,18);g.restore()}noiseFill(g,S,'rgba(0,0,0,0)',5000,.12)},1),
@@ -807,6 +812,15 @@ function blocked(a,b){const d=b.clone().sub(a),L=d.length();d.divideScalar(L);co
 const staticBodies=[];
 function physBox(min,max,mass=0){const h=max.clone().sub(min).multiplyScalar(.5),c=min.clone().add(max).multiplyScalar(.5);
   const b=new CANNON.Body({mass,shape:new CANNON.Box(new CANNON.Vec3(h.x,h.y,h.z)),position:new CANNON.Vec3(c.x,c.y,c.z)});PW.addBody(b);return b}
+/* the house has hundreds of static collision boxes (floors, steps, furniture). The physics broadphase walks every body every step, so
+   they are gathered into one compound body per 4 m area: the same collisions, a fraction of the bodies (a big, steady saving every frame) */
+function mergeStatics(){const G=new Map(),CS=4,keep=new Set([...PLANKS.map(p=>p.body),...HATCHES.map(h=>h.body)]);   // boards and hatches come out of the world later: they stay separate
+  for(const b of PW.bodies.slice()){if(b.mass!==0||keep.has(b)||b.collisionFilterGroup!==1||b.shapes.length!==1||!(b.shapes[0] instanceof CANNON.Box))continue;const h=b.shapes[0].halfExtents;if(h.x>6||h.z>6)continue;
+    const k=Math.floor(b.position.x/CS)+','+Math.floor(b.position.z/CS)+','+Math.floor(b.position.y/3);let L=G.get(k);if(!L)G.set(k,L=[]);L.push(b)}
+  let n0=0,n1=0;for(const L of G.values()){if(L.length<2)continue;let cx=0,cy=0,cz=0;for(const b of L){cx+=b.position.x;cy+=b.position.y;cz+=b.position.z}cx/=L.length;cy/=L.length;cz/=L.length;
+    const nb=new CANNON.Body({mass:0});nb.position.set(cx,cy,cz);for(const b of L){const s=b.shapes[0];PW.removeBody(b);nb.addShape(s,new CANNON.Vec3(b.position.x-cx,b.position.y-cy,b.position.z-cz))}
+    nb.updateBoundingRadius&&nb.updateBoundingRadius();nb.aabbNeedsUpdate=true;PW.addBody(nb);n0+=L.length;n1++}
+  window.__merged={from:n0,to:n1,bodies:PW.bodies.length}}
 function block(min,max,mat,o={}){ // visual + solid + physics
   const size=max.clone().sub(min),c=min.clone().add(max).multiplyScalar(.5);
   let m=null;if(mat){m=new THREE.Mesh(new THREE.BoxGeometry(size.x,size.y,size.z),mat);m.position.copy(c);m.castShadow=o.cast!==false;m.receiveShadow=true;scene.add(m)}
@@ -850,20 +864,24 @@ function worldUV(m,sc){m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.re
   cwW=modelMatrix*cwW;vec3 cwN=abs(objectNormal);
   vUv=(cwN.x>.5?cwW.zy:cwN.y>.5?cwW.xz:cwW.xy)*${sc.toFixed(3)};
 #endif`)};m.customProgramCacheKey=()=>'wuv'+sc;return m}
-const CM={drywall:worldUV(std({map:TX.paint,roughness:.9}),.35),siding:worldUV(std({map:TX.siding2,roughness:.8}),.42),rein:worldUV(std({map:TX.metal,metalness:.55,roughness:.5}),.5),brick:worldUV(std({map:TX.brick,roughness:.9}),.35),conc:worldUV(std({map:TX.concrete,color:0xe2ded6,roughness:.92}),.45)};
+const PDRY={};function paintDry(c){return PDRY[c]||(PDRY[c]=worldUV(std({map:TX.paint,color:c,roughness:.9}),.35))}
+const CM={sidingY:worldUV(std({map:TX.sidingY,roughness:.8}),.42),drywall:worldUV(std({map:TX.paint,roughness:.9}),.35),siding:worldUV(std({map:TX.siding2,roughness:.8}),.42),rein:worldUV(std({map:TX.metal,metalness:.55,roughness:.5}),.5),brick:worldUV(std({map:TX.brick,roughness:.9}),.35),conc:worldUV(std({map:TX.concrete,color:0xe2ded6,roughness:.92}),.45)};
 function cellMesh(key,mats,max=3200){if(cellMeshes[key])return cellMeshes[key];   /* room for every cell of one wall type: past the end, the extra cells drew from outside the buffer (holes in walls, black spikes in the sky) */
   const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mats,max);im.count=0;im.castShadow=true;im.receiveShadow=true;
   im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3).fill(1),3);scene.add(im);cellMeshes[key]=im;return im}
 const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_sc=V3(),_col=new THREE.Color();
 /* wall spec: line along 'x' at z=c or along 'z' at x=c, from a to b; y0/h; type drywall|ext|rein; outside side for exterior; openings */
 const WALLS=[];
-function buildWall(w){WALLS.push(w);w.cells=[];w.body=new CANNON.Body({mass:0});w.body.allowSleep=true;w.body.collisionFilterGroup=2;
-  const L=w.b-w.a,n=Math.round(L/CFG.cell),rows=Math.ceil(w.h/CFG.cell-1e-6);
-  const inner=w.type==='hard'?CM.conc:CM.drywall,outer=w.type==='hard'?CM.brick:CM.siding;
+function buildWall(w){WALLS.push(w);w.cells=[];w.segs=[];
+  /* every outside wall of the house is a hard wall: bullets stop on it, a breach charge still opens it. Yellow wood siding outside;
+     inside, the room's own paint (it lives in the inside face's material now, so it no longer tints the siding) */
+  if(w.out&&SOFT(w.type)&&!w.keep){w.type='hard';w.innerDry=true}
+  const L=w.b-w.a,n=Math.round(L/CFG.cell),rows=Math.ceil(w.h/CFG.cell-1e-6),ext=w.type==='hard'&&!!w.out;
+  const inner=w.type==='hard'&&!w.innerDry?CM.conc:(ext&&w.paint?paintDry(w.paint):CM.drywall),outer=ext?CM.sidingY:w.type==='hard'?CM.brick:CM.siding;
   const mats=w.type==='rein'?CM.rein:(w.type==='drywall'||w.type==='hard'&&!w.out)?inner:(()=>{const a=[inner,inner,inner,inner,inner,inner];
       const face=w.axis==='x'?(w.out>0?4:5):(w.out>0?0:1);a[face]=outer;return a})();
-  const base=new THREE.Color(w.paint||0xffffff).convertSRGBToLinear();
-  const key=w.type+(w.out?w.axis+w.out:'');const im=cellMesh(key,mats);
+  const base=new THREE.Color(ext?0xffffff:(w.paint||0xffffff)).convertSRGBToLinear();
+  const key=w.type+(w.innerDry?'d':'')+(ext&&w.paint?'p'+w.paint:'')+(w.out?w.axis+w.out:'');const im=cellMesh(key,mats);
   for(let i=0;i<n;i++)for(let r=0;r<rows;r++){
     const u0=w.a+i*CFG.cell,u1=u0+CFG.cell,y0=w.y0+r*CFG.cell,y1=Math.min(w.y0+w.h,y0+CFG.cell);
     if((w.open||[]).some(o=>u0>=o.at-o.w/2-1e-6&&u1<=o.at+o.w/2+1e-6&&y0>=w.y0+(o.sill||0)-1e-6&&y1<=w.y0+(o.sill||0)+o.h+1e-6))continue;
@@ -873,8 +891,10 @@ function buildWall(w){WALLS.push(w);w.cells=[];w.body=new CANNON.Body({mass:0});
     const c=min.clone().add(max).multiplyScalar(.5),sz=max.clone().sub(min);
     _m4.compose(c,_q.set(0,0,0,1),_sc.copy(sz));im.setMatrixAt(im.count,_m4);im.count++;
     cell.solid=addSolid(min,max,{kind:'cell',mat:w.type==='rein'?'metal':w.type==='hard'?'concrete':'drywall',ref:cell});
-    const hh=max.clone().sub(min).multiplyScalar(.5);cell.shape=new CANNON.Box(new CANNON.Vec3(hh.x,hh.y,hh.z));cell.off=new CANNON.Vec3(c.x,c.y,c.z);w.body.addShape(cell.shape,cell.off);CELLS.push(cell);w.cells.push(cell)}
-  if(w.body.shapes.length)PW.addBody(w.body);
+    /* physics: the wall is split into 3 m segments, so a loose object near it only tests the cells close by, not the whole wall */
+    const sg=Math.floor(i/6);let sb=w.segs[sg];if(!sb){const ua=w.a+sg*6*CFG.cell,ub=Math.min(w.b,ua+6*CFG.cell),um=(ua+ub)/2,ym=w.y0+w.h/2;sb=new CANNON.Body({mass:0});sb.allowSleep=true;sb.collisionFilterGroup=2;sb.position.set(w.axis==='x'?um:w.c,ym,w.axis==='x'?w.c:um);w.segs[sg]=sb}
+    const hh=max.clone().sub(min).multiplyScalar(.5);cell.shape=new CANNON.Box(new CANNON.Vec3(hh.x,hh.y,hh.z));cell.off=new CANNON.Vec3(c.x-sb.position.x,c.y-sb.position.y,c.z-sb.position.z);cell.body=sb;sb.addShape(cell.shape,cell.off);CELLS.push(cell);w.cells.push(cell)}
+  for(const sb of w.segs)if(sb&&sb.shapes.length)PW.addBody(sb);w.body=w.segs.find(Boolean)||null;
   // trim around openings + barricades
   (w.open||[]).forEach(o=>{const y0=w.y0+(o.sill||0);trimFrame(w,o,y0);if(o.bar||o.w<=1.6)barricade(w,o,y0);if(o.glass)glassPane(w,o,y0)})}
 function trimFrame(w,o,y0){const t=.07,d=CFG.wallT+.03,mk=(u0,u1,ya,yb)=>{const min=w.axis==='x'?V3(u0,ya,w.c-d/2):V3(w.c-d/2,ya,u0),max=w.axis==='x'?V3(u1,yb,w.c+d/2):V3(w.c+d/2,yb,u1);
@@ -891,7 +911,8 @@ function plankSync(p){p.m.updateMatrix();PLANK_IM.setMatrixAt(p.idx,p.alive?p.m.
    Door barricades stop short of the floor: a drone fits under, a person does not. Every door and window gets one; those marked bar
    are up at the start of each round, the rest are stowed until a defender puts one up (F) */
 const BAR_OPS=[];
-function barricade(w,o,y0){o.planks=[];o.barW=w;o.barY=y0;BAR_OPS.push(o);const door=!o.sill,base=door?.24:0,n=door?7:5,step=(o.h-base)/n,ph=step*1.1;
+function doorLift(w,o,y0){let top=y0;for(const s of [-1,1]){const p=w.axis==='x'?V3(o.at,y0+.6,w.c+s*.5):V3(w.c+s*.5,y0+.6,o.at),h=rayCast(p,V3(0,-1,0),.75,true).find(x=>x.s.kind==='static');if(h&&h.p.y>top)top=h.p.y}return clamp(top-y0,0,.3)}
+function barricade(w,o,y0){o.planks=[];o.barW=w;o.barY=y0;BAR_OPS.push(o);const door=!o.sill,base=door?.24+doorLift(w,o,y0):0,n=door?7:5,step=(o.h-base)/n,ph=step*1.1;
   for(let k=0;k<n;k++){const ya=y0+base+k*step-(k?(ph-step)/2:0),yb=Math.min(y0+o.h,ya+ph),a=o.at-o.w/2-.05,b=o.at+o.w/2+.05,off=k%2?.012:-.012;
     const min=w.axis==='x'?V3(a,ya,w.c-.03+off):V3(w.c-.03+off,ya,a),max=w.axis==='x'?V3(b,yb,w.c+.03+off):V3(w.c+.03+off,yb,b);
     const s=max.clone().sub(min),m=new THREE.Object3D();m.position.copy(min).add(max).multiplyScalar(.5);m.scale.copy(s);m.rotation[w.axis==='x'?'z':'x']=(Math.random()-.5)*.018;
@@ -920,18 +941,18 @@ function barricadeUp(o,anim){if(!o.planks||o.planks.some(p=>p.alive))return fals
     noise(.04,760,2,.42,'bandpass',0,c);noise(.06,330,1.4,.5,'lowpass',.07,c)};anim?setTimeout(go,k*130):go()});return true}
 
 /* ---------- damage + debris ---------- */
-const DEBRIS=[],MAXDEB=100;
+const DEBRIS=[],MAXDEB=70,DEBF={n:0};
 const debGeo=new THREE.BoxGeometry(1,1,1);
-const debMats={drywall:std({color:0xd9d4c8,roughness:.95}),ext:std({color:0x9aa3a6,roughness:.9}),wood:std({map:TX.wood,color:0xd6c2a4,roughness:.78}),woodG:std({map:TX.wood,color:0x6f9a5a,roughness:.8}),metal:std({color:0x6b7178,metalness:.6,roughness:.5}),plaster:std({color:0xcfc9bd,roughness:1})};
+const debMats={sidingY:std({map:TX.wood,color:0xf0cf70,roughness:.85}),drywall:std({color:0xd9d4c8,roughness:.95}),ext:std({color:0x9aa3a6,roughness:.9}),wood:std({map:TX.wood,color:0xd6c2a4,roughness:.78}),woodG:std({map:TX.wood,color:0x6f9a5a,roughness:.8}),metal:std({color:0x6b7178,metalness:.6,roughness:.5}),plaster:std({color:0xcfc9bd,roughness:1})};
 function spawnDebris(pos,size,mat,vel,spin=6,life=14){if(DEBRIS.length>=MAXDEB){const o=DEBRIS.shift();PW.removeBody(o.body);scene.remove(o.mesh)}
   const m=new THREE.Mesh(debGeo,mat);m.scale.copy(size);m.castShadow=mat===debMats.wood;m.position.copy(pos);scene.add(m);   // only wood casts shadows: chips don't need their own (halves their draw calls)
   const b=new CANNON.Body({mass:Math.max(.15,size.x*size.y*size.z*900),shape:new CANNON.Box(new CANNON.Vec3(size.x/2,size.y/2,size.z/2)),position:cv(pos),linearDamping:.05,angularDamping:.1});
-  b.velocity.set(vel.x,vel.y,vel.z);b.angularVelocity.set(rand(-spin,spin),rand(-spin,spin),rand(-spin,spin));b.sleepSpeedLimit=.2;b.sleepTimeLimit=.6;b.collisionFilterMask=-1^2;PW.addBody(b);
+  b.velocity.set(vel.x,vel.y,vel.z);b.angularVelocity.set(rand(-spin,spin),rand(-spin,spin),rand(-spin,spin));b.sleepSpeedLimit=.2;b.sleepTimeLimit=.6;b.collisionFilterGroup=4;b.collisionFilterMask=1;PW.addBody(b);   // lands on floors, furniture and bodies, not on other chips
   const o={body:b,mesh:m,life,die:performance.now()+life*1000};DEBRIS.push(o);return o}
-function killCell(c,dir,force=3){if(c.rfI!=null)reinCellKilled(c);if(!c.alive)return;if(self.NETG&&NETG.active&&!NETG.applying)NETG.w('cell',{i:CELLS.indexOf(c),d:dir?[dir.x,dir.y,dir.z]:null});c.alive=false;c.solid.alive=false;c.w.body.removeShape(c.shape);c.w.body.aabbNeedsUpdate=true;c.w.body.wakeUp&&c.w.body.wakeUp();
+function killCell(c,dir,force=3){if(c.rfI!=null)reinCellKilled(c);if(!c.alive)return;if(self.NETG&&NETG.active&&!NETG.applying)NETG.w('cell',{i:CELLS.indexOf(c),d:dir?[dir.x,dir.y,dir.z]:null});c.alive=false;c.solid.alive=false;c.body.removeShape(c.shape);c.body.aabbNeedsUpdate=true;c.body.wakeUp&&c.body.wakeUp();
   _m4.makeScale(0,0,0);c.im.setMatrixAt(c.id,_m4);c.im.instanceMatrix.needsUpdate=true;
-  const ctr=c.min.clone().add(c.max).multiplyScalar(.5),mat=c.type==='rein'?debMats.metal:c.type==='ext'?debMats.ext:debMats.drywall;
-  const k=c.type==='rein'?1:2;for(let i=0;i<k;i++){const s=V3(rand(.12,.26),rand(.1,.22),rand(.03,.1));const v=(dir?dir.clone().multiplyScalar(force*rand(.6,1.2)):V3()).add(V3(rand(-1,1),rand(0,1.6),rand(-1,1)));
+  const ctr=c.min.clone().add(c.max).multiplyScalar(.5),mat=c.type==='rein'?debMats.metal:c.type==='ext'?debMats.ext:c.type==='hard'&&c.w&&c.w.out?debMats.sidingY:debMats.drywall;
+  const k=c.type==='rein'?1:(DEBF.n>16?0:DEBF.n>8?1:2);DEBF.n+=k;for(let i=0;i<k;i++){const s=V3(rand(.12,.26),rand(.1,.22),rand(.03,.1));const v=(dir?dir.clone().multiplyScalar(force*rand(.6,1.2)):V3()).add(V3(rand(-1,1),rand(0,1.6),rand(-1,1)));
     spawnDebris(ctr.clone().add(V3(rand(-.12,.12),rand(-.12,.12),rand(-.05,.05))),s,mat,v)}
   dust(ctr,c.type==='rein'?.4:1);c.attach.forEach(dropWallItem);
   // a cell with nothing above it may lose the one above too (loose top rows fall)
@@ -1102,7 +1123,7 @@ const MT={
   carpet:tri(std({map:TX.carpet,roughness:1}),.6),rug1:std({map:TX.rug1,roughness:1}),rug2:std({map:TX.rug2,roughness:1}),
   floor:tri(std({map:TX.floor,roughness:.55}),.28),tile:tri(std({map:TX.tile2,roughness:.3}),.9),btile:tri(std({map:TX.btile,roughness:.25}),.8),
   ceil:std({color:0xefede8,roughness:.95}),trim:std({color:0xf3f1ec,roughness:.5}),shutter:std({color:0x31463c,roughness:.6}),door:std({color:0x7a2f2a,roughness:.4}),
-  siding:worldUV(std({map:TX.siding2,roughness:.8}),.42),brick:tri(std({map:TX.brick,roughness:.9}),.35),shingle:tri(std({map:TX.shingle,roughness:.85}),.32),
+  siding:worldUV(std({map:TX.siding2,roughness:.8}),.42),sidingY:worldUV(std({map:TX.sidingY,roughness:.8,side:THREE.DoubleSide}),.42),brick:tri(std({map:TX.brick,roughness:.9}),.35),shingle:tri(std({map:TX.shingle,roughness:.85}),.32),
   concrete:tri(std({map:TX.walkway,roughness:.92}),.45),asphalt:tri(std({map:TX.asphalt,color:0x8a8a8a,roughness:.95}),.12),curb:tri(std({map:TX.concrete,color:0xc8c6c0,roughness:.9}),.5),
   fence:tri(std({map:TX.fence,roughness:.9}),.55),picket:std({color:0xf2f0ea,roughness:.6}),deck:tri(std({map:TX.wood,color:0xb08a62,roughness:.8}),.6),
   lineY:new THREE.MeshBasicMaterial({color:0xd8b23a}),lineW:new THREE.MeshBasicMaterial({color:0xd9d9d4}),
@@ -1297,7 +1318,7 @@ function buildMap(){
   [-1,1].forEach(s=>{S.box(21.6,.18,sl,MT.shingle,0,6.0+eave/2*ta+.1,s*eave/2,[s*pa,0,0]);S.box(21.6,.22,.05,MT.trim,0,5.97,s*(eave+.02));S.cyl(.07,21.6,MT.gutter,0,5.9,s*(eave+.09),[0,0,Math.PI/2],8)});
   S.box(21.8,.14,.34,MT.shingle,0,ridgeY+.12,0);
   const gs=new THREE.Shape();gs.moveTo(-7.2,0);gs.lineTo(7.2,0);gs.lineTo(7.2,(eave-7.2)*ta);gs.lineTo(0,eave*ta);gs.lineTo(-7.2,(eave-7.2)*ta);gs.closePath();
-  [-1,1].forEach(s=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(gs),MT.siding);m.position.set(s*10.08,6.0,0);m.rotation.y=s*Math.PI/2;m.castShadow=true;scene.add(m);
+  [-1,1].forEach(s=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(gs),MT.sidingY);m.position.set(s*10.08,6.0,0);m.rotation.y=s*Math.PI/2;m.castShadow=true;scene.add(m);
     const m2=m.clone();m2.position.x=s*10.06;m2.rotation.y=-s*Math.PI/2;m2.material=MT.ceil;scene.add(m2)});
   S.fbox(1.0,5.2,1.0,MT.brick,-6.5,6.21,-2.6);S.fbox(1.12,.14,1.12,MT.curb,-6.5,11.4,-2.6);
   // exterior trim: corner boards, floor band, foundation, porch roof
@@ -1568,10 +1589,10 @@ function buildMap(){
    (breach or shoot through them), a door facing the house, a side door, windows and a shed roof. Cover and a flank for the yard. */
 function buildWorkshop(){const S=STATIC,G={y0:0,h:2.7},X0=-19,X1=-13,Z0=-18.4,Z1=-13.4,PX=-15.2,pt=0xcfd3cc;
   const D=at=>({at,w:1.1,h:2.1}),Wn=at=>({at,w:1.2,h:1.0,sill:1.0,glass:true});
-  buildWall({axis:'x',c:Z1,a:X0,b:X1,...G,type:'ext',out:1,paint:pt,open:[D(-16),Wn(-14)]});
-  buildWall({axis:'x',c:Z0,a:X0,b:X1,...G,type:'ext',out:-1,paint:pt,open:[Wn(-17)]});
-  buildWall({axis:'z',c:X0,a:Z0,b:Z1,...G,type:'ext',out:-1,paint:pt,open:[Wn(-15.9)]});
-  buildWall({axis:'z',c:X1,a:Z0,b:Z1,...G,type:'ext',out:1,paint:pt,open:[D(-14.9)]});
+  buildWall({axis:'x',c:Z1,a:X0,b:X1,...G,type:'ext',out:1,keep:1,paint:pt,open:[D(-16),Wn(-14)]});
+  buildWall({axis:'x',c:Z0,a:X0,b:X1,...G,type:'ext',out:-1,keep:1,paint:pt,open:[Wn(-17)]});
+  buildWall({axis:'z',c:X0,a:Z0,b:Z1,...G,type:'ext',out:-1,keep:1,paint:pt,open:[Wn(-15.9)]});
+  buildWall({axis:'z',c:X1,a:Z0,b:Z1,...G,type:'ext',out:1,keep:1,paint:pt,open:[D(-14.9)]});
   buildWall({axis:'z',c:PX,a:Z0,b:Z1,...G,type:'drywall',paint:0xd7d2c4,open:[D(-15.9)]});
   /* floor, ceiling, roof (solid: nobody drops in from above), trim */
   S.fbox(X1-X0,.02,Z1-Z0,MT.concrete,(X0+X1)/2,0,(Z0+Z1)/2);
@@ -1622,7 +1643,7 @@ function wingRoof(S,x0,x1,z0,z1,gx){const zc=(z0+z1)/2,hw=(z1-z0)/2,e=hw+.4,pa=.
   [-1,1].forEach(s=>{S.box(W,.18,sl,MT.shingle,xc,6.0+e/2*ta+.1,zc+s*e/2,[s*pa,0,0]);S.box(W,.22,.05,MT.trim,xc,5.97,zc+s*(e+.02));S.cyl(.07,W,MT.gutter,xc,5.9,zc+s*(e+.09),[0,0,Math.PI/2],8)});
   S.box(W+.2,.14,.34,MT.shingle,xc,6.0+e*ta+.12,zc);
   const gs=new THREE.Shape();gs.moveTo(-hw,0);gs.lineTo(hw,0);gs.lineTo(hw,(e-hw)*ta+.08);gs.lineTo(0,e*ta+.08);gs.lineTo(-hw,(e-hw)*ta+.08);gs.closePath();
-  S.add(new THREE.ShapeGeometry(gs),MT.siding,gx,6.0,zc,[0,(gx>xc?1:-1)*Math.PI/2,0],1,1,1)}
+  S.add(new THREE.ShapeGeometry(gs),MT.sidingY,gx,6.0,zc,[0,(gx>xc?1:-1)*Math.PI/2,0],1,1,1)}
 function buildWingShell(){const S=STATIC;
   const G={y0:0,h:3.0},B={y0:BASE,h:3.0};
   const D=(at,bar=false)=>({at,w:1.1,h:2.1,bar}),Wn=(at,bar=true)=>({at,w:1.2,h:1.2,sill:.95,bar,glass:true});
@@ -2280,11 +2301,11 @@ function bullet(o,d,dmg,w,shooter,maxT=160){
   for(const h of hits){
     if(h.type==='solid'){const s=h.s;
       if(s.shield){const sh=s.shield;impact(h.p,h.n,'metal');decal(h.p,h.n,'metal',.07,s);SFX.metal(h.p);sh.hp-=dmg;if(sh.hp<=0)destroyShield(sh);end=h.p;break}
-      if(s.kind==='cell'){const c=s.ref;if(!SOFT(c.type)){const met=c.type==='rein';impact(h.p,h.n,met?'metal':'concrete');decal(h.p,h.n,met?'metal':'concrete',.07,s);if(met)SFX.metal(h.p);end=h.p;break}
+      if(s.kind==='cell'){const c=s.ref;if(!SOFT(c.type)){const met=c.type==='rein',wl=c.w,sf=met?'metal':wl&&wl.out&&c.type==='hard'?(((wl.axis==='x'?h.n.z:h.n.x)*wl.out>0)?'wood':(wl.innerDry?'drywall':'concrete')):'concrete';impact(h.p,h.n,sf);decal(h.p,h.n,sf,.07,s);if(met)SFX.metal(h.p);end=h.p;break}
         impact(h.p,h.n,'drywall');decal(h.p,h.n,'drywall',.06,s);damageCell(c,dmg*w.wall,d,h.p);dmg*=.62;if(++pen>2||dmg<6){end=h.p;break}continue}
       if(s.kind==='furn'){const met=s.mat==='metal',stop=met||s.thick;impact(h.p,h.n,met?'metal':'wood');decal(h.p,h.n,met?'metal':'wood',.05,s);if(met)SFX.metal(h.p);dmg*=stop?.2:.5;if(stop||++pen>2||dmg<6){end=h.p;break}continue}
       if(s.kind==='plank'){impact(h.p,h.n,'wood');damagePlank(s.ref,dmg*w.wall,d);dmg*=.72;if(++pen>3){end=h.p;break}continue}
-      if(s.kind==='hatch'){const hh=s.ref;hh.bhp=(hh.bhp==null?150:hh.bhp)-dmg;impact(h.p,h.n,'wood');decal(h.p,h.n,'wood',.05,s);if(hh.bhp<=0)destroyHatch(hh);dmg*=.55;if(++pen>3||dmg<6){end=h.p;break}continue}
+      if(s.kind==='hatch'){const hh=s.ref;hh.bhp=(hh.bhp==null?150:hh.bhp)-dmg;impact(h.p,h.n,'wood');decal(h.p,h.n,'wood',.05,s);if(hh.bhp<=0)destroyHatch(hh,o);dmg*=.55;if(++pen>3||dmg<6){end=h.p;break}continue}
       impact(h.p,h.n,s.mat==='wood'?'wood':s.mat==='metal'?'metal':s.mat==='dirt'?'dirt':'concrete');decal(h.p,h.n,s.mat==='dirt'?'dirt':s.mat,.07,s);if(s.mat==='metal')SFX.metal(h.p);end=h.p;break}
     if(h.type==='prop'){impact(h.p,h.n,'wood');const b=h.pr.b;b.wakeUp();const imp=d.clone().multiplyScalar(dmg*.05);b.applyImpulse(cv(imp),cv(h.p));dmg*=.45;if(++pen>1||dmg<6){end=h.p;break}continue}
     if(h.type==='actor'){const fall=clamp((h.t-w.range[0])/Math.max(1,w.range[1]-w.range[0]),0,1);const dd=h.head?999:dmg*lerp(1,.6,fall);
@@ -2696,7 +2717,7 @@ class Actor{
     this.hitJolt=damp(this.hitJolt,0,8,dt);this.animate(dt)}
   /* the floor under the feet: within a step up or down, so walking past the stairwell never drops anyone into it */
   groundAt(){const o=V3(this.pos.x,this.pos.y+1.2,this.pos.z);const h=rayCast(o,V3(0,-1,0),3).find(x=>x.s.kind!=='furn'&&x.s.kind!=='plank'&&x.p.y<=this.pos.y+.5&&x.p.y>=this.pos.y-.6);return h?h.p.y:this.pos.y}
-  detour(to){let best=null,bd=1e9;for(let i=0;i<16;i++){const an=i/16*TAU;for(const r of [1.2,2.4,3.6]){const p=V3(this.pos.x+Math.sin(an)*r,this.pos.y,this.pos.z+Math.cos(an)*r);
+  detour(to){let best=null,bd=1e9;for(let i=0;i<10;i++){const an=i/10*TAU;for(const r of [1.3,2.8]){const p=V3(this.pos.x+Math.sin(an)*r,this.pos.y,this.pos.z+Math.cos(an)*r);
       if(!navSees(this.pos,p)||!navSees(p,to)||!rayCast(V3(p.x,p.y+1,p.z),V3(0,-1,0),1.3,true)[0])continue;const d=r+p.distanceTo(to);if(d<bd){bd=d;best=p}}}return best}
   clear(p){const o=V3(this.pos.x,this.pos.y+1,this.pos.z),d=V3(p.x-this.pos.x,0,p.z-this.pos.z),L=d.length();if(L<1e-3)return true;d.divideScalar(L);const h=rayCast(o,d,L+.4,true)[0];
     if(h)return false;const g=rayCast(V3(p.x,p.y+1,p.z),V3(0,-1,0),1.6,true)[0];return !!g}
@@ -2922,7 +2943,7 @@ function explode(p,n,{wall=1,r=4,dmg=100,rein=false,cut=null,skip=null}={}){if(s
   const pd=V3(P.pos.x,P.pos.y+1,P.pos.z).distanceTo(p);if(pd<r*.8)hurtPlayer(dmg*.8*(1-pd/(r*.8))*(blocked(p,cam.position)?.35:1),p);
   const push=b=>{const bp=V3(b.position.x,b.position.y,b.position.z),d=bp.distanceTo(p);if(d<r*1.4){b.wakeUp();const f=bp.sub(p).normalize().multiplyScalar(60*(1-d/(r*1.4))*Math.min(1,b.mass/8+.2));b.applyImpulse(cv(f),b.position)}};
   for(const c of CAMS)if(c.alive&&camLensPos(c).distanceTo(p)<2.8)destroyCam(c,PLAYER_REF);
-  PROPS.forEach(x=>push(x.b));DEBRIS.forEach(x=>push(x.body));RAGDOLLS.forEach(r=>Object.values(r.bodies).forEach(x=>{if(x.rb.mass>0)push(x.rb)}))}
+  PROPS.forEach(x=>push(x.b));DEBRIS.forEach(x=>{if(x.fz&&x.mesh.position.distanceTo(p)<r*1.4){PW.addBody(x.body);x.fz=0;x.sl=0}if(!x.fz)push(x.body)});RAGDOLLS.forEach(r=>Object.values(r.bodies).forEach(x=>{if(x.rb.mass>0)push(x.rb)}))}
 const BFX=[];let BFXG=null,WAVEM=null;
 function waveInit(){if(!BFXG){BFXG=new THREE.SphereGeometry(1,24,16);WAVEM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{o:{value:1}},
   vertexShader:'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
@@ -2933,7 +2954,8 @@ function boomFx(p){waveInit();const m=new THREE.Mesh(BFXG,WAVEM.clone());m.posit
 function updBoomFx(dt){for(let i=BFX.length-1;i>=0;i--){const f=BFX[i];f.t+=dt;const k=f.t/f.dur;if(k>=1){scene.remove(f.m);f.m.material.dispose();BFX.splice(i,1);continue}
   f.m.scale.setScalar(.2+f.r*(1-Math.pow(1-k,3)));f.m.material.uniforms.o.value=1.2*(1-k)*(1-k)}}
 /* compile the new effect materials up front, with everything else, so the first explosion, reload or shot never stutters */
-function fxWarm(){casingIM();magInit();waveInit();const a=new THREE.Mesh(MAGG,MAGM),b=new THREE.Mesh(BFXG,WAVEM);[a,b].forEach(x=>{x.position.set(0,-50,0);x.scale.setScalar(.01);scene.add(x)});return [a,b]}
+function fxWarm(){casingIM();magInit();waveInit();
+  try{for(const k of ['urban','multicam'])R.initTexture(camoTex(k))}catch(e){}try{if(!DFZVM.g)DFZVM.g=dfzVMBuild();if(!REINVM.g)REINVM.g=reinVMBuild();if(!VAULTVM.g){const g=new THREE.Group();g.visible=false;vmScene.add(g);g.userData.L=flatHand(g,-1);g.userData.R=flatHand(g,1);VAULTVM.g=g}R.compile(vmScene,vmCam)}catch(e){}const a=new THREE.Mesh(MAGG,MAGM),b=new THREE.Mesh(BFXG,WAVEM);[a,b].forEach(x=>{x.position.set(0,-50,0);x.scale.setScalar(.01);scene.add(x)});return [a,b]}
 function placeCutter(){const h=lookHit();if(!h||!(h.s.kind==='cell'&&h.s.ref.type==='rein')){tip('Aim at a reinforced (steel) wall',1.2);return false}if(shockAt(h.s.ref)){tip('Electrified wall · knock the shock box out with an EMP first',2.2);SFX.click();return false}
   const c=h.s.ref,w=c.w,u=w.axis==='x'?h.p.x:h.p.z;const g=new THREE.Group();const m=new THREE.Mesh(new THREE.BoxGeometry(1.25,2.05,.06),std({color:0x2a2c2e,metalness:.5,roughness:.5}));m.position.y=1.03;g.add(m);
   const inner=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.9,.065),std({color:0x1a1b1c,metalness:.4,roughness:.6}));inner.position.y=1.03;g.add(inner);
@@ -3154,7 +3176,7 @@ function updViewmodel(dt,hs){const w=G.w;if(!w)return;const m=w.model,pp=w.parts
 let PHASE='menu',MODE='assault',phaseT=0,ROUND=0,SCORE={atk:0,def:0},secureT=0,roundOver=false;
 const initState={};
 function snapshotWorld(){initState.props=PROPS.map(p=>({p:p.b.position.clone(),q:p.b.quaternion.clone()}))}
-function resetWorld(){WORLD_EPOCH++;clearRein();for(const c of CELLS){if(!c.alive){c.alive=true;c.solid.alive=true;c.w.body.addShape(c.shape,c.off);c.w.body.aabbNeedsUpdate=true}c.hp=c.hpMax;const ctr=c.min.clone().add(c.max).multiplyScalar(.5);
+function resetWorld(){WORLD_EPOCH++;clearRein();for(const c of CELLS){if(!c.alive){c.alive=true;c.solid.alive=true;c.body.addShape(c.shape,c.off);c.body.aabbNeedsUpdate=true}c.hp=c.hpMax;const ctr=c.min.clone().add(c.max).multiplyScalar(.5);
     _m4.compose(ctr,_q.set(0,0,0,1),_sc.copy(c.max).sub(c.min));c.im.setMatrixAt(c.id,_m4);c.im.setColorAt(c.id,c.base)}
   for(const k in cellMeshes){cellMeshes[k].instanceMatrix.needsUpdate=true;cellMeshes[k].instanceColor.needsUpdate=true}
   for(const p of PLANKS){const up=!!p.o.bar;if(up&&!p.alive){p.alive=true;p.solid.alive=true;PW.addBody(p.body)}else if(!up&&p.alive){p.alive=false;p.solid.alive=false;PW.removeBody(p.body)}p.hp=38;p.m.rotation.copy(p.rot0);plankSync(p)}barXSync();
@@ -3250,7 +3272,13 @@ function kcRecord(dt){if(PHASE!=='action'||MODE!=='assault'||KC.on)return;if(!P.
 function kcShot(a,o,e){if(PHASE==='action'&&!KC.on)KC.shots.push({t:time,a,o:o.clone(),e:e.clone()})}
 function kcArm(){const by=P.lastHit&&P.lastHit.by;KC.killT=time;KC.head=!!(P.lastHit&&P.lastHit.head);KC.by=by||null;KC.pend=!!by&&MODE==='assault'&&SET.killcam!==false}
 function kcKiller(){const by=KC.by;if(!by)return null;if(by.body&&by.headPos)return by;if(by.id!=null&&typeof NET!=='undefined'&&NET.pups&&NET.pups[by.id])return NET.pups[by.id];return null}
-function kcFake(b,a){return {body:b,root:b.root,pos:V3(),yaw:0,aimPitch:0,crouch:0,speed:0,lean:0,walkPh:0,hitJolt:0,alive:true,state:'engage',target:null,quiet:true,kickA:0,stun:0,reloadT:0,id:a.id||0,path:[],team:a.team}}
+const KCPOOL=new Map();let kcWarmT=0;
+function kcBody(team,op){const L=KCPOOL.get(team+'|'+(op||''));return L&&L.length?L.pop():buildHumanoid(team,op)}
+function kcPark(team,op,b){const k=team+'|'+(op||'');let L=KCPOOL.get(k);if(!L)KCPOOL.set(k,L=[]);scene.remove(b.root);b.root.visible=true;L.push(b)}
+function kcWarm(dt){kcWarmT-=dt;if(kcWarmT>0||KC.on||MODE!=='assault'||PHASE==='menu')return;kcWarmT=.35;
+  const cnt=new Map(),add=(t,o)=>{const k=t+'|'+(o||'');cnt.set(k,(cnt.get(k)||0)+1)};add(PSIDE,PSIDE==='def'?SET.dop:SET.op);for(const a of ACTORS)if(a.alive&&a.body)add(a.team,a.op);
+  for(const [k,n] of cnt){const L=KCPOOL.get(k);if(!L||L.length<n){const i=k.indexOf('|'),t=k.slice(0,i),o=k.slice(i+1)||null;try{kcPark(t,o,buildHumanoid(t,o))}catch(e){}return}}}
+function kcFake(b,a){return {op:a.op||null,body:b,root:b.root,pos:V3(),yaw:0,aimPitch:0,crouch:0,speed:0,lean:0,walkPh:0,hitJolt:0,alive:true,state:'engage',target:null,quiet:true,kickA:0,stun:0,reloadT:0,id:a.id||0,path:[],team:a.team}}
 function kcRank(K){if(self.NETG&&NETG.active){const id=K.netId??(KC.by&&KC.by.id),m=(PARTY.members||[]).find(x=>x.id===id)||(NETG.ready||[]).find(x=>x.id===id)||{},b=BADGES.find(x=>x[0]===m.badge);return {badge:m.badge,name:b?b[1]:'UNRANKED',lvl:m.lvl}}
   const k=['bronze','silver','gold','plat'][SET.diff]||'silver',b=BADGES.find(x=>x[0]===k);let h=0;for(const c of (K.name||'x'))h=(h*31+c.charCodeAt(0))%997;return {badge:k,name:b?b[1]:'',lvl:8+h%52+(SET.diff||0)*12}}
 function kcPanel(K){let e=$('kcam');if(!e){e=document.createElement('div');e.id='kcam';e.innerHTML='<div class="kc-lb t"></div><div class="kc-lb b"></div><div class="kc-side"><div class="kc-top"><i></i>KILLCAM</div><div class="kc-card"><div class="kc-port"><div></div></div><div class="kc-id"><div class="kc-rank"></div><div class="kc-name"></div><div class="kc-op"></div></div></div><div class="kc-kill"></div><div class="kc-bar"><i></i></div><div class="kc-skip">SPACE  ·  SKIP</div></div>';document.body.append(e)}
@@ -3265,8 +3293,8 @@ function kcStart(){const K=kcKiller();if(!K||!KC.rec.length)return false;
   /* the live world's people step aside; stand-ins act out the recording */
   KC.vis=new Map();for(const a of ACTORS)if(a.root){KC.vis.set(a,a.root.visible);a.root.visible=false}
   KC.ghosts=new Map();const seen=new Set();for(const f of KC.frames)for(const a of f.m.keys())seen.add(a);
-  for(const a of seen){if(a===K)continue;try{const b=buildHumanoid(a.team,a.op);scene.add(b.root);KC.ghosts.set(a,kcFake(b,a))}catch(e){}}
-  try{const b=buildHumanoid(PSIDE,PSIDE==='def'?SET.dop:SET.op);scene.add(b.root);KC.vict=kcFake(b,{team:PSIDE,id:999})}catch(e){KC.vict=null}
+  for(const a of seen){if(a===K)continue;try{const b=kcBody(a.team,a.op);scene.add(b.root);KC.ghosts.set(a,kcFake(b,a))}catch(e){}}
+  try{const mo=PSIDE==='def'?SET.dop:SET.op,b=kcBody(PSIDE,mo);scene.add(b.root);KC.vict=kcFake(b,{team:PSIDE,op:mo,id:999})}catch(e){KC.vict=null}
   const f0=KC.frames[0].m.get(K);if(f0)KC.dir.set(Math.sin(f0[3]),0,Math.cos(f0[3]));
   KC.on=true;$('hud').classList.add('kc');kcPanel(K);for(const v of upMat.uniforms.sm.value)v.z=0;HFX.blood=0;HFX.hit=0;dmgT=0;
   /* the killer's gun in your hands, in their team's sleeves */
@@ -3297,7 +3325,7 @@ function kcFrame(dt){const sp=KC.t>KC.killT-.6&&KC.t<KC.killT+.3?.4:1,st=dt*sp;K
 function dropRag(r){if(!r)return;r.cons.forEach(c=>PW.removeConstraint(c));Object.values(r.bodies).forEach(x=>{PW.removeBody(x.rb);scene.remove(x.vis);x.extras.forEach(e=>scene.remove(e.c))});PW.removeBody(r.gun.b);scene.remove(r.gun.v);
   let i=RAGDOLLS.indexOf(r);if(i>=0)RAGDOLLS.splice(i,1);i=RAG_FROZEN.indexOf(r);if(i>=0)RAG_FROZEN.splice(i,1)}
 function kcEnd(){if(!KC.on)return;KC.on=false;$('hud').classList.remove('kc');const e=$('kcam');if(e)e.classList.remove('on');
-  if(KC.ghosts)for(const g of KC.ghosts.values())scene.remove(g.root);KC.ghosts=null;if(KC.vict){scene.remove(KC.vict.root);KC.vict=null}if(KC.rag){dropRag(KC.rag);KC.rag=null}
+  if(KC.ghosts)for(const g of KC.ghosts.values())kcPark(g.team,g.op,g.body);KC.ghosts=null;if(KC.vict){kcPark(KC.vict.team,KC.vict.op,KC.vict.body);KC.vict=null}if(KC.rag){dropRag(KC.rag);KC.rag=null}
   if(KC.vis)for(const [a,v] of KC.vis)if(a.root)a.root.visible=v;KC.vis=null;KC.frames=KC.shotsW=null;
   if(G.w&&!P.alive)G.w.model.visible=false;vmFlash.visible=false;applySkins();vmCam.fov=56;vmCam.updateProjectionMatrix();
   if(!P.alive&&DCAM.on&&DCAM.spec)dcamEnd()}
@@ -3924,7 +3952,7 @@ function edgeTurn(dt){if(!running)return;
 document.addEventListener('mouseleave',e=>{MX=clamp(e.clientX,0,innerWidth);MY=clamp(e.clientY,0,innerHeight)});
 addEventListener('mouseout',e=>{if(!e.relatedTarget){MX=clamp(e.clientX,0,innerWidth);MY=clamp(e.clientY,0,innerHeight)}});
 function phaseTNow(){return phaseT}
-function tick(dt){updListener();sbTick(dt);bloodTrail(dt);WIND.value=time;updFans(dt);updCasings(dt);updMags(dt);updBoomFx(dt);barrelSmoke(dt);clockPulse();updAmbient(dt);decalSweep(dt);kcRecord(dt);updHurt(dt);updSmokes(dt);netTick(dt);updRein(dt);if(PSIDE==='atk'&&PHASE==='prep'&&MODE==='assault'&&!DRONE.active){const d=P.pos.clone().sub(SPAWN.atk);d.y=0;if(d.length()>7){d.setLength(7);P.pos.x=SPAWN.atk.x+d.x;P.pos.z=SPAWN.atk.z+d.z}}   /* attackers wait at their entry point during prep */updLamps(dt);fortPlayer(dt);edgeTurn(dt);updLockHint();
+function tick(dt){updListener();sbTick(dt);bloodTrail(dt);WIND.value=time;updFans(dt);updCasings(dt);updMags(dt);updBoomFx(dt);barrelSmoke(dt);clockPulse();updAmbient(dt);decalSweep(dt);kcRecord(dt);kcWarm(dt);updHurt(dt);updSmokes(dt);netTick(dt);updRein(dt);if(PSIDE==='atk'&&PHASE==='prep'&&MODE==='assault'&&!DRONE.active){const d=P.pos.clone().sub(SPAWN.atk);d.y=0;if(d.length()>7){d.setLength(7);P.pos.x=SPAWN.atk.x+d.x;P.pos.z=SPAWN.atk.z+d.z}}   /* attackers wait at their entry point during prep */updLamps(dt);fortPlayer(dt);edgeTurn(dt);updLockHint();
   time+=dt;
   let hs=0;
   if(DRONE.active){droneMove(dt);const dsp=Math.hypot(DRONE.vel.x,DRONE.vel.z);DRONE.bob=(DRONE.bob||0)+dt*dsp*7;DRONE.roll=damp(DRONE.roll||0,clamp((DRONE.yaw-(DRONE.py??DRONE.yaw))/Math.max(dt,1e-3)*-.02,-.08,.08),6,dt);DRONE.py=DRONE.yaw;
@@ -3978,7 +4006,9 @@ const syncOne=(o,b)=>{o.position.copy(b.interpolatedPosition);o.quaternion.copy(
 /* anti-tunnelling: finer physics steps plus a speed cap, so props, debris and bodies can't skip through thin walls or furniture */
 PW.addEventListener('preStep',()=>{const nb=GAD.nades.length?new Set(GAD.nades.map(n=>n.b)):null;for(const b of PW.bodies){if(b.mass<=0||b.sleepState===2||nb&&nb.has(b))continue;
   const v=b.velocity,sq=v.x*v.x+v.y*v.y+v.z*v.z;if(sq>121){const k=11/Math.sqrt(sq);v.x*=k;v.y*=k;v.z*=k}}});
-function syncPhys(){if(DEBRIS.length&&DEBRIS[0].die<performance.now()){const o=DEBRIS.shift();PW.removeBody(o.body);scene.remove(o.mesh)}for(const p of PROPS)syncOne(p.g,p.b);for(const o of DEBRIS)syncOne(o.mesh,o.body);for(const n of GAD.nades)syncOne(n.m,n.b);batchTick()}
+function syncPhys(){if(DEBRIS.length&&DEBRIS[0].die<performance.now()){const o=DEBRIS.shift();PW.removeBody(o.body);scene.remove(o.mesh)}DEBF.n=0;for(const p of PROPS)syncOne(p.g,p.b);
+  /* a chip that has come to rest leaves the physics world (it stays where it lies); a blast nearby wakes it again */
+  for(const o of DEBRIS){if(o.fz)continue;syncOne(o.mesh,o.body);if(o.body.sleepState===2){o.sl=(o.sl||0)+1;if(o.sl>45){PW.removeBody(o.body);o.fz=1}}else o.sl=0}for(const n of GAD.nades)syncOne(n.m,n.b);batchTick()}
 
 /* ================================================================ GADGET VIEWMODELS + ANIMATIONS */
 /* Gadgets are used through first-person animations: the action (placing, throwing) happens at a set moment of the motion. */
@@ -4292,13 +4322,20 @@ function buildHatches(){for(const d of HATCH_DEF){const cx=(d.x0+d.x1)/2,cz=(d.z
     g.position.set(cx,d.y,cz);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);
     const sol=addSolid(V3(d.x0,d.y-.2,d.z0),V3(d.x1,d.y,d.z1),{mat:'wood',kind:'hatch'});const body=physBox(V3(d.x0,d.y-.2,d.z0),V3(d.x1,d.y,d.z1));
     const h={d,g,sol,body,alive:true,hp:4,c:V3(cx,d.y,cz)};sol.ref=h;HATCHES.push(h)}}
-function destroyHatch(h){if(!h.alive)return;if(self.NETG&&NETG.active)NETG.w('hatch',{i:HATCHES.indexOf(h)});h.alive=false;h.sol.alive=false;h.g.visible=false;PW.removeBody(h.body);SFX.drywall&&SFX.drywall(h.c);
+function destroyHatch(h,from){if(!h.alive)return;hatchBoards(h,from);if(self.NETG&&NETG.active)NETG.w('hatch',{i:HATCHES.indexOf(h)});h.alive=false;h.sol.alive=false;h.g.visible=false;PW.removeBody(h.body);SFX.drywall&&SFX.drywall(h.c);
   for(let i=0;i<22;i++)particle(h.c.clone().add(V3(rand(-.4,.4),-.1,rand(-.4,.4))),V3(rand(-1.5,1.5),rand(-3,1),rand(-1.5,1.5)),rand(.4,.9),[.35,.27,.18],.03);
   tip(h.d.name+' opened',1.2)}
+function hatchBoards(h,from){const dW=h.d.x1-h.d.x0,dL=h.d.z1-h.d.z0,alongZ=dL>=dW,n=7;
+  for(let i=0;i<n;i++){const t=(i+.5)/n-.5,p=h.c.clone().add(alongZ?V3(rand(-.08,.08),-.08,t*dL):V3(t*dW,-.08,rand(-.08,.08))),
+      size=alongZ?V3(dW*rand(.5,.92),.045,dL/n*.92):V3(dW/n*.92,.045,dL*rand(.5,.92)),v=V3(rand(-1,1),rand(-3.2,-.8),rand(-1,1));
+    if(from){const d=h.c.clone().sub(from);d.y=Math.min(d.y,-.3);d.normalize();v.addScaledVector(d,rand(1.5,3.5))}
+    spawnDebris(p,size,debMats.wood,v,8,16)}
+  for(let i=0;i<5;i++)spawnDebris(h.c.clone().add(V3(rand(-.3,.3),-.05,rand(-.3,.3))),V3(rand(.04,.1),.03,rand(.15,.35)),debMats.wood,V3(rand(-1.5,1.5),rand(-2.5,.5),rand(-1.5,1.5)),12,10);
+  noise(.3,700,1.2,.35,'bandpass',0,h.c);noise(.18,2200,2,.2,'bandpass',.05,h.c)}
 function resetHatches(){for(const h of HATCHES){if(!h.alive){h.alive=true;h.sol.alive=true;h.g.visible=true;PW.addBody(h.body)}h.hp=4;h.bhp=150}}
-function hatchExplode(p,r){for(const h of HATCHES)if(h.alive&&h.c.distanceTo(p)<Math.max(1.4,r*.4))destroyHatch(h)}
+function hatchExplode(p,r){for(const h of HATCHES)if(h.alive&&h.c.distanceTo(p)<Math.max(1.4,r*.4))destroyHatch(h,p)}
 function hatchMelee(){const o=cam.getWorldPosition(V3()),d=cam.getWorldDirection(V3()),hit=rayCast(o,d,2.1,true)[0];if(!hit||hit.s.kind!=='hatch')return false;
-  const h=hit.s.ref;h.hp--;SFX.drywall&&SFX.drywall(hit.p);impact(hit.p,hit.n,'wood');if(h.hp<=0)destroyHatch(h);else tip('Hatch: '+h.hp+' more',.7);return true}
+  const h=hit.s.ref;h.hp--;SFX.drywall&&SFX.drywall(hit.p);impact(hit.p,hit.n,'wood');if(h.hp<=0)destroyHatch(h,cam.position.clone());else tip('Hatch: '+h.hp+' more',.7);return true}
 
 /* ---------- site reinforcement: in prep the defenders bolt steel over chosen soft walls around their site.
    Reinforced panels stop bullets and breach charges; only a thermal cutter gets through. */
@@ -4867,7 +4904,7 @@ Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:5,far:
      const line=new THREE.Mesh(new THREE.PlaneGeometry(w,.14),new THREE.MeshBasicMaterial({color:0xffb030,toneMapped:false}));line.rotation.set(-Math.PI/2,0,ry);line.position.set(cx,.06,cz);
      scene.add(band,glow,line);return [band,glow,line]};
    window.PREPVIS=[...mk(60,0,16.33,0),...mk(44.4,0,-19.97,0),...mk(36.8,-21.97,-1.8,Math.PI/2),...mk(36.8,21.97,-1.8,Math.PI/2)];PREPVIS.forEach(m=>m.visible=false)}
-  try{PW.broadphase.autoDetectAxis()}catch(e){}
+  mergeStatics();try{PW.broadphase.autoDetectAxis()}catch(e){}
   try{const es=new THREE.Scene();const sk=sky.clone();es.add(sk);const gr=new THREE.Mesh(new THREE.CircleGeometry(300,32),new THREE.MeshBasicMaterial({color:new THREE.Color(0x3b4232).convertSRGBToLinear()}));gr.rotation.x=-Math.PI/2;gr.position.y=-2;es.add(gr);
     const pm=new THREE.PMREMGenerator(R);const env=pm.fromScene(es,.02).texture;vmScene.environment=env;scene.environment=env;pm.dispose();
     scene.traverse(o=>{if(o.material&&o.material.isMeshStandardMaterial&&o.material.envMapIntensity===1)o.material.envMapIntensity=.22})}catch(e){}
