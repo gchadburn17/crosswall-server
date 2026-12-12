@@ -901,7 +901,7 @@ Object.assign(TX,{
 /* ================================================================ WORLD: solids, grid ray-cast, destruction, map */
 /* Every collidable thing is an axis-aligned box ("solid") in a 1 m spatial grid: the player, bullets, AI sight and the drone all use it. */
 const SOL=[],GRID=new Map(),GS=1;
-const gk=(x,y,z)=>x+','+y+','+z;
+const gk=(x,y,z)=>((x+1024)*2048+(y+1024))*2048+(z+1024);   // a number, not a string: no text built on every cell a ray or a body passes through
 function addSolid(min,max,o={}){const s={min:min.clone(),max:max.clone(),alive:true,kind:o.kind||'static',mat:o.mat||'concrete',ref:o.ref||null,stop:o.stop!==false,id:SOL.length};SOL.push(s);
   for(let x=Math.floor(min.x/GS);x<=Math.floor((max.x-1e-6)/GS);x++)for(let y=Math.floor(min.y/GS);y<=Math.floor((max.y-1e-6)/GS);y++)for(let z=Math.floor(min.z/GS);z<=Math.floor((max.z-1e-6)/GS);z++){
     const k=gk(x,y,z);let a=GRID.get(k);if(!a)GRID.set(k,a=[]);a.push(s)}return s}
@@ -930,7 +930,17 @@ function rayCast(o,d,maxT,firstOnly){const hits=[];rayStamp++;
   }
   hits.sort((a,b)=>a.t-b.t);return firstOnly?hits.slice(0,1):hits}
 function occluders(a,b){const d=b.clone().sub(a),L=d.length();if(L<.05)return 0;d.divideScalar(L);let n=0;for(const h of rayCast(a,d,L-.05))if(h.s.stop&&h.s.kind!=='furn'&&h.s.kind!=='plank')n++;return n}
-function blocked(a,b){const d=b.clone().sub(a),L=d.length();d.divideScalar(L);const h=rayCast(a,d,L-.05,true);return h.length>0&&h[0].s.stop}
+/* is anything that stops sight between a and b. Walks the grid and stops at the first solid that does: it used to take only the very
+   nearest solid of any kind, so a pane of glass or a plank in front of a wall let AI see (and sound pass) through the wall behind it */
+const _bd=new THREE.Vector3();
+function blocked(a,b){const d=_bd.subVectors(b,a),L=d.length();if(L<1e-6)return false;d.divideScalar(L);const maxT=L-.05;rayStamp++;
+  let x=Math.floor(a.x/GS),y=Math.floor(a.y/GS),z=Math.floor(a.z/GS);const sx=Math.sign(d.x)||1,sy=Math.sign(d.y)||1,sz=Math.sign(d.z)||1;
+  const ix=Math.abs(1/(d.x||1e-9)),iy=Math.abs(1/(d.y||1e-9)),iz=Math.abs(1/(d.z||1e-9)),tdx=GS*ix,tdy=GS*iy,tdz=GS*iz;
+  let tmx=(sx>0?(x+1)*GS-a.x:a.x-x*GS)*ix,tmy=(sy>0?(y+1)*GS-a.y:a.y-y*GS)*iy,tmz=(sz>0?(z+1)*GS-a.z:a.z-z*GS)*iz,t=0;
+  for(let it=0;it<400&&t<=maxT;it++){const c=GRID.get(gk(x,y,z));
+    if(c)for(const s of c){if(!s.alive||!s.stop||s._st===rayStamp)continue;s._st=rayStamp;const h=rayBox(a,d,s,maxT);if(h&&h.t<=maxT)return true}
+    if(tmx<tmy&&tmx<tmz){t=tmx;tmx+=tdx;x+=sx}else if(tmy<tmz){t=tmy;tmy+=tdy;y+=sy}else{t=tmz;tmz+=tdz;z+=sz}}
+  return false}
 
 /* ---------- static world helpers ---------- */
 const staticBodies=[];
