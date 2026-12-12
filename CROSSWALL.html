@@ -722,7 +722,7 @@ function worldUV(m,sc){m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.re
   vUv=(cwN.x>.5?cwW.zy:cwN.y>.5?cwW.xz:cwW.xy)*${sc.toFixed(3)};
 #endif`)};m.customProgramCacheKey=()=>'wuv'+sc;return m}
 const CM={drywall:worldUV(std({map:TX.paint,roughness:.9}),.35),siding:worldUV(std({map:TX.siding2,roughness:.8}),.42),rein:worldUV(std({map:TX.metal,metalness:.55,roughness:.5}),.5),brick:worldUV(std({map:TX.brick,roughness:.9}),.35),conc:worldUV(std({map:TX.concrete,color:0xe2ded6,roughness:.92}),.45)};
-function cellMesh(key,mats,max=1400){if(cellMeshes[key])return cellMeshes[key];
+function cellMesh(key,mats,max=3200){if(cellMeshes[key])return cellMeshes[key];   /* room for every cell of one wall type: past the end, the extra cells drew from outside the buffer (holes in walls, black spikes in the sky) */
   const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mats,max);im.count=0;im.castShadow=true;im.receiveShadow=true;
   im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3).fill(1),3);scene.add(im);cellMeshes[key]=im;return im}
 const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_sc=V3(),_col=new THREE.Color();
@@ -739,6 +739,7 @@ function buildWall(w){WALLS.push(w);w.cells=[];w.body=new CANNON.Body({mass:0});
     const u0=w.a+i*CFG.cell,u1=u0+CFG.cell,y0=w.y0+r*CFG.cell,y1=Math.min(w.y0+w.h,y0+CFG.cell);
     if((w.open||[]).some(o=>u0>=o.at-o.w/2-1e-6&&u1<=o.at+o.w/2+1e-6&&y0>=w.y0+(o.sill||0)-1e-6&&y1<=w.y0+(o.sill||0)+o.h+1e-6))continue;
     const min=w.axis==='x'?V3(u0,y0,w.c-CFG.wallT/2):V3(w.c-CFG.wallT/2,y0,u0),max=w.axis==='x'?V3(u1,y1,w.c+CFG.wallT/2):V3(w.c+CFG.wallT/2,y1,u1);
+    if(im.count>=im.instanceMatrix.count){console.warn('wall cells full: '+key);continue}
     const cell={w,i,r,min,max,im,id:im.count,hp:CELLHP[w.type],hpMax:CELLHP[w.type],type:w.type,alive:true,base,attach:[]};im.setColorAt(im.count,base);
     const c=min.clone().add(max).multiplyScalar(.5),sz=max.clone().sub(min);
     _m4.compose(c,_q.set(0,0,0,1),_sc.copy(sz));im.setMatrixAt(im.count,_m4);im.count++;
@@ -1476,6 +1477,8 @@ const M={
   red:vmat({color:0x9b1c1c,roughness:.6}),
   lens:new THREE.MeshBasicMaterial({color:0xb4d4ff,transparent:true,opacity:.05,depthWrite:false}),
   anodD:null,rear:new THREE.MeshBasicMaterial({color:0xc6d9ff,transparent:true,opacity:.025,depthWrite:false})};
+/* real-size texture density on the gun: grain, grip stipple and glove fabric are box-projected in metres when the gun is merged */
+['anod','steel','park','poly','fde','wood'].forEach(k=>M[k].userData.tri=3.3);M.grip.userData.tri=8;M.glove.userData.tri=4;M.sleeve.userData.tri=4;
 function shp(pts,holes){const s=new THREE.Shape();s.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)s.lineTo(pts[i][0],pts[i][1]);s.closePath();
   (holes||[]).forEach(h=>{const p=new THREE.Path();p.moveTo(h[0][0],h[0][1]);for(let i=1;i<h.length;i++)p.lineTo(h[i][0],h[i][1]);p.closePath();s.holes.push(p)});return s}
 function ext(s,w,m,p,o={}){const bev=o.bev??.0022,d=Math.max(.0005,w-2*bev);
@@ -1632,7 +1635,7 @@ function optimizeGun(b){const bounds=new Set(Object.values(b.parts).filter(o=>o&
       if(ch.isMesh&&!ch.isInstancedMesh&&ch.children.length===0&&!ch.material.transparent&&ch.renderOrder===0){let a=buckets.get(ch.material);if(!a)buckets.set(ch.material,a=[]);a.push([ch.geometry,new THREE.Matrix4().multiplyMatrices(inv,ch.matrixWorld)]);victims.push(ch)}
       else walk(ch)}};
     walk(root);jobs.push({root,buckets,victims})}
-  for(const {root,buckets,victims} of jobs){victims.forEach(v=>v.parent.remove(v));for(const [mat,list] of buckets){const m=new THREE.Mesh(mergeGeos(list),mat);m.frustumCulled=false;root.add(m)}}
+  for(const {root,buckets,victims} of jobs){victims.forEach(v=>v.parent.remove(v));for(const [mat,list] of buckets){const m=new THREE.Mesh(mergeGeos(list,mat.userData.tri),mat);m.frustumCulled=false;root.add(m)}}
   return b}
 
 /* marksman rifle: longer free-float handguard, 20" fluted barrel, 20-round straight mag, fixed stock with a cheek riser */
@@ -2420,10 +2423,16 @@ function updTeamBars(){const slot=(k,dead,title)=>{const i=document.createElemen
 const GAD={count:0,extra:0,placed:[],cutters:[],nades:[]};
 const CHG={};
 function chargeModel(){if(!CHG.face){
-    CHG.face=std({map:canvasTex(128,(g,S)=>{g.fillStyle='#454a37';g.fillRect(0,0,S,S);for(let i=0;i<700;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.14})`;g.fillRect(Math.random()*S,Math.random()*S,2,2)}
-      for(const y of [6,S-24]){g.fillStyle='#16171a';g.fillRect(0,y,S,18);g.fillStyle='#e6b31e';for(let x=-18;x<S+18;x+=14){g.beginPath();g.moveTo(x,y);g.lineTo(x+7,y);g.lineTo(x+25,y+18);g.lineTo(x+18,y+18);g.fill()}}
-      g.fillStyle='#e9e3c6';g.textAlign='center';g.font='bold 17px Arial';g.fillText('DANGER',S/2,S/2-4);g.font='bold 11px Arial';g.fillText('EXPLOSIVE',S/2,S/2+12);
-      g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=2;g.strokeRect(10,32,S-20,S-64)}),roughness:.72});
+    CHG.face=std({map:canvasTex(256,(g,S)=>{const H=S*.62/.44;g.save();g.scale(1,S/H);   // draw in a 256 x 361 space: the face is taller than wide
+      g.fillStyle='#4a4f3a';g.fillRect(0,0,S,H);for(let i=0;i<2600;i++){const v=Math.random();g.fillStyle=`rgba(${v>.5?255:0},${v>.5?255:0},${v>.5?255:0},${Math.random()*.06})`;g.fillRect(Math.random()*S,Math.random()*H,Math.random()*3+1,Math.random()*3+1)}
+      for(const y of [10,H-44]){g.fillStyle='#16171a';g.fillRect(0,y,S,34);g.save();g.beginPath();g.rect(0,y,S,34);g.clip();g.fillStyle='#e6b31e';for(let x=-44;x<S+44;x+=30){g.beginPath();g.moveTo(x,y);g.lineTo(x+15,y);g.lineTo(x+49,y+34);g.lineTo(x+34,y+34);g.fill()}g.restore()}
+      g.fillStyle='#d8d1b2';g.fillRect(30,66,S-60,H-140);g.fillStyle='#b3261e';g.fillRect(30,66,S-60,40);g.strokeStyle='#23231d';g.lineWidth=3;g.strokeRect(30,66,S-60,H-140);
+      g.textAlign='center';g.textBaseline='middle';g.fillStyle='#f6f1e2';g.font='bold 30px Arial';g.fillText('DANGER',S/2,87);
+      g.fillStyle='#1d1d1a';g.font='bold 24px Arial';g.fillText('EXPLOSIVE',S/2,134);g.font='bold 13px Arial';g.fillText('BREACHING CHARGE',S/2,162);g.fillText('KEEP CLEAR · 5 M',S/2,182);
+      g.save();g.translate(S/2,H-118);g.rotate(Math.PI/4);g.fillStyle='#e8761e';g.fillRect(-24,-24,48,48);g.strokeStyle='#1d1d1a';g.lineWidth=2;g.strokeRect(-20,-20,40,40);g.restore();
+      g.fillStyle='#1d1d1a';g.font='bold 17px Arial';g.fillText('1.1D',S/2,H-118);
+      for(let i=0;i<9;i++){g.strokeStyle=`rgba(255,255,255,${Math.random()*.12})`;g.lineWidth=Math.random()*1.5+.5;g.beginPath();const x=Math.random()*S,y=Math.random()*H;g.moveTo(x,y);g.lineTo(x+Math.random()*40-20,y+Math.random()*16-8);g.stroke()}
+      g.restore()}),roughness:.72});
     CHG.frame=std({color:0x24261f,roughness:.55,metalness:.35});CHG.dark=std({color:0x151617,roughness:.45,metalness:.2});CHG.cord=std({color:0xd8661c,roughness:.6})}
   const g=new THREE.Group(),f=CHG.frame,add=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o};
   add(.44,.62,.036,[f,f,f,f,CHG.face,f],0,0,0);add(.03,.68,.05,f,-.235,0,.005);add(.03,.68,.05,f,.235,0,.005);add(.5,.03,.05,f,0,.325,.005);add(.5,.03,.05,f,0,-.325,.005);
