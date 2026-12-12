@@ -226,6 +226,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .packbox .pbt button.go{background:var(--acc);border-color:var(--acc);color:#1b1305}.packbox .pbt button:disabled{opacity:.5;cursor:default}
 @media(max-width:720px){.packbox{flex-wrap:wrap}}
 .gpf{outline:3px solid var(--acc)!important;outline-offset:2px;box-shadow:0 0 0 7px rgba(255,176,32,.2)!important}
+#gpkb{position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);z-index:99999;width:min(560px,94vw);box-sizing:border-box;background:rgba(14,16,20,.97);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:14px 16px;box-shadow:0 18px 60px rgba(0,0,0,.6);color:#fff}
+#gpkb .kb-lab{font-size:11px;letter-spacing:.14em;opacity:.6;margin-bottom:6px;text-transform:uppercase}
+#gpkb .kb-out{min-height:22px;padding:8px 12px;border-radius:8px;background:rgba(255,255,255,.07);font-size:18px;letter-spacing:.06em;margin-bottom:10px;white-space:pre;overflow:hidden}
+#gpkb .kb-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
+#gpkb .kb-k{padding:9px 0;text-align:center;border-radius:8px;background:rgba(255,255,255,.08);font-weight:700;font-size:16px}
+#gpkb .kb-k.on{background:var(--acc);color:#111}
+#gpkb .kb-k.lit{box-shadow:inset 0 0 0 2px var(--acc)}
+#gpkb .kb-hint{margin-top:10px;font-size:11px;letter-spacing:.08em;opacity:.65;text-align:center}
+#gphint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99990;display:none;padding:6px 14px;border-radius:999px;background:rgba(10,12,16,.82);border:1px solid rgba(255,255,255,.12);color:#fff;font-size:11px;letter-spacing:.1em;white-space:nowrap;pointer-events:none}
+#gphint b{color:var(--acc);margin:0 4px 0 12px}#gphint b:first-child{margin-left:0}
+body.gpm #gphint{display:block}
 .skpv{float:right;width:132px;height:176px;margin:0 0 10px 16px;border-radius:12px;border:1px solid var(--line);background:#10151c 50% 0/cover no-repeat}
 .skin.pk{border-bottom:3px solid var(--rar)}.skin.pk span{color:var(--rar)}
 #pk{position:fixed;inset:0;z-index:950;background:radial-gradient(ellipse at 50% 46%,rgba(30,38,48,.95),rgba(4,6,9,.985) 72%);touch-action:none;user-select:none;-webkit-user-select:none;animation:pkIn .25s both}
@@ -3547,7 +3558,7 @@ function startRound(){if(DRONE.active)endDrone();ROUND++;SPROT.off=false;dfzRese
     let roam=0;const nDef=NETON?0:PSIDE==='def'?SET.defenders-1:SET.defenders,off=PSIDE==='def'?1:0;for(let i=0;i<nDef;i++){const s=spots[(i+off)%spots.length];const k=pick[i%pick.length];const a=new Actor('def',s[1].clone(),s[2],{name:DOPS[k].name+(i>=pick.length?' II':''),spot:s[0],op:k});a.revealed=false;a.yawT=s[2];a.yaw=s[2];
       if(!/^OBJ/.test(s[0])&&roam<2){a.roamer=true;a.roamT=rand(8,22);roam++}ACTORS.push(a)}setupFort();reinforceSite();dgRoundStart()}
   if(NETON&&MODE==='assault')netSpawnPuppets();
-  if(NETON){const k=mySkin();if(k)NETG.w('skin',{k})}
+  if(NETON){const k=mySkin();if(k)NETG.w('skin',{s:k})}   // not {k}: that is the field holding the kind of message, and it sent the uniform nowhere
   if(MODE==='assault'){if(NETON&&PSIDE==='atk'&&INTER.dfz===true){DFZ.claims.set(String(NETG.me),ROUND);NETG.w('dfzc',{r:ROUND})}dfzAssign()}
   updTeamBars();
   if(MODE==='training'){PHASE='action';phaseT=Infinity;setPrepWall(false);hud.obj._k=null;hud.obj.textContent='TRAINING · BREACH ANYTHING · NO TIME LIMIT';tip('Training: unlimited gadgets',2)}
@@ -5462,7 +5473,7 @@ function partyJoin(code){if(!code)return;if(PARTY.ws&&PARTY.ws.readyState===1){P
 const NET={active:false,me:null,host:null,side:null,myTeam:'A',sideOf:{},names:{},teams:{},pups:{},snaps:{},picks:{},applying:false,sendT:0,waiting:false,inSite:false,
   send(m){if(PARTY.ws&&PARTY.ws.readyState===1)PARTY.ws.send(JSON.stringify(m))},
   w(k,o){if(!this.active||this.applying)return;this.send(Object.assign({t:'w',k},o))}};
-self.NETG=NET;
+self.NETG=NET;self.__party=PARTY;
 const r3=v=>[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)];
 NET.onMsg=function(m){
   if(m.t==='party'){NET.me=m.you;NET.host=m.host;const me=(m.members||[]).find(x=>x.id===m.you);if(me)NET.myTeam=me.team;return}
@@ -5550,7 +5561,7 @@ function netWorld(m){const k=m.k;
   else if(k==='dg')dgAdd(m.kind,m,false);
   else if(k==='scam'){for(const a of ACTORS)if(a.alive&&a.team==='def'){a.ring=12;a.ringT=rand(0,.5)}if(PSIDE==='def'&&P.alive){P.ring=12;P.ringT=0;scamHud(true);tip('SCAM CALL · your phone is ringing and they can hear it: press 5 to hang up',3.2)}}
   else if(k==='hang'){const a=NET.pups&&NET.pups[m.id];if(a)a.ring=0}
-  else if(k==='skin'){const a=NET.pups&&NET.pups[m.id];if(a&&OSKINS[m.k]&&skinLook(m.k)&&a.skinK!==m.k)actorReskin(a,m.k)}
+  else if(k==='skin'){const a=NET.pups&&NET.pups[m.id];if(a&&OSKINS[m.s]&&skinLook(m.s)&&a.skinK!==m.s)actorReskin(a,m.s)}
   else if(k==='dgx'){const g=DG.list.find(x=>x.gid===m.gid);if(g)dgDestroy(g,false);if(Array.isArray(m.tp))tripFx(V3(...m.tp));if(Array.isArray(m.cc))concGo(V3(...m.cc));if(Array.isArray(m.sn)&&PSIDE==='def'){dgPing(V3(...m.sn),4);tip('Snare trap caught an attacker',1.6)}}
   else if(k==='gas')gasRemote(V3(...m.p));
   else if(k==='camx'){const c=CAMS.find(c=>c.id===m.cid);if(c)destroyCam(c,{name:(NET.names&&NET.names[m.id])||'Player'},true)}
@@ -5776,13 +5787,35 @@ function gpGame(now,was,ax,dt){const T=performance.now()/1000,dn=i=>now[i]&&!was
   else{if(dn(10)){if(mouseR&&!DRONE.active)gpTap('KeyQ');else GP.sprint=!GP.sprint}
     if(dn(11)&&!DRONE.active)gpTap(mouseR?'KeyE':'KeyV')}
   if(dn(12))gpTap('Digit5');if(dn(13))gpTap(PSIDE==='atk'&&GAD.extra>0?'KeyH':'KeyL');if(dn(14))gpTap('KeyN');if(dn(15))gpTap('KeyB')}
-function gpMenu(now,was,ax,dt){gpRelease();const dn=i=>now[i]&&!was[i],vis=e=>e&&e.isConnected&&!e.classList.contains('hide')&&!e.classList.contains('out')&&getComputedStyle(e).display!=='none';
-  let layer=null;for(const id of ['login','pk','roundEnd','inter','pause','menu']){const e=$(id);if(vis(e)){layer=e;break}}if(!layer)return;
+/* a keyboard on screen, so a name, a password or a lobby code can be typed with the pad alone (an Xbox brings up its own instead) */
+const KB_ROWS=['1234567890','qwertyuiop','asdfghjkl-','zxcvbnm_.@'],KB_BOT=[['SHIFT',0,1],['SPACE',2,5],['DELETE',6,7],['DONE',8,9]];
+function gpKbClose(enter){const K=GP.kb;if(!K)return;GP.kb=null;K.w.remove();const i=K.inp;if(i.isConnected){try{i.dispatchEvent(new Event('change',{bubbles:true}));if(enter)i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true}))}catch(e){}try{i.blur()}catch(e){}}}
+function gpKbDraw(){const K=GP.kb;if(!K)return;const v=K.inp.value;K.out.textContent=(K.inp.type==='password'?'•'.repeat(v.length):v)+'▏';
+  for(const k of K.keys){k.b.classList.toggle('on',k.r===K.r&&K.c>=k.c&&K.c<=k.c1);if(k.r<4)k.b.textContent=K.shift?k.ch.toUpperCase():k.ch;else if(k.ch==='SHIFT')k.b.classList.toggle('lit',K.shift)}}
+function gpKbOpen(inp){gpKbClose();const w=el('div');w.id='gpkb';const out=el('div','kb-out'),grid=el('div','kb-grid'),keys=[];
+  KB_ROWS.forEach((row,r)=>[...row].forEach((ch,c)=>{const b=el('div','kb-k',ch);grid.append(b);keys.push({b,r,c,c1:c,ch})}));
+  KB_BOT.forEach(([ch,c,c1])=>{const b=el('div','kb-k',ch);b.style.gridColumn='span '+(c1-c+1);b.style.fontSize='12px';b.style.letterSpacing='.1em';grid.append(b);keys.push({b,r:4,c,c1,ch})});
+  w.append(el('div','kb-lab',inp.placeholder||inp.getAttribute('aria-label')||(inp.type==='password'?'Password':'Type here')),out,grid,el('div','kb-hint','A  TYPE   ·   X  DELETE   ·   Y  SPACE   ·   LB  SHIFT   ·   B  DONE'));
+  document.body.append(w);try{inp.focus()}catch(e){}GP.kb={inp,w,out,keys,r:1,c:0,shift:false};gpKbDraw()}
+function gpKb(now,was,ax,dt){const K=GP.kb,dn=i=>now[i]&&!was[i];if(!K.inp.isConnected){GP.kb=null;K.w.remove();return}
+  let dx=(now[15]?1:0)-(now[14]?1:0),dy=(now[13]?1:0)-(now[12]?1:0);if(!dx&&!dy){const lx=ax(0),ly=ax(1);if(Math.abs(lx)>.6)dx=Math.sign(lx);else if(Math.abs(ly)>.6)dy=Math.sign(ly)}
+  if(dx||dy){GP.navT-=dt;if(GP.navT<=0){GP.navT=GP.navHeld?.11:.34;GP.navHeld=true;if(dy)K.r=clamp(K.r+dy,0,4);
+      if(dx){if(K.r<4)K.c=(K.c+dx+10)%10;else{const i=KB_BOT.findIndex(k=>K.c>=k[1]&&K.c<=k[2]);K.c=KB_BOT[clamp(i+dx,0,KB_BOT.length-1)][1]}}gpKbDraw()}}
+  else{GP.navT=0;GP.navHeld=false}
+  const put=s=>{const i=K.inp,m=i.maxLength>0?i.maxLength:64;if(s===null)i.value=i.value.slice(0,-1);else if(i.value.length<m)i.value+=s;i.dispatchEvent(new Event('input',{bubbles:true}));if(GP.kb)gpKbDraw()};
+  if(dn(0)){if(K.r<4){const ch=KB_ROWS[K.r][K.c];put(K.shift?ch.toUpperCase():ch)}else{const k=KB_BOT.find(k=>K.c>=k[1]&&K.c<=k[2])[0];if(k==='SHIFT'){K.shift=!K.shift;gpKbDraw()}else if(k==='SPACE')put(' ');else if(k==='DELETE')put(null);else{gpKbClose(true);return}}}
+  if(dn(2))put(null);if(dn(3))put(' ');if(dn(4)||dn(10)){K.shift=!K.shift;gpKbDraw()}if(dn(1)||dn(9))gpKbClose(false)}
+function gpHint(on,layer){if(GP.hintOn===on&&GP.hintL===layer)return;GP.hintOn=on;GP.hintL=layer;document.body.classList.toggle('gpm',!!on);if(!on)return;let h=$('gphint');if(!h){h=el('div');h.id='gphint';document.body.append(h)}
+  const tabs=layer==='menu'||layer==='inter'||layer==='login',back=layer!=='menu'&&layer!=='login';h.innerHTML='<b>D-PAD</b>MOVE<b>A</b>SELECT'+(back?'<b>B</b>BACK':'')+(tabs?'<b>LB / RB</b>TABS':'')+'<b>RIGHT STICK</b>SCROLL'}
+function gpMenu(now,was,ax,dt){gpRelease();if(GP.kb){gpKb(now,was,ax,dt);return}const dn=i=>now[i]&&!was[i],vis=e=>e&&e.isConnected&&!e.classList.contains('hide')&&!e.classList.contains('out')&&getComputedStyle(e).display!=='none';
+  let layer=null;for(const id of ['login','pk','roundEnd','inter','pause','menu']){const e=$(id);if(vis(e)){layer=e;break}}gpHint(!!layer&&!(layer.id==='pk'&&!layer.classList.contains('done')),layer?layer.id:'');if(!layer)return;
   if(layer.id==='pk'&&!layer.classList.contains('done')){if(dn(0))gpTap('Space');return}
   const els=[...layer.querySelectorAll('button,input,select')].filter(e=>{if(e.disabled)return false;const r=e.getBoundingClientRect(),cs=getComputedStyle(e);return r.width>2&&r.height>2&&cs.visibility!=='hidden'&&cs.pointerEvents!=='none'});if(!els.length)return;
   const ctr=e=>{const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]},pick=()=>{const p=layer.querySelector('.start,.lg-go,.bigb:not(.alt),#reNext,#resume,.go');return p&&els.includes(p)?p:els[0]};
   const setF=e=>{if(GP.focus&&GP.focus!==e)GP.focus.classList.remove('gpf');GP.focus=e;if(e){e.classList.add('gpf');try{e.scrollIntoView({block:'nearest',inline:'nearest'})}catch(_){}GP.fc=ctr(e)}};
   /* the page was redrawn under the highlight: put it back on whatever is now nearest to where it was */
+  if(GP.layer!==layer.id){GP.layer=layer.id;if(GP.focus){GP.focus.classList.remove('gpf');GP.focus=null}GP.fc=null;setF(pick())}   // a new screen: the highlight starts on its main button, so there is always something to press
+  if(!GP.focus&&!GP.fc)setF(pick());
   if(GP.focus&&!els.includes(GP.focus)){const c=GP.fc;GP.focus.classList.remove('gpf');GP.focus=null;if(c){let b=null,bd=1e9;for(const e of els){const p=ctr(e),d=Math.hypot(p[0]-c[0],p[1]-c[1]);if(d<bd){bd=d;b=e}}setF(b)}}
   let dx=(now[15]?1:0)-(now[14]?1:0),dy=(now[13]?1:0)-(now[12]?1:0);if(!GP.xbox&&!dx&&!dy){const lx=ax(0),ly=ax(1);if(Math.abs(lx)>.6)dx=Math.sign(lx);else if(Math.abs(ly)>.6)dy=Math.sign(ly)}
   if(dx||dy){GP.navT-=dt;if(GP.navT<=0){GP.navT=GP.navHeld?.13:.36;GP.navHeld=true;GP.lastNav=performance.now();const f=GP.focus;
@@ -5792,13 +5825,13 @@ function gpMenu(now,was,ax,dt){gpRelease();const dn=i=>now[i]&&!was[i],vis=e=>e&
       else{const c=ctr(f);let b=null,bs=1e9;for(const e of els){if(e===f)continue;const p=ctr(e),ex=p[0]-c[0],ey=p[1]-c[1],al=ex*dx+ey*dy,pe=Math.abs(ex*dy)+Math.abs(ey*dx);if(al<6)continue;const s=al+pe*2.4;if(s<bs){bs=s;b=e}}if(b)setF(b)}}}
   else{GP.navT=0;GP.navHeld=false}
   if(dn(0)&&!(GP.xbox&&GP.curAt>GP.lastNav)){const f=GP.focus;if(!f){GP.lastNav=performance.now();setF(pick())}
-    else{GP.aAt=performance.now();if(f.tagName==='INPUT'&&(f.type==='text'||f.type==='password'))f.focus();else if(f.tagName==='SELECT'){f.selectedIndex=(f.selectedIndex+1)%f.options.length;f.dispatchEvent(new Event('change',{bubbles:true}))}else f.click()}}
+    else{GP.aAt=performance.now();if(f.tagName==='INPUT'&&(f.type==='text'||f.type==='password')){if(GP.xbox)f.focus();else gpKbOpen(f)}else if(f.tagName==='SELECT'){f.selectedIndex=(f.selectedIndex+1)%f.options.length;f.dispatchEvent(new Event('change',{bubbles:true}))}else f.click()}}
   if(dn(1)){if(layer.id==='pause')$('resume').click();else if(layer.id!=='menu'&&layer.id!=='login'){const back=[...layer.querySelectorAll('button')].find(b=>!b.disabled&&/BACK|DONE/.test(b.textContent));if(back)back.click()}}
   if(dn(9)&&layer.id==='pause')$('resume').click();
   if(dn(4)||dn(5)){const tabs=[...layer.querySelectorAll(layer.id==='inter'?'.istep':'.tab,.lg-tabs button')].filter(t=>!t.disabled);if(tabs.length){const i=tabs.findIndex(t=>t.classList.contains('on')),n=tabs[clamp(i+(dn(5)?1:-1),0,tabs.length-1)];if(n&&n!==tabs[i])n.click()}}
   const ry=ax(3);if(Math.abs(ry)>.2){const sc=layer.id==='menu'?$('pane'):layer.id==='inter'?$('interBody'):layer.id==='pause'?($('pauseSet')||layer):layer;if(sc)sc.scrollTop+=ry*1100*dt}}
 function gpPoll(dt){if(!GP.ready)return;let g=null;try{const pads=navigator.getGamepads?navigator.getGamepads():[];for(const p of pads)if(p&&p.connected&&p.buttons&&p.buttons.length>=12&&p.axes&&p.axes.length>=4){g=p;break}}catch(e){}
-  if(!g){if(GP.on){GP.on=false;document.body.classList.remove('gp');gpRelease();if(GP.focus){GP.focus.classList.remove('gpf');GP.focus=null}}return}GP.pad=g;
+  if(!g){if(GP.on){GP.on=false;document.body.classList.remove('gp');gpRelease();if(GP.kb)gpKbClose(false);gpHint(false,'');GP.layer=null;if(GP.focus){GP.focus.classList.remove('gpf');GP.focus=null}}return}GP.pad=g;
   const now=[];for(let i=0;i<16;i++){const b=g.buttons[i];now.push(!!b&&(b.pressed||b.value>.4))}const was=GP.prev.length===16?GP.prev:now.map(()=>false);GP.prev=now;
   const ax=i=>{const v=g.axes[i]||0,a=Math.abs(v);return a<.16?0:Math.sign(v)*(a-.16)/.84},pressed=now.some((v,i)=>v&&!was[i]);
   if(!GP.on){if(!pressed&&Math.abs(ax(0))+Math.abs(ax(1))+Math.abs(ax(2))+Math.abs(ax(3))<.5)return;GP.on=true;document.body.classList.add('gp');try{navigator.gamepadInputEmulation='gamepad'}catch(e){}try{toast('Controller connected · the layout is under Controls')}catch(e){}}
@@ -5806,7 +5839,7 @@ function gpPoll(dt){if(!GP.ready)return;let g=null;try{const pads=navigator.getG
   GP.lt+=dt;if(GP.lt>.25){GP.lt=0;gpLabels()}
   const it=$('intro');if(it&&document.body.contains(it)&&!it.classList.contains('out')){if(pressed)gpTap('Enter');return}
   const vs=$('vs');if(vs&&vs.isConnected&&!vs.classList.contains('out')&&getComputedStyle(vs).display!=='none'){if(now[0]&&!was[0]||now[9]&&!was[9])vs.click();return}
-  if(running&&!$('login')&&!PK.on)gpGame(now,was,ax,dt);else gpMenu(now,was,ax,dt)}
+  if(running&&!$('login')&&!PK.on){if(GP.kb)gpKbClose(false);gpHint(false,'');GP.layer=null;gpGame(now,was,ax,dt)}else gpMenu(now,was,ax,dt)}
 /* Edge on Xbox turns the pad into a pointer as well. In a round that pointer must do nothing (its "click" would otherwise fire the gun
    every time A is pressed); in menus its click is dropped only when the highlight has just pressed something */
 for(const t of ['mousedown','mouseup','click','mousemove','contextmenu','wheel'])addEventListener(t,e=>{if(!e.isTrusted||!GP.on||!GP.xbox)return;
