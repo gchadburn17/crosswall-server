@@ -1,13 +1,16 @@
-// CROSSWALL online server (cloud version, Node.js, no packages needed).
+// POLYSIEGE online server (cloud version, Node.js, no packages needed).
 // Runs online custom matches (lobby, teams, rounds, score) for up to 12 players per lobby,
-// and serves the game page at / when CROSSWALL.html sits next to this file.
+// and serves the game page at / when POLYSIEGE.html sits next to this file.
 'use strict';
 const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 
 const PORT = process.env.PORT || 8080;
-const HTML = path.join(__dirname, 'CROSSWALL.html');
+const HTML = fs.existsSync(path.join(__dirname, 'POLYSIEGE.html')) ? path.join(__dirname, 'POLYSIEGE.html') : path.join(__dirname, 'CROSSWALL.html');
 const ROUNDS = [1, 3, 5, 7, 9], PREP = [15, 30, 45, 60, 90], ACTION = [120, 180, 240, 300], SECURE = [5, 8, 12];
 const MAXTEAM = 6, INTER = 30;
+// the admin code is checked here, never in the page: only its SHA-256 is stored (set ADMIN_HASH on the host to change it)
+const ADMIN_HASH = process.env.ADMIN_HASH || '344da7fd677d274db368fd69e91f3e520a7d124d91d29d46f7ceadeb3ead01b4';
+const BADGE_OK = ['bronze', 'silver', 'gold', 'plat', 'diamond', 'champ', 'sgt'];
 const clients = new Set(), parties = new Map();
 let nextId = 1;
 const log = s => console.log(new Date().toISOString().slice(11, 19) + '  ' + s);
@@ -23,8 +26,8 @@ const server = http.createServer((req, res) => {
   const u = (req.url || '/').split('?')[0].toLowerCase();
   const cors = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache' };
   if (u === '/health') { res.writeHead(200, { ...cors, 'Content-Type': 'text/plain' }); res.end('ok ' + clients.size); return; }
-  if (u === '/' || u === '/index.html' || u === '/crosswall.html') {
-    if (!loadPage()) { res.writeHead(200, { ...cors, 'Content-Type': 'text/plain; charset=utf-8' }); res.end('CROSSWALL server is running. Open your CROSSWALL.html file and press GO ONLINE.'); return; }
+  if (u === '/' || u === '/index.html' || u === '/crosswall.html' || u === '/polysiege.html') {
+    if (!loadPage()) { res.writeHead(200, { ...cors, 'Content-Type': 'text/plain; charset=utf-8' }); res.end('POLYSIEGE server is running. Open your POLYSIEGE.html file and press GO ONLINE.'); return; }
     const gz = /gzip/.test(req.headers['accept-encoding'] || '');
     res.writeHead(200, { ...cors, 'Content-Type': 'text/html; charset=utf-8', ...(gz ? { 'Content-Encoding': 'gzip' } : {}) });
     res.end(gz ? pageGz : page); return;
@@ -57,7 +60,7 @@ server.on('upgrade', (req, sock) => {
   const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + '\r\n\r\n');
   sock.setNoDelay(true);
-  const c = { id: 'p' + (nextId++) + (100 + rnd(900)), name: 'Player', team: 'A', op: null, party: null, inMatch: false, alive: false, inSite: false, ready: false, entry: 0, site: 0, sock, open: true };
+  const c = { id: 'p' + (nextId++) + (100 + rnd(900)), name: 'Player', team: 'A', op: null, party: null, inMatch: false, admin: false, badge: null, adminTries: 0, alive: false, inSite: false, ready: false, entry: 0, site: 0, sock, open: true };
   clients.add(c); log('player connected (' + clients.size + ' online)');
   let buf = Buffer.alloc(0), frag = [], fragLen = 0;
   const close = () => {
@@ -97,7 +100,7 @@ function withId(s, id) { s = s.trimEnd(); const e = s.lastIndexOf('}'); if (e < 
 
 /* ------------------------------------------------ lobby */
 function pushParty(p) {
-  const list = p.members.map(x => ({ id: x.id, name: x.name, team: x.team }));
+  const list = p.members.map(x => ({ id: x.id, name: x.name, team: x.team, admin: !!x.admin, badge: x.badge || null }));
   const set = { rounds: p.rounds, prep: p.prep, action: p.action, secure: p.secure, swap: p.swap, ff: p.ff !== false, night: p.night || 'day', outage: p.outage !== false };
   for (const x of p.members) send(x, { t: 'party', you: x.id, host: p.host.id, members: list, code: p.code, public: p.public, settings: set, playing: !!p.match, waiting: !!(p.match && !x.inMatch) });
 }
@@ -133,9 +136,18 @@ function onMsg(c, s) {
     case 'list': {
       const list = []; for (const x of parties.values()) if (x.public && x.host) list.push({ code: x.code, host: x.host.name, n: x.members.length, max: MAXTEAM * 2, playing: !!x.match, rounds: x.rounds, night: x.night || 'day' });
       list.sort((a, b) => (a.playing - b.playing) || (b.n - a.n));
-      send(c, { t: 'list', parties: list.slice(0, 60), online: clients.size, lobbies: parties.size }); break; }
+      let admins = 0; for (const x of clients) if (x.admin) admins++;
+      send(c, { t: 'list', parties: list.slice(0, 60), online: clients.size, lobbies: parties.size, admins }); break; }
     case 'name': { const nm = clean(str(m, 'name'), 16); if (nm.length) { c.name = nm; if (p) pushParty(p); } break; }
     case 'create': join(c, randCode()); break;
+    case 'admin': {   // at most 8 tries per connection
+      if ((c.adminTries = c.adminTries + 1) > 8) break; const code = clean(str(m, 'code'), 40);
+      const ok = !!code && crypto.createHash('sha256').update(code).digest('hex') === ADMIN_HASH; if (ok) { c.admin = true; log(c.name + ' is an admin'); }
+      send(c, { t: 'admin', ok }); if (p) pushParty(p); break; }
+    case 'badge': { const b = clean(str(m, 'k'), 10).replace(/[^a-z]/g, ''); c.badge = BADGE_OK.includes(b) ? b : null; if (p) pushParty(p); if (mt) pushReady(mt); break; }
+    case 'pick': {   // live site vote / entry choice during the intermission, shown to teammates
+      if (!mt || !c.inMatch || mt.state !== 'inter' || c.ready) break; const pk = (m.pick && typeof m.pick === 'object') ? m.pick : {};
+      c.entry = Math.max(0, Math.min(2, Math.trunc(num(pk, 'entry', 0)))); c.site = Math.max(0, Math.min(3, Math.trunc(num(pk, 'site', 0)))); pushReady(mt); break; }
     case 'chat': {   // lobby and match chat, at most about two messages a second per player
       if (!p) break; const now = Date.now(); if (now - (c.chatT || 0) < 450) break; c.chatT = now;
       const text = clean(str(m, 'text'), 120); if (!text) break;
@@ -201,7 +213,7 @@ function startMatch(p) {
   nextInter(p);
 }
 function pushReady(m) {
-  for (const x of m.players) send(x, { t: 'readyState', list: m.players.filter(y => y.team === x.team).map(y => ({ id: y.id, name: y.name, ready: !!y.ready, op: y.ready ? y.op : null })) });
+  for (const x of m.players) send(x, { t: 'readyState', list: m.players.filter(y => y.team === x.team).map(y => ({ id: y.id, name: y.name, ready: !!y.ready, op: y.ready ? y.op : null, badge: y.badge || null, admin: !!y.admin, site: y.site, entry: y.entry })) });
 }
 function nextInter(p) {
   const m = p.match; m.round++; m.state = 'inter'; m.wait = INTER + 1.5;
@@ -213,7 +225,7 @@ function nextInter(p) {
 }
 function startRound(p) {
   const m = p.match, votes = [0, 0, 0, 0]; let any = false;
-  for (const x of m.players) if (side(m, x) === 'def' && x.ready) { votes[x.site]++; any = true; }
+  for (const x of m.players) if (side(m, x) === 'def') { votes[x.site]++; any = true; }   // every defender's vote counts, ready or not
   let site = 0; if (any) { for (let i = 1; i < 4; i++) if (votes[i] > votes[site]) site = i; } else site = rnd(4);
   const sd = {}, entries = {}, picks = {};
   for (const x of m.players) { sd[x.id] = side(m, x); if (side(m, x) === 'atk') entries[x.id] = x.entry; if (x.op) picks[x.id] = { op: x.op }; x.alive = true; x.inSite = false; }
@@ -281,4 +293,4 @@ setInterval(() => {
   } catch (e) { log('tick error: ' + e.message); }
 }, 100);
 
-server.listen(PORT, () => log('CROSSWALL server listening on port ' + PORT));
+server.listen(PORT, () => log('POLYSIEGE server listening on port ' + PORT));
