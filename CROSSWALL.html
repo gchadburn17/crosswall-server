@@ -214,12 +214,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <style>
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5;font-family:var(--hf);text-shadow:0 1px 3px rgba(0,0,0,.7)}
 #scopeOv{position:absolute;inset:0;opacity:0;display:none;align-items:center;justify-content:center;
-  background:radial-gradient(circle at 50% 50%,transparent 0,transparent 37.5vh,rgba(4,4,5,.9) 38.6vh,#0d0d0f 41vh,#18181b 56vh,#0a0a0b 80vh)}
+  background:radial-gradient(circle at 50% 50%,transparent 0,transparent 37.5vh,rgba(8,8,10,.96) 38.3vh,#161618 40vh,rgba(12,12,14,.6) 41.2vh,rgba(0,0,0,.26) 47vh,rgba(0,0,0,.4) 95vh)}
 #scopeOv .lens{position:absolute;width:77vh;height:77vh;border-radius:50%;box-shadow:inset 0 0 5vh 1.2vh rgba(0,0,0,.8),inset 0 0 0 .35vh rgba(30,30,34,.9);background:radial-gradient(circle,rgba(120,160,200,.0) 60%,rgba(60,90,130,.10) 100%)}
 #scopeOv svg{position:absolute;width:77vh;height:77vh}#scopeOv .r25,#scopeOv .r15a,#scopeOv .r15b,#scopeOv .r30{display:none}#scopeOv.c3 .r30{display:inline}#scopeOv.c3 .r20{display:none}#scopeOv.mk .r25{display:inline}#scopeOv.mk .r20,#scopeOv.pa .r20,#scopeOv.pb .r20{display:none}#scopeOv.pa .r15a,#scopeOv.pb .r15b{display:inline}
-#scopeOv.pa,#scopeOv.pb{background:radial-gradient(circle at 50% 50%,transparent 0,transparent 45vh,rgba(4,4,5,.85) 46.5vh,#0d0d0f 49vh,#18181b 62vh,#0a0a0b 85vh)}#scopeOv.pa .lens,#scopeOv.pb .lens{width:92vh;height:92vh}#scopeOv.pa svg,#scopeOv.pb svg{width:92vh;height:92vh}
+#scopeOv.pa,#scopeOv.pb{background:radial-gradient(circle at 50% 50%,transparent 0,transparent 45vh,rgba(8,8,10,.95) 45.8vh,#161618 47.6vh,rgba(12,12,14,.55) 48.8vh,rgba(0,0,0,.22) 55vh,rgba(0,0,0,.36) 100vh)}#scopeOv.pa .lens,#scopeOv.pb .lens{width:92vh;height:92vh}#scopeOv.pa svg,#scopeOv.pb svg{width:92vh;height:92vh}
 #cross{position:absolute;left:50%;top:50%}
-#cross i{position:absolute;background:var(--xc,rgba(255,255,255,.95));box-shadow:0 0 2px rgba(0,0,0,.9)}
+#cross i{position:absolute;background:rgba(255,255,255,.95);box-shadow:0 0 2px rgba(0,0,0,.9)}
 #cross .t,#cross .b{width:var(--xw,2px);height:8px;left:calc(var(--xw,2px)/-2)}#cross .l,#cross .r{height:var(--xw,2px);width:8px;top:calc(var(--xw,2px)/-2)}#cross .d{width:var(--xw,2px);height:var(--xw,2px);left:calc(var(--xw,2px)/-2);top:calc(var(--xw,2px)/-2)}
 #cross .ring{display:none;position:absolute;background:none!important;border-radius:50%;border:1.5px solid rgba(255,255,255,.92);box-shadow:0 0 2px rgba(0,0,0,.85),inset 0 0 2px rgba(0,0,0,.6)}
 #cross.sg .ring{display:block}#cross.sg .t,#cross.sg .b{height:5px}#cross.sg .l,#cross.sg .r{width:5px}
@@ -318,6 +318,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #fullTab:hover{background:#ffd062}body.playing #fullTab{display:none}
 #fullTab.force,body.playing #fullTab.force{display:block;left:50%;right:auto;bottom:auto;top:18px;transform:translateX(-50%);font-size:16px;padding:14px 20px;z-index:200;text-align:center;max-width:90vw}
 #scope{position:absolute;inset:0;opacity:0}
+#scopeOv [stroke="#ff2a1a"]{stroke:var(--rc,#ff2a1a)}#scopeOv [fill="#ff3a28"],#scopeOv [fill="#ff3020"]{fill:var(--rc,#ff3a28)}
 </style>
 <div id="hud" class="hide">
   <div id="scopeOv"><div class="lens"></div><svg viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid meet">
@@ -777,7 +778,7 @@ function buildWall(w){WALLS.push(w);w.cells=[];w.body=new CANNON.Body({mass:0});
     const hh=max.clone().sub(min).multiplyScalar(.5);cell.shape=new CANNON.Box(new CANNON.Vec3(hh.x,hh.y,hh.z));cell.off=new CANNON.Vec3(c.x,c.y,c.z);w.body.addShape(cell.shape,cell.off);CELLS.push(cell);w.cells.push(cell)}
   if(w.body.shapes.length)PW.addBody(w.body);
   // trim around openings + barricades
-  (w.open||[]).forEach(o=>{const y0=w.y0+(o.sill||0);trimFrame(w,o,y0);if(o.bar)barricade(w,o,y0);if(o.glass)glassPane(w,o,y0)})}
+  (w.open||[]).forEach(o=>{const y0=w.y0+(o.sill||0);trimFrame(w,o,y0);if(o.bar||o.w<=1.6)barricade(w,o,y0);if(o.glass)glassPane(w,o,y0)})}
 function trimFrame(w,o,y0){const t=.07,d=CFG.wallT+.03,mk=(u0,u1,ya,yb)=>{const min=w.axis==='x'?V3(u0,ya,w.c-d/2):V3(w.c-d/2,ya,u0),max=w.axis==='x'?V3(u1,yb,w.c+d/2):V3(w.c+d/2,yb,u1);
   const s=max.clone().sub(min),c=min.clone().add(max).multiplyScalar(.5);STATIC.box(s.x,s.y,s.z,MAT.trim,c.x,c.y,c.z)};
   const a=o.at-o.w/2,b=o.at+o.w/2;mk(a-t,a,y0,y0+o.h+t);mk(b,b+t,y0,y0+o.h+t);mk(a-t,b+t,y0+o.h,y0+o.h+t);if(o.sill)mk(a-t,b+t,y0-t,y0)}
@@ -785,25 +786,33 @@ function glassPane(w,o,y0){/* purely visual; bullets shatter it */}
 const PLANKS=[];
 /* every barricade plank is one instance of a single mesh: one draw call for all of them */
 const plankMat=worldUV(std({map:TX.wood,roughness:.75}),1.1);let PLANK_IM=null;const _zero=new THREE.Matrix4().makeScale(0,0,0);
-function plankIM(){if(!PLANK_IM){PLANK_IM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),plankMat,260);PLANK_IM.count=0;PLANK_IM.castShadow=PLANK_IM.receiveShadow=true;
-  PLANK_IM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(260*3).fill(1),3);PLANK_IM.frustumCulled=false;scene.add(PLANK_IM)}return PLANK_IM}
+function plankIM(){if(!PLANK_IM){PLANK_IM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),plankMat,1100);PLANK_IM.count=0;PLANK_IM.castShadow=PLANK_IM.receiveShadow=true;
+  PLANK_IM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(1100*3).fill(1),3);PLANK_IM.frustumCulled=false;scene.add(PLANK_IM)}return PLANK_IM}
 function plankSync(p){p.m.updateMatrix();PLANK_IM.setMatrixAt(p.idx,p.alive?p.m.matrix:_zero);PLANK_IM.instanceMatrix.needsUpdate=true}
-/* door barricades leave a gap at the floor: a drone fits under, a person does not */
-function barricade(w,o,y0){o.planks=[];const door=!o.sill,base=door?.3:0,n=door?5:4,gap=(o.h-base)/n,ph=gap*.74;
-  for(let k=0;k<n;k++){const ya=y0+base+k*gap+(gap-ph)/2,yb=ya+ph,a=o.at-o.w/2-.04,b=o.at+o.w/2+.04,off=(w.out||1)*.0;
-    const min=w.axis==='x'?V3(a,ya,w.c-.035+off):V3(w.c-.035+off,ya,a),max=w.axis==='x'?V3(b,yb,w.c+.035+off):V3(w.c+.035+off,yb,b);
-    const s=max.clone().sub(min),m=new THREE.Object3D();m.position.copy(min).add(max).multiplyScalar(.5);m.scale.copy(s);m.rotation[w.axis==='x'?'z':'x']=(Math.random()-.5)*.06;
-    const im=plankIM(),p={m,hp:38,min,max,w,alive:true,idx:im.count++,rot0:m.rotation.clone(),door};const v=.75+Math.random()*.35;_col.setRGB(v,v*.97,v*.92);im.setColorAt(p.idx,_col);im.instanceColor.needsUpdate=true;plankSync(p);p.solid=addSolid(min,max,{kind:'plank',mat:'wood',ref:p});p.body=physBox(min,max);PLANKS.push(p);o.planks.push(p)}}
+/* barricades: boards stacked edge to edge (no gaps to see through), alternating a hair in depth so they overlap cleanly.
+   Door barricades stop short of the floor: a drone fits under, a person does not. Every door and window gets one; those marked bar
+   are up at the start of each round, the rest are stowed until a defender puts one up (F) */
+const BAR_OPS=[];
+function barricade(w,o,y0){o.planks=[];o.barW=w;o.barY=y0;BAR_OPS.push(o);const door=!o.sill,base=door?.24:0,n=door?7:5,step=(o.h-base)/n,ph=step*1.1;
+  for(let k=0;k<n;k++){const ya=y0+base+k*step-(k?(ph-step)/2:0),yb=Math.min(y0+o.h,ya+ph),a=o.at-o.w/2-.05,b=o.at+o.w/2+.05,off=k%2?.012:-.012;
+    const min=w.axis==='x'?V3(a,ya,w.c-.03+off):V3(w.c-.03+off,ya,a),max=w.axis==='x'?V3(b,yb,w.c+.03+off):V3(w.c+.03+off,yb,b);
+    const s=max.clone().sub(min),m=new THREE.Object3D();m.position.copy(min).add(max).multiplyScalar(.5);m.scale.copy(s);m.rotation[w.axis==='x'?'z':'x']=(Math.random()-.5)*.018;
+    const im=plankIM(),p={m,hp:38,min,max,w,o,alive:true,idx:im.count++,rot0:m.rotation.clone(),door};const v=.7+Math.random()*.4;_col.setRGB(v,v*.96,v*.9);im.setColorAt(p.idx,_col);im.instanceColor.needsUpdate=true;
+    p.solid=addSolid(min,max,{kind:'plank',mat:'wood',ref:p});p.body=physBox(min,max);PLANKS.push(p);o.planks.push(p);if(!o.bar){p.alive=false;p.solid.alive=false;PW.removeBody(p.body)}plankSync(p)}}
+/* put a stowed barricade up, board by board with hammer knocks */
+function barricadeUp(o,anim){if(!o.planks||o.planks.some(p=>p.alive))return false;const ep=WORLD_EPOCH;
+  o.planks.forEach((p,k)=>{const go=()=>{if(ep!==WORLD_EPOCH||p.alive)return;p.alive=true;p.solid.alive=true;p.hp=38;p.m.rotation.copy(p.rot0);PW.addBody(p.body);plankSync(p);const c=p.m.position;
+    noise(.04,760,2,.42,'bandpass',0,c);noise(.06,330,1.4,.5,'lowpass',.07,c)};anim?setTimeout(go,k*130):go()});return true}
 
 /* ---------- damage + debris ---------- */
 const DEBRIS=[],MAXDEB=100;
 const debGeo=new THREE.BoxGeometry(1,1,1);
-const debMats={drywall:std({color:0xd9d4c8,roughness:.95}),ext:std({color:0x9aa3a6,roughness:.9}),wood:MAT.wood,metal:std({color:0x6b7178,metalness:.6,roughness:.5}),plaster:std({color:0xcfc9bd,roughness:1})};
+const debMats={drywall:std({color:0xd9d4c8,roughness:.95}),ext:std({color:0x9aa3a6,roughness:.9}),wood:std({map:TX.wood,color:0xd6c2a4,roughness:.78}),metal:std({color:0x6b7178,metalness:.6,roughness:.5}),plaster:std({color:0xcfc9bd,roughness:1})};
 function spawnDebris(pos,size,mat,vel,spin=6,life=14){if(DEBRIS.length>=MAXDEB){const o=DEBRIS.shift();PW.removeBody(o.body);scene.remove(o.mesh)}
-  const m=new THREE.Mesh(debGeo,mat);m.scale.copy(size);m.castShadow=mat===debMats.wood;   // chips don't need their own shadows (halves their draw calls)m.position.copy(pos);scene.add(m);
+  const m=new THREE.Mesh(debGeo,mat);m.scale.copy(size);m.castShadow=mat===debMats.wood;m.position.copy(pos);scene.add(m);   // only wood casts shadows: chips don't need their own (halves their draw calls)
   const b=new CANNON.Body({mass:Math.max(.15,size.x*size.y*size.z*900),shape:new CANNON.Box(new CANNON.Vec3(size.x/2,size.y/2,size.z/2)),position:cv(pos),linearDamping:.05,angularDamping:.1});
   b.velocity.set(vel.x,vel.y,vel.z);b.angularVelocity.set(rand(-spin,spin),rand(-spin,spin),rand(-spin,spin));b.sleepSpeedLimit=.2;b.sleepTimeLimit=.6;PW.addBody(b);
-  const o={body:b,mesh:m,life};DEBRIS.push(o);return o}
+  const o={body:b,mesh:m,life,die:performance.now()+life*1000};DEBRIS.push(o);return o}
 function killCell(c,dir,force=3){if(c.rfI!=null)reinCellKilled(c);if(!c.alive)return;if(self.NETG&&NETG.active&&!NETG.applying)NETG.w('cell',{i:CELLS.indexOf(c),d:dir?[dir.x,dir.y,dir.z]:null});c.alive=false;c.solid.alive=false;c.w.body.removeShape(c.shape);c.w.body.aabbNeedsUpdate=true;c.w.body.wakeUp&&c.w.body.wakeUp();
   _m4.makeScale(0,0,0);c.im.setMatrixAt(c.id,_m4);c.im.instanceMatrix.needsUpdate=true;
   const ctr=c.min.clone().add(c.max).multiplyScalar(.5),mat=c.type==='rein'?debMats.metal:c.type==='ext'?debMats.ext:debMats.drywall;
@@ -820,8 +829,8 @@ function killPlank(p,dir,force=4){if(!p.alive)return;
   if(PSIDE==='def'&&(PHASE==='prep'||PHASE==='action')&&!(self.NETG&&NETG.applying)&&!SPROT.off){SPROT.off=true;if(self.NETG&&NETG.active)NETG.w('sprot',{})}if(self.NETG&&NETG.active&&!NETG.applying)NETG.w('plank',{i:PLANKS.indexOf(p),d:dir?[dir.x,dir.y,dir.z]:null});p.alive=false;p.solid.alive=false;PW.removeBody(p.body);plankSync(p);
   const s=p.max.clone().sub(p.min),c=p.min.clone().add(p.max).multiplyScalar(.5);
   // the plank snaps in two and both halves fly
-  const along=p.w.axis==='x'?'x':'z';for(let h=0;h<2;h++){const sz=s.clone();sz[along]*=.5;const off=V3();off[along]=(h?.25:-.25)*s[along];
-    spawnDebris(c.clone().add(off),sz,debMats.wood,(dir||V3(0,0,1)).clone().multiplyScalar(force*rand(.7,1.2)).add(V3(rand(-.5,.5),rand(.5,2),rand(-.5,.5))),8,18)}
+  const along=p.w.axis==='x'?'x':'z',cut=[0,rand(.28,.42),rand(.6,.75),1];for(let h=0;h<3;h++){const f0=cut[h],f1=cut[h+1],sz=s.clone();sz[along]*=(f1-f0)*.97;const off=V3();off[along]=((f0+f1)/2-.5)*s[along];
+    spawnDebris(c.clone().add(off),sz,debMats.wood,(dir||V3(0,0,1)).clone().multiplyScalar(force*rand(.25,.55)).add(V3(rand(-.4,.4),rand(.2,1.1),rand(-.4,.4))),5,30)}
   SFX.wood(c)}
 function damagePlank(p,amt,dir){if(!p.alive)return;p.hp-=amt;p.m.rotation[p.w.axis==='x'?'z':'x']+=(Math.random()-.5)*.08;plankSync(p);if(p.hp<=0)killPlank(p,dir)}
 /* explosions and cutters remove whole patches of wall */
@@ -857,6 +866,21 @@ function decal(p,n,surf,s=.07){if(surf==='flesh')return;const D2=DEC[surf==='dir
   _do.position.copy(p).addScaledVector(n,.006);_do.lookAt(_do.position.clone().add(n));_do.rotateZ(Math.random()*TAU);_do.scale.set(s,s,1);_do.updateMatrix();
   D2.im.setMatrixAt(i,_do.matrix);D2.im.instanceMatrix.needsUpdate=true;D2.pos[i*3]=_do.position.x;D2.pos[i*3+1]=_do.position.y;D2.pos[i*3+2]=_do.position.z}
 const _zm=new THREE.Matrix4().makeScale(0,0,0);
+const BLOODN=150,bloodIM=(()=>{const tex=canvasTex(128,(g,S)=>{g.clearRect(0,0,S,S);for(let i=0;i<26;i++){const x=S*(.12+Math.random()*.76),y=S*(.5+(Math.random()-.5)*.36*(1-Math.abs(x/S-.5))),r=S*(.03+Math.random()*.08);
+    const gr=g.createRadialGradient(x,y,0,x,y,r*1.6);gr.addColorStop(0,'rgba(96,7,5,.95)');gr.addColorStop(.6,'rgba(72,5,3,.72)');gr.addColorStop(1,'rgba(60,3,2,0)');g.fillStyle=gr;g.beginPath();g.ellipse(x,y,r*1.6,r,0,0,TAU);g.fill()}
+    g.strokeStyle='rgba(82,5,3,.5)';g.lineCap='round';for(let i=0;i<7;i++){g.lineWidth=1+Math.random()*3;const y=S*(.4+Math.random()*.2);g.beginPath();g.moveTo(S*.1,y);g.bezierCurveTo(S*.4,y+(Math.random()-.5)*12,S*.6,y+(Math.random()-.5)*12,S*.92,y+(Math.random()-.5)*8);g.stroke()}});
+  tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
+  const m=new THREE.MeshStandardMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,roughness:.28,metalness:0});
+  const im=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),m,BLOODN);im.frustumCulled=false;im.count=BLOODN;for(let i=0;i<BLOODN;i++)im.setMatrixAt(i,_zm);im.renderOrder=1;scene.add(im);return im})();
+const BLOOD={i:0,last:null,t:0};
+function bloodSmear(x,y,z,yaw,len,wid){_do.position.set(x,y+.012,z);_do.rotation.set(0,yaw,0);_do.scale.set(len,1,wid);_do.updateMatrix();bloodIM.setMatrixAt(BLOOD.i++%BLOODN,_do.matrix);bloodIM.instanceMatrix.needsUpdate=true}
+function bloodClear(){for(let i=0;i<BLOODN;i++)bloodIM.setMatrixAt(i,_zm);bloodIM.instanceMatrix.needsUpdate=true;BLOOD.last=null}
+function bloodTrail(dt){const f=P.maxHp?P.hp/P.maxHp:1;if(!P.alive||!(f<.4||P.downed)||!P.onGround||P.rap||P.vault||PHASE==='menu'){BLOOD.last=null;return}
+  const hx=P.pos.x,hy=P.pos.y,hz=P.pos.z;if(!BLOOD.last){BLOOD.last=[hx,hy,hz];BLOOD.t=0;return}const L=BLOOD.last,dx=hx-L[0],dz=hz-L[2],d=Math.hypot(dx,dz);BLOOD.t+=dt;
+  if(Math.abs(hy-L[1])>.5){BLOOD.last=[hx,hy,hz];return}
+  const gap=lerp(.45,.85,clamp(f/.4,0,1));   // the lower you are, the closer together the smears
+  if(d>gap){bloodSmear((hx+L[0])/2,Math.min(hy,L[1]),(hz+L[2])/2,Math.atan2(-dz,dx),Math.min(1.1,d*rand(.85,1.15)),rand(.16,.3)*(P.downed?1.5:1));BLOOD.last=[hx,hy,hz];BLOOD.t=0}
+  else if(BLOOD.t>2.2){bloodSmear(hx,hy,hz,rand(0,TAU),rand(.2,.32),rand(.16,.26));BLOOD.t=0}}
 function hideDecalsIn(mn,mx){for(const k in DEC){const D2=DEC[k];let ch=false;for(let i=0;i<DECN;i++){const x=D2.pos[i*3],y=D2.pos[i*3+1],z=D2.pos[i*3+2];
   if(x>mn.x-.03&&x<mx.x+.03&&y>mn.y-.03&&y<mx.y+.03&&z>mn.z-.03&&z<mx.z+.03){D2.im.setMatrixAt(i,_zm);D2.pos[i*3]=1e9;ch=true}}if(ch)D2.im.instanceMatrix.needsUpdate=true}}
 function clearDecals(){for(const k in DEC){const D2=DEC[k];for(let i=0;i<DECN;i++)D2.im.setMatrixAt(i,_zm);D2.pos.fill(1e9);D2.i=0;D2.im.instanceMatrix.needsUpdate=true}}
@@ -936,6 +960,7 @@ const MT={
   leafI:std({color:0xffffff,roughness:.95}),
   windowDark:std({color:0x1b2430,metalness:.3,roughness:.08}),gutter:std({color:0xe7e5df,roughness:.5})
 };
+MT.stoneT=tri(std({map:TX.concrete,color:0xefe4cf,roughness:.34}),.9);   // cream stone stair treads
 MT.lineY.color.convertSRGBToLinear();MT.lineW.color.convertSRGBToLinear();MT.bulb.color.convertSRGBToLinear();MT.shade.color.convertSRGBToLinear();MT.shade.emissive.convertSRGBToLinear();
 [MT.screen].forEach(m=>{m.color.convertSRGBToLinear()});MT.screenOff.userData.cast=false;MT.lineY.userData.cast=MT.lineW.userData.cast=false;
 MT.rug1.userData.cast=MT.rug2.userData.cast=false;MT.bulb.userData.cast=false;
@@ -1059,6 +1084,10 @@ function wallClock(x,y,z,n){const k=new Kit();k.cyl(.17,.04,MT.black,0,0,0,[Math
 /* ================================================================ THE MAP: a furnished two-floor house on a suburban street */
 const NAV={nodes:{},adj:{},gate:{}};
 function navNode(id,x,y,z,room){NAV.nodes[id]={id,p:V3(x,y,z),room};NAV.adj[id]=NAV.adj[id]||[]}
+function gateAllDoors(){const N=NAV.nodes,doors=BAR_OPS.filter(o=>!o.sill);
+  for(const a in NAV.adj)for(const b of NAV.adj[a]){if(a>b||NAV.gate[a+'|'+b])continue;const p=N[a].p,q=N[b].p;
+    for(const o of doors){const w=o.barW,ca=w.axis==='x'?p.z:p.x,cb=w.axis==='x'?q.z:q.x;if((ca-w.c)*(cb-w.c)>0)continue;const t=(w.c-ca)/((cb-ca)||1e-6),u=w.axis==='x'?p.x+(q.x-p.x)*t:p.z+(q.z-p.z)*t,y=p.y+(q.y-p.y)*t;
+      if(Math.abs(u-o.at)>o.w/2+.15||Math.abs(y-o.barY)>1.2)continue;const f=()=>!o.planks.some(pl=>pl.alive)&&!(o.armor&&o.armor.alive);f.o=o;NAV.gate[a+'|'+b]=NAV.gate[b+'|'+a]=f;break}}}
 function navLink(a,b,gate){NAV.adj[a].push(b);NAV.adj[b].push(a);if(gate){NAV.gate[a+'|'+b]=gate;NAV.gate[b+'|'+a]=gate}}
 /* A* over the room graph; a barricaded door blocks defenders until its planks are gone (attackers kick through) */
 function navPath(from,to,team,armorOK){const open=[from],came={},g={[from]:0},f={[from]:0},N=NAV.nodes;
@@ -1272,16 +1301,22 @@ function buildMap(){
     /* flat roof, fascia, floor band, foundation, corner boards */
     block(V3(10,6.0,-7.1),V3(17.6,6.2,-.9),null,{surf:'concrete'});S.fbox(7.6,.04,6.2,MT.asphalt,13.8,6.2,-4);S.fbox(ix1-ix0,.02,iz1-iz0,MT.ceil,(ix0+ix1)/2,5.98,(iz0+iz1)/2);
     [[17.62,-4,.08,6.3],[13.85,-.88,7.6,.08],[13.85,-7.12,7.6,.08]].forEach(([x,z,w,d])=>{S.fbox(w,.3,d,MT.trim,x,6.0,z);S.fbox(w,.26,d,MT.trim,x,2.98,z);S.fbox(w,.3,d,MT.curb,x,0,z)});
-    [[17.58,-7.08],[17.58,-.92]].forEach(([x,z])=>S.fbox(.2,6.2,.2,MT.trim,x,0,z));
+    [[17.58,-7.08],[17.58,-.92]].forEach(([x,z])=>S.fbox(.2,6.2,.2,MT.trim,x,0,z));wingRoof(S,10.08,17.9,-7,-1,17.58);
     /* wrapping staircase: up along the back wall, a landing in the corner, then back the other way */
     for(let i=0;i<8;i++){const x0=11.6+i*.35,t=(i+1)*.2;block(V3(x0,0,iz0),V3(x0+.35,t,-5.8),null,{surf:'wood',kind:'step'});
-      S.fbox(.35,t-.03,1.12,MT.white,x0+.175,0,-6.36);S.fbox(.37,.03,1.14,MT.woodDark,x0+.175,t-.03,-6.36)}
-    block(V3(14.4,0,iz0),V3(15.6,1.6,-4.68),null,{surf:'wood',kind:'step'});S.fbox(1.2,1.57,2.24,MT.white,15,0,-5.8);S.fbox(1.22,.03,2.26,MT.woodDark,15,1.57,-5.8);
+      S.fbox(.35,t-.03,1.12,MT.white,x0+.175,0,-6.36);S.fbox(.37,.03,1.14,MT.stoneT,x0+.175,t-.03,-6.36)}
+    block(V3(14.4,0,iz0),V3(15.6,1.6,-4.68),null,{surf:'wood',kind:'step'});S.fbox(1.2,1.57,2.24,MT.white,15,0,-5.8);S.fbox(1.22,.03,2.26,MT.stoneT,15,1.57,-5.8);
     for(let j=0;j<8;j++){const x1=14.4-j*.35,t=1.6+(j+1)*.2;block(V3(x1-.35,0,-5.8),V3(x1,t,-4.68),null,{surf:'wood',kind:'step'});
-      S.fbox(.35,t-.03,1.12,MT.white,x1-.175,0,-5.24);S.fbox(.37,.03,1.14,MT.woodDark,x1-.175,t-.03,-5.24)}
-    S.fbox(2.8,4.1,.08,MT.white,13,0,-5.8);S.fbox(2.84,.06,.12,MT.woodDark,13,4.1,-5.8);sol(V3(11.6,0,-5.84),V3(14.4,4.16,-5.76),'wood','static');
+      S.fbox(.35,t-.03,1.12,MT.white,x1-.175,0,-5.24);S.fbox(.37,.03,1.14,MT.stoneT,x1-.175,t-.03,-5.24)}
+    /* open balustrades (white balusters, dark rail) instead of a solid divider, rails round the landing, newel posts, a rounded first step, a handrail on the wall */
+    rail(14.36,-5.76,11.99,-5.76,1.62,3.02);rail(14.36,-4.72,11.99,-4.72,1.62,3.02);rail(15.56,-6.88,15.56,-4.72,1.6,1.6);rail(14.44,-4.72,15.52,-4.72,1.6,1.6);
+    for(let j=0;j<8;j++){const x1=14.4-j*.35,t=1.6+(j+1)*.2;addSolid(V3(x1-.35,t,-5.8),V3(x1,t+.95,-5.72),{mat:'wood',kind:'furn'});addSolid(V3(x1-.35,t,-4.76),V3(x1,t+.95,-4.68),{mat:'wood',kind:'furn'})}
+    addSolid(V3(15.52,1.6,iz0),V3(15.6,2.55,-4.68),{mat:'wood',kind:'furn'});addSolid(V3(14.4,1.6,-4.76),V3(15.6,2.55,-4.68),{mat:'wood',kind:'furn'});
+    [[14.4,-5.76,1.6],[14.4,-4.72,1.6],[15.56,-4.72,1.6],[12.0,-5.76,3.0],[12.0,-4.72,3.0]].forEach(([x,z,y])=>{S.fbox(.1,1.02,.1,MT.white,x,y,z);S.fbox(.15,.06,.15,MT.woodDark,x,y+1.02,z);S.sph(.05,MT.woodDark,x,y+1.13,z)});
+    S.cyl(.56,.17,MT.white,11.6,.085,-6.36,null,24);S.cyl(.58,.03,MT.stoneT,11.6,.185,-6.36,null,24);block(V3(11.12,0,iz0),V3(11.6,.2,-5.8),null,{surf:'wood',kind:'step'});
+    S.box(Math.hypot(2.8,1.4),.05,.06,MT.woodDark,13,1.8,-6.86,[0,0,Math.atan2(1.4,2.8)]);
     rail(11.95,-4.64,15.6,-4.64,U2,U2);rail(15.64,-6.88,15.64,-4.7,U2,U2);rail(11.56,-6.88,11.56,-5.88,U2,U2);
-    addSolid(V3(11.95,U2,-4.7),V3(15.66,U2+1,-4.58),{mat:'wood',kind:'furn'});addSolid(V3(15.58,U2,iz0),V3(15.7,U2+1,-4.64),{mat:'wood',kind:'furn'});addSolid(V3(11.5,U2,iz0),V3(11.62,U2+1,-5.84),{mat:'wood',kind:'furn'});
+    addSolid(V3(11.95,U2,-4.66),V3(15.66,U2+1,-4.54),{mat:'wood',kind:'furn'});addSolid(V3(15.62,U2,iz0),V3(15.74,U2+1,-4.64),{mat:'wood',kind:'furn'});addSolid(V3(11.5,U2,iz0),V3(11.62,U2+1,-5.84),{mat:'wood',kind:'furn'});
     /* lights */
     [[13.6,2.95,-2.9],[13.6,5.95,-2.9]].forEach(([x,y,z])=>S.fbox(.6,.05,.6,MT.bulb,x,y,z));LAMPS.push([13.6,2.6,-2.9],[13.6,5.6,-2.9]);
     /* garage: a parked car (cover), a workbench in the corner by the landing */
@@ -1328,6 +1363,23 @@ function buildMap(){
     tIM.setMatrixAt(ti,_m4);cc.setHSL(.22+srnd()*.05,.4,.32+srnd()*.12);tIM.setColorAt(ti++,cc.convertSRGBToLinear())}
   tIM.count=ti;tIM.userData.full=ti;scene.add(tIM);window.__tufts=tIM;
   buildWingRest();
+  /* ---------- WEST WING wrapping staircase: from the garage up to the loft, the mirror of the east one. Up along the west wall,
+     a landing by the garage door, then back the other way; it arrives by the loft office door ---------- */
+  {const xa=-18.92,xm=-17.8,xb=-16.68,za=.68;
+    for(let i=0;i<8;i++){const z0=za+i*.35,t=(i+1)*.2;block(V3(xa,0,z0),V3(xm,t,z0+.35),null,{surf:'wood',kind:'step'});
+      S.fbox(1.12,t-.03,.35,MT.white,-18.36,0,z0+.175);S.fbox(1.14,.03,.37,MT.stoneT,-18.36,t-.03,z0+.175)}
+    block(V3(xa,0,3.48),V3(xb,1.6,4.92),null,{surf:'wood',kind:'step'});S.fbox(2.24,1.57,1.44,MT.white,-17.8,0,4.2);S.fbox(2.26,.03,1.46,MT.stoneT,-17.8,1.57,4.2);
+    for(let j=0;j<8;j++){const z1=3.48-j*.35,t=1.6+(j+1)*.2;block(V3(xm,0,z1-.35),V3(xb,t,z1),null,{surf:'wood',kind:'step'});
+      S.fbox(1.12,t-.03,.35,MT.white,-17.24,0,z1-.175);S.fbox(1.14,.03,.37,MT.stoneT,-17.24,t-.03,z1-.175)}
+    rail(-16.72,3.44,-16.72,1.07,1.62,3.02);rail(-17.76,3.44,-17.76,1.07,1.62,3.02);rail(-16.72,3.52,-16.72,4.88,1.6,1.6);
+    for(let j=0;j<8;j++){const z1=3.48-j*.35,t=1.6+(j+1)*.2;addSolid(V3(xb-.08,t,z1-.35),V3(xb,t+.95,z1),{mat:'wood',kind:'furn'});addSolid(V3(xm,t,z1-.35),V3(xm+.08,t+.95,z1),{mat:'wood',kind:'furn'})}
+    addSolid(V3(xb-.08,1.6,3.48),V3(xb,2.55,4.92),{mat:'wood',kind:'furn'});
+    [[-16.72,3.48,1.6],[-17.76,3.48,1.6],[-16.72,1.05,3.0],[-17.76,1.05,3.0]].forEach(([x,z,y])=>{S.fbox(.1,1.02,.1,MT.white,x,y,z);S.fbox(.15,.06,.15,MT.woodDark,x,y+1.02,z);S.sph(.05,MT.woodDark,x,y+1.13,z)});
+    S.cyl(.56,.17,MT.white,-18.36,.085,za,null,24);S.cyl(.58,.03,MT.stoneT,-18.36,.185,za,null,24);block(V3(xa,0,za-.48),V3(xm,.2,za),null,{surf:'wood',kind:'step'});
+    S.box(.06,.05,Math.hypot(2.8,1.4),MT.woodDark,-18.86,1.8,2.08,[-Math.atan2(1.4,2.8),0,0]);
+    S.fbox(2.24,.2,.03,MT.white,-17.8,3.0,za+.015);S.fbox(.03,.2,4.24,MT.white,xb+.015,3.0,2.8);   // slab edges round the stairwell
+    rail(xb+.08,za+.35,xb+.08,4.88,U2,U2);rail(xa+.04,za-.06,xm-.04,za-.06,U2,U2);
+    addSolid(V3(xb+.03,U2,za+.35),V3(xb+.15,U2+1,4.92),{mat:'wood',kind:'furn'});addSolid(V3(xa,U2,za-.14),V3(xm,U2+1,za-.01),{mat:'wood',kind:'furn'})}
   S.into(scene);
   /* ---------- navigation graph (AI) ---------- */
   const n=navNode;
@@ -1343,7 +1395,7 @@ function buildMap(){
   navLink('Dho1','OBJd',gateFor('z',-2,U2,-3.5));navLink('EXF','H0s',gateFor('x',7,0,.5));navLink('EXB','H0n',gateFor('x',-7,0,.5));
   DEF_SPOTS.push(['OBJ',V3(-5.5,U2,-2.6),Math.PI*.5],['OBJw',V3(-6.2,U2,-5.9),Math.PI*.25],['OBJd',V3(-3,U2,-1.4),-Math.PI*.6],['STU',V3(-7,U2,4.5),Math.PI*.8],['H1n',V3(.4,U2,-5.6),Math.PI],
     ['LAND',V3(8,U2,-4),Math.PI*.5],['BED2',V3(7.5,U2,1),Math.PI],['H0',V3(.4,0,-1),0],['KIT',V3(-8,0,-5.5),.4],['OFF',V3(9.1,0,4.9),Math.PI*.9],['STR',V3(7,0,-3.5),0]);
-  buildWingNav();buildWorkshopNav();
+  buildWingNav();buildWorkshopNav();gateAllDoors();
 }
 
 /* ================================================================ BACK-YARD WORKSHOP
@@ -1392,7 +1444,7 @@ const OBJ_SITES=[
   {name:'LOFT OFFICE',min:V3(-19,3.2,-7),max:V3(-10,6,-1),center:V3(-15,3.2,-4),watch:V3(-12,3.2,-1),
     spots:[['OBJl',V3(-11,3.2,-5.6),V3(-12,3.2,-1)],['OBJl2',V3(-18.2,3.2,-1.8),V3(-12,3.2,-1)],['OBJl3',V3(-16.8,3.2,-6.3),V3(-10,3.2,-3.5)]]},
   {name:'GARAGE',min:V3(-19,0,-1),max:V3(-13,3,5),center:V3(-16,0,2),watch:V3(-13,0,2),
-    spots:[['OBJg',V3(-18.2,0,4.2),V3(-13,0,2)],['OBJg2',V3(-14,0,4.3),V3(-16.5,0,-1)],['OBJg3',V3(-18.3,0,-.3),V3(-16,0,5)]]}];
+    spots:[['OBJg',V3(-16.3,0,3.9),V3(-13,0,2)],['OBJg2',V3(-14,0,3.85),V3(-16.5,0,-1)],['OBJg3',V3(-13.6,0,.3),V3(-17,0,4.5)]]}];
 const DEF_ROAM_SPOTS=[];
 const faceYaw=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 /* choose this round's site: OBJ keeps its identity (other code holds it), DEF_SPOTS is rebuilt: 3 site spots first */
@@ -1400,11 +1452,17 @@ function pickSite(i){if(i==null&&window.__siteForce!=null)i=window.__siteForce;c
   const inS=p=>p.x>s.min.x&&p.x<s.max.x&&p.z>s.min.z&&p.z<s.max.z&&p.y>s.min.y-.5&&p.y<s.max.y;
   DEF_SPOTS.length=0;s.spots.forEach(([n,p,t])=>DEF_SPOTS.push(['OBJ'+n,p,faceYaw(p,t)]));DEF_ROAM_SPOTS.forEach(sp=>{if(!inS(sp[1]))DEF_SPOTS.push(sp)})}
 
+/* pitched shingle roof over a flat-roofed wing: ridge along x like the main house, gable on the outer end, fascia and gutters */
+function wingRoof(S,x0,x1,z0,z1,gx){const zc=(z0+z1)/2,hw=(z1-z0)/2,e=hw+.4,pa=.5,ta=Math.tan(pa),sl=e/Math.cos(pa)+.25,W=x1-x0,xc=(x0+x1)/2;
+  [-1,1].forEach(s=>{S.box(W,.18,sl,MT.shingle,xc,6.0+e/2*ta+.1,zc+s*e/2,[s*pa,0,0]);S.box(W,.22,.05,MT.trim,xc,5.97,zc+s*(e+.02));S.cyl(.07,W,MT.gutter,xc,5.9,zc+s*(e+.09),[0,0,Math.PI/2],8)});
+  S.box(W+.2,.14,.34,MT.shingle,xc,6.0+e*ta+.12,zc);
+  const gs=new THREE.Shape();gs.moveTo(-hw,0);gs.lineTo(hw,0);gs.lineTo(hw,(e-hw)*ta+.08);gs.lineTo(0,e*ta+.08);gs.lineTo(-hw,(e-hw)*ta+.08);gs.closePath();
+  S.add(new THREE.ShapeGeometry(gs),MT.siding,gx,6.0,zc,[0,(gx>xc?1:-1)*Math.PI/2,0],1,1,1)}
 function buildWingShell(){const S=STATIC;
   const G={y0:0,h:3.0},B={y0:BASE,h:3.0};
   const D=(at,bar=false)=>({at,w:1.1,h:2.1,bar}),Wn=(at,bar=true)=>({at,w:1.2,h:1.2,sill:.95,bar,glass:true});
   /* ground floor (siding outside, soft walls) */
-  buildWall({axis:'z',c:WX0,a:WZ0,b:WZ1,...G,type:'hard',out:-1,open:[Wn(-4),Wn(2.5)]});   // brick, like the house
+  buildWall({axis:'z',c:WX0,a:WZ0,b:WZ1,...G,type:'hard',out:-1,open:[Wn(-4)]});   // brick, like the house
   buildWall({axis:'x',c:WZ1,a:WX0,b:-13,...G,type:'ext',out:1,paint:0xd9dcd6});                 // garage door: one big breachable panel
   buildWall({axis:'x',c:WZ1,a:-13,b:WX1,...G,type:'hard',out:1,open:[D(-11.5,true)]});
   buildWall({axis:'x',c:WZ0,a:WX0,b:WX1,...G,type:'ext',out:-1,open:[D(-17.5,true)]});
@@ -1447,12 +1505,15 @@ function buildWingRest(){const S=STATIC,P=place;
      (without these you could see under the map from the stairs) */
   S.fbox(hx1-hx0,.2,.04,MT.ceil,(hx0+hx1)/2,-.2,hz1-.02);S.fbox(.04,.2,hz1-WZ0,MT.ceil,hx0+.02,-.2,(WZ0+hz1)/2);S.fbox(.04,.2,hz1-WZ0,MT.ceil,hx1-.02,-.2,(WZ0+hz1)/2);
   block(V3(hx0,-.2,WZ0-.08),V3(hx1,0,WZ0+.08),MT.concrete,{surf:'concrete'});S.fbox(hx0-WX0,.02,1.4,MT.ceil,(WX0+hx0)/2,-.2,-6.3);S.fbox(WX1-hx1,.02,1.4,MT.ceil,(hx1+WX1)/2,-.2,-6.3);
-  slabHole(WX0-.1,3.0,WZ0-.1,-10.08,3.2,WZ1+.1,H1);fboxHole(S,MT.floor,3.18,.02,WX0,WZ0,WX1,WZ1,H1);fboxHole(S,MT.ceil,3.0,.02,WX0,WZ0,WX1,WZ1,H1);
+  const WSH={x0:-18.92,z0:.68,x1:-16.68,z1:4.92};   // the loft floor gets a second hole: the west stairwell over the garage
+  slabHole(WX0-.1,3.0,WZ0-.1,-10.08,3.2,.68,H1);slabHole(WX0-.1,3.0,.68,-10.08,3.2,WZ1+.1,WSH);
+  fboxHole(S,MT.floor,3.18,.02,WX0,WZ0,WX1,.68,H1);fboxHole(S,MT.floor,3.18,.02,WX0,.68,WX1,WZ1,WSH);fboxHole(S,MT.ceil,3.0,.02,WX0,WZ0,WX1,.68,H1);fboxHole(S,MT.ceil,3.0,.02,WX0,.68,WX1,WZ1,WSH);
   /* loft roof */
   block(V3(WX0-.1,6.0,WZ0-.1),V3(-10.08,6.2,WZ1+.1),null,{surf:'concrete'});S.fbox(9.1,.04,12.2,MT.asphalt,-14.5,6.2,-1);S.fbox(9,.02,12,MT.ceil,-14.5,5.98,-1);
   [[WX0-.12,-1,.08,12.3],[-14.5,WZ1+.12,9.2,.08],[-14.5,WZ0-.12,9.2,.08]].forEach(([x,z,w,d])=>S.fbox(w,.3,d,MT.trim,x,6.0,z));
   [[WX0-.12,-1,.08,12.3],[-14.5,WZ1+.12,9.2,.08],[-14.5,WZ0-.12,9.2,.08]].forEach(([x,z,w,d])=>S.fbox(w,.3,d,MT.trim,x,3.0,z));             // fascia
   [[WX0-.12,-1,.08,12.3],[-14.5,WZ1+.12,9.2,.08],[-14.5,WZ0-.12,9.2,.08]].forEach(([x,z,w,d])=>S.fbox(w,.3,d,MT.curb,x,0,z));               // foundation band
+  wingRoof(S,-19.5,-10.08,-7,5,-19.08);
   /* basement stairs down from the den: 15 steps along the back wall */
   for(let i=0;i<15;i++){const x1=hx1-i*.3,x0=x1-.3,top=-.2*(i+1);block(V3(x0,BASE,WZ0),V3(x1,top,hz1),null,{surf:'concrete',kind:'step'});
     S.fbox(.3,top-BASE-.03,1.4,MT.concrete,x0+.15,BASE,-6.3);S.fbox(.32,.03,1.42,MT.woodDark,x0+.15,top-.03,-6.3)}
@@ -1461,10 +1522,10 @@ function buildWingRest(){const S=STATIC,P=place;
   for(let z=WZ0+.1;z<=hz1;z+=.14)S.fbox(.03,.9,.03,MT.metalDark,hx0-.05,0,z);S.fbox(.07,.05,1.4,MT.metalDark,hx0-.05,.92,-6.3);
   addSolid(V3(hx0,0,hz1),V3(hx1-.9,1,hz1+.1),{mat:'metal',kind:'furn'});addSolid(V3(hx0-.1,0,WZ0),V3(hx0,1,hz1+.1),{mat:'metal',kind:'furn'});
   /* GARAGE: workbench, shelving, tool chests, a car-sized oil stain, boxes */
-  SF.appliance(-18.58,1.4,1.6,.62,.92,'workbench',Math.PI/2);SF.appliance(-18.65,-.2,1.4,.5,1.9,'shelving',Math.PI/2);SF.appliance(-13.72,4.61,1.2,.55,1.9,'shelving',Math.PI);
+  SF.appliance(-15.6,4.61,1.6,.62,.92,'workbench',Math.PI);SF.appliance(-13.72,4.61,1.2,.55,1.9,'shelving',Math.PI);
   S.fbox(2.2,.005,3.6,MT.black,-16,.004,2.2);
-  P(FB.toolbox(),.5,.28,.24,-18.6,.92,1.0,6);P(FB.paintCan(MT.plasticB),.2,.22,.2,-17.6,0,4.5,2);P(FB.paintCan(MT.plasticR),.2,.22,.2,-17.3,0,4.6,2);
-  [[-14.2,0,-.5],[-14.2,.3,-.5],[-14.7,0,-.45]].forEach(([x,y,z])=>P(FB.box(.45,.3,.4),.45,.3,.4,x,y,z,8,rand(-.3,.3)));P(FB.bin(),.3,.42,.3,-18.5,0,4.5,4);
+  P(FB.toolbox(),.5,.28,.24,-15.3,.92,4.62,6,Math.PI);P(FB.paintCan(MT.plasticB),.2,.22,.2,-15.0,0,3.9,2);P(FB.paintCan(MT.plasticR),.2,.22,.2,-14.75,0,3.95,2);
+  [[-15.0,0,2.4],[-15.0,.3,2.4],[-14.5,0,2.5]].forEach(([x,y,z])=>P(FB.box(.45,.3,.4),.45,.3,.4,x,y,z,8,rand(-.3,.3)));P(FB.bin(),.3,.42,.3,-16.45,0,3.2,4);
   /* MUDROOM: bench, coat rack, washer */
   P(FB.bench(1.0),1.0,.47,.36,-10.4,0,1.2,12,-Math.PI/2);P(FB.coatRack(),.5,1.8,.5,-12.6,0,4.4,6);SF.appliance(-12.6,-.55,.66,.62,.9,'washer');P(FB.laundry(),.5,.35,.36,-12.6,.9,-.5,3);
   /* DEN / WORKSHOP: desk with computer, sofa, filing, bookshelf */
@@ -1484,8 +1545,8 @@ function buildWingRest(){const S=STATIC,P=place;
   /* loft furniture: office desk and files, hall bench, storage shelving and boxes (kept clear of the hatch) */
   P(FB.desk(),1.5,.77,.72,-18.2,U2,-5.4,30,Math.PI/2);P(FB.monitor(),.56,.46,.2,-18.1,U2+.75,-5.4,3,Math.PI/2);P(FB.officeChair(),.6,1.0,.6,-17.4,U2,-5.4,8,Math.PI/2);
   SF.appliance(-11.0,-6.5,.6,.48,1.3,'filing',Math.PI,U2);SF.appliance(-12.0,-6.5,.6,.48,1.3,'filing',Math.PI,U2);P(FB.sofa(MT.fabBlue||MT.fabRed),2.0,.84,.9,-15.2,U2,-6.45,60,0);
-  SF.appliance(-18.62,2.8,1.4,.5,1.9,'shelving',Math.PI/2,U2);SF.appliance(-17.4,4.6,1.4,.5,1.9,'shelving',Math.PI,U2);
-  [[-18.4,0,.6],[-18.4,.3,.6],[-18.4,0,1.15],[-16.2,0,3.9]].forEach(([x,y,z])=>P(FB.box(.45,.3,.4),.45,.3,.4,x,U2+y,z,8,rand(-.3,.3)));P(FB.bench(1.0),1.0,.47,.36,-10.5,U2,1.0,12,-Math.PI/2);
+  SF.appliance(-15.84,3.7,1.4,.5,1.9,'shelving',-Math.PI/2,U2);
+  [[-18.55,0,-.62],[-18.55,.3,-.62],[-16.3,0,4.68]].forEach(([x,y,z])=>P(FB.box(.45,.3,.4),.45,.3,.4,x,U2+y,z,8,rand(-.3,.3)));P(FB.bench(1.0),1.0,.47,.36,-10.5,U2,1.0,12,-Math.PI/2);
 }
 function buildWingNav(){
   /* nav: wing ground floor, basement, outside doors */
@@ -1493,13 +1554,16 @@ function buildWingNav(){
   n('Dmw',-10,0,3.5,'mud');n('Dkw',-10,0,-3.5,'den');n('MUD',-11.5,0,2,'mud');n('GAR',-16,0,2,'garage');n('DEN',-14,0,-3.3,'den');n('DEN2',-17.2,0,-3.8,'den');
   n('Dgm',-13,0,2,'mud');n('Ddg',-16.5,0,-1,'den');n('Ddm',-11.5,0,-1,'den');n('Dmx',-11.5,0,5,'mud');n('Ddx',-17.5,0,-7,'den');
   n('EXW',-11.5,0,6.6,'ext');n('EXFW',-3.5,0,10.3,'ext');n('EXWB',-17.5,0,-8.6,'ext');n('STWt',-10.3,0,-6.3,'den');n('STWb',-15.6,BASE,-6.3,'util');
-  n('WOF',-15.6,U2,-4.6,'loft');n('Dwo',-12,U2,-1,'loft');n('Dwo2',-17,U2,-1,'loft');n('WHL',-12.6,U2,2.2,'loft');n('Dws',-15.5,U2,1.5,'loft');n('WST',-17.4,U2,1.6,'loft');n('Dwh',-10,U2,3.5,'loft');
+  n('WOF',-15.6,U2,-4.6,'loft');n('Dwo',-12,U2,-1,'loft');n('Dwo2',-17,U2,-1,'loft');n('WHL',-12.6,U2,2.2,'loft');n('Dws',-15.5,U2,1.5,'loft');n('WST',-16.2,U2,.1,'loft');n('Dwh',-10,U2,3.5,'loft');
   n('UTL',-14,BASE,-3.6,'util');n('Db1',-16.5,BASE,-1,'util');n('Db2',-11.5,BASE,-1,'util');n('STO',-16.5,BASE,2,'storage');n('SRV',-12,BASE,2,'server');n('Db3',-14,BASE,2,'server');
   [['LIV','Dmw'],['Dmw','MUD'],['KIT','Dkw'],['Dkw','DEN'],['MUD','Dgm'],['Dgm','GAR'],['MUD','Ddm'],['Ddm','DEN'],['GAR','Ddg'],['Ddg','DEN2'],['DEN','DEN2'],['MUD','Dmx'],['DEN2','Ddx'],
    ['DEN','STWt'],['STWt','STWb'],['STWb','UTL'],['UTL','Db1'],['UTL','Db2'],['Db1','STO'],['Db2','SRV'],['STO','Db3'],['Db3','SRV'],['EXW','EXFW'],['EXFW','EXF'],['EXWB','EXB'],
    ['WOF','Dwo'],['Dwo','WHL'],['WOF','Dwo2'],['Dwo2','WST'],['WHL','Dws'],['Dws','WST'],['WHL','Dwh'],['Dwh','STU']].forEach(([a,b])=>navLink(a,b));
   const gateFor=(axis,c,y0,at)=>{for(const w of WALLS)if(w.axis===axis&&w.c===c&&w.y0===y0)for(const o of w.open||[])if(o.at===at&&!o.sill){const f=()=>!(o.planks||[]).some(p=>p.alive)&&!(o.armor&&o.armor.alive);f.o=o;return f}return null};
   navLink('Dmx','EXW',gateFor('x',WZ1,0,-11.5));navLink('Ddx','EXWB',gateFor('x',WZ0,0,-17.5));
+  /* west wing wrapping stairs: garage up to the loft */
+  n('WGn',-16.3,0,.2,'garage');n('WS0',-18.36,0,.2,'stairs');n('WSa',-18.36,1.6,3.3,'stairs');n('WSl',-17.8,1.6,4.2,'stairs');n('WSb',-17.24,1.8,3.3,'stairs');n('WSt',-17.24,U2,.3,'loft');
+  [['GAR','WGn'],['WGn','WS0'],['WS0','WSa'],['WSa','WSl'],['WSl','WSb'],['WSb','WSt'],['WSt','WST'],['WSt','Dwo2']].forEach(([a,b])=>navLink(a,b));
   /* attached garage + bonus room (wrapping stairs) */
   n('Dug',10,0,-2,'garage2');n('GRw',10.9,0,-3.9,'garage2');n('GRG',13.8,0,-4.05,'garage2');n('GRe',16.7,0,-4.05,'garage2');n('Dgx',16.5,0,-1,'garage2');n('EXG',16.5,0,.7,'ext');
   n('GS0',10.9,0,-6.35,'stairs');n('GSa',14.2,1.6,-6.36,'stairs');n('GSl',15,1.6,-5.8,'stairs');n('GSb',14.2,1.8,-5.24,'stairs');n('GSt',11.2,U2,-5.24,'bonus');
@@ -1572,8 +1636,12 @@ function hand(p,{pos,rot=[0,0,0],fingerAxis='x',fingers=[],thumb,dir}){const arm
   return arm}
 let _dotTex=null;function dotTex(){if(_dotTex)return _dotTex;_dotTex=canvasTex(64,(c,S)=>{const gr=c.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);
   gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.2,'rgba(255,255,255,.55)');gr.addColorStop(.5,'rgba(255,255,255,.12)');gr.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=gr;c.fillRect(0,0,S,S)},1);return _dotTex}
-function glowDot(p,x,y,z,r=.0012,glow=.0055){const core=new THREE.Mesh(new THREE.CircleGeometry(r,20),new THREE.MeshBasicMaterial({toneMapped:false}));core.material.color.setRGB(2.4,.04,.03);core.position.set(x,y,z);core.renderOrder=5;p.add(core);
-  const gl=new THREE.Mesh(new THREE.PlaneGeometry(glow,glow),new THREE.MeshBasicMaterial({map:dotTex(),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));gl.material.color.setRGB(.9,.02,.015);gl.position.set(x,y,z+.0002);gl.renderOrder=6;p.add(gl)}
+/* sight reticles share a few glowing materials, so the reticle colour setting (used only while aiming) recolours every optic at once */
+const RETM=new Map();
+function retApply(m){const c=new THREE.Color(SET.xc||'#ff2a1a').convertSRGBToLinear(),mx=Math.max(c.r,c.g,c.b)||1,k=m.userData.rk;m.color.setRGB(c.r/mx*k,c.g/mx*k,c.b/mx*k)}
+function retMat(key,k,o){let m=RETM.get(key);if(!m){m=new THREE.MeshBasicMaterial(Object.assign({toneMapped:false},o));m.userData.rk=k;RETM.set(key,m);retApply(m)}return m}
+function glowDot(p,x,y,z,r=.0012,glow=.0055){const core=new THREE.Mesh(new THREE.CircleGeometry(r,20),retMat('core',2.4,{}));core.position.set(x,y,z);core.renderOrder=5;p.add(core);
+  const gl=new THREE.Mesh(new THREE.PlaneGeometry(glow,glow),retMat('glow',.9,{map:dotTex(),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));gl.position.set(x,y,z+.0002);gl.renderOrder=6;p.add(gl)}
 /* optics sit on a rail whose top is at railY; returns the sight-line height */
 if(!M.anodD){M.anodD=M.anod.clone();M.anodD.side=THREE.DoubleSide}
 function addSight(g,type,railY,atX){const s=new THREE.Group();s.position.set(0,0,F(atX));g.add(s);
@@ -1607,7 +1675,7 @@ function addSight(g,type,railY,atX){const s=new THREE.Group();s.position.set(0,0
     const gl=new THREE.Mesh(new THREE.ShapeGeometry(rr(IW,IH,.0035,null,.001),8),M.lens);gl.position.set(0,SY,hz0-.0004);s.add(gl);
     const gr=new THREE.Mesh(new THREE.ShapeGeometry(rr(IW,IH,.0035,null,.001),8),M.rear);gr.position.set(0,SY,hz0+HD+.0002);s.add(gr);
     /* reticle on the front glass: centre dot and four thin lines reaching outward with a gap around the dot */
-    const lm=new THREE.MeshBasicMaterial({toneMapped:false,transparent:true,opacity:.95});lm.color.setRGB(2.2,.06,.04);
+    const lm=retMat('holo',2.2,{transparent:true,opacity:.95});
     [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx,dy])=>{const L=.0056,g0=.0024,m=new THREE.Mesh(new THREE.PlaneGeometry(dx?L:.00045,dx?.00045:L),lm);m.position.set(dx*(g0+L/2),SY+dy*(g0+L/2),hz0-.0002);m.renderOrder=5;s.add(m)});
     glowDot(s,0,SY,hz0-.0001,.0009,.0042);
     return SY}
@@ -1617,7 +1685,7 @@ function addSight(g,type,railY,atX){const s=new THREE.Group();s.position.set(0,0
     const fm=new THREE.Mesh(new THREE.ExtrudeGeometry(fr,{depth:.007,bevelEnabled:true,bevelSize:.0008,bevelThickness:.0008,bevelSegments:1,curveSegments:24}),M.anod);fm.position.set(0,SY,-.02);s.add(fm);
     [-1,1].forEach(sd=>box(.004,.014,.012,M.anod,sd*.0138,railY+.014,-.016,s));
     const gl=new THREE.Mesh(new THREE.CircleGeometry(.0148,32),M.lens);gl.position.set(0,SY,-.0165);s.add(gl);
-    const ring=new THREE.Mesh(new THREE.RingGeometry(.0058,.0065,48,1,0,Math.PI*2),new THREE.MeshBasicMaterial({toneMapped:false,transparent:true,opacity:.9}));ring.material.color.setRGB(2,.05,.04);ring.position.set(0,SY,-.0167);ring.renderOrder=5;s.add(ring);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(.0058,.0065,48,1,0,Math.PI*2),retMat('ring9',2,{transparent:true,opacity:.9}));ring.position.set(0,SY,-.0167);ring.renderOrder=5;s.add(ring);
     glowDot(s,0,SY,-.0168,.0008,.0035);tube(.004,.006,M.steel,s,.016,railY+.012,.01,10).rotation.set(0,0,Math.PI/2);
     return SY}
   if(type==='x25'){const SY=railY+.041;   // 2.5x prism scope: hollow squat housing, objective bell, rubber eyecup, etched reticle with a lit centre
@@ -1642,10 +1710,10 @@ function addSight(g,type,railY,atX){const s=new THREE.Group();s.position.set(0,0
     const ln=(w,h,x,y)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),ink);m.position.set(x,SY+y,RZ);m.renderOrder=4;s.add(m)};
     ln(.0122,.00045,-.0098,0);ln(.0122,.00045,.0098,0);ln(.00045,.0122,0,.0098);ln(.00045,.0122,0,-.0098);
     ln(.0026,.0004,0,-.0062);ln(.0018,.0004,0,-.0082);
-    if(window._chev){/* 3.0x: lit chevron with bullet-drop ticks under it */const lm=new THREE.MeshBasicMaterial({toneMapped:false});lm.color.setRGB(2,.06,.04);
+    if(window._chev){/* 3.0x: lit chevron with bullet-drop ticks under it */const lm=retMat('chev',2,{});
       [-1,1].forEach(sd=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.0042,.0006),lm);m.position.set(sd*.0014,SY-.0014,RZ+.0001);m.rotation.z=-sd*Math.PI/4;m.renderOrder=5;s.add(m)});
       ln(.0016,.0004,0,-.0042);ln(.0012,.0004,0,-.0052);glowDot(s,0,SY,RZ+.0002,.00035,.0016)}
-    else{const ring=new THREE.Mesh(new THREE.RingGeometry(.00175,.0021,40),new THREE.MeshBasicMaterial({toneMapped:false,transparent:true,opacity:.95}));ring.material.color.setRGB(2,.06,.04);ring.position.set(0,SY,RZ+.0001);ring.renderOrder=5;s.add(ring);
+    else{const ring=new THREE.Mesh(new THREE.RingGeometry(.00175,.0021,40),retMat('ring95',2,{transparent:true,opacity:.95}));ring.position.set(0,SY,RZ+.0001);ring.renderOrder=5;s.add(ring);
     glowDot(s,0,SY,RZ+.0002,.00045,.0022)}
     window._eyeZ=s.position.z+.058;return SY}
   /* ---- 1.5x series: two minimal optics. Shared: depth plug in the objective (only while aiming) and a matte bore */
@@ -1676,6 +1744,14 @@ function addSight(g,type,railY,atX){const s=new THREE.Group();s.position.set(0,0
     const plug=new THREE.Mesh(new THREE.CircleGeometry(.0224,32),new THREE.MeshBasicMaterial({colorWrite:false}));plug.position.set(0,SY,-.1142);plug.renderOrder=-10;s.add(plug);window._plug=plug;
     const sl=new THREE.Mesh(new THREE.CylinderGeometry(.0138,.0138,.2,36,1,true),new THREE.MeshBasicMaterial({color:0x070708,side:THREE.BackSide}));sl.rotation.x=Math.PI/2;sl.position.set(0,SY,0);sl.renderOrder=-9;s.add(sl);
     window._eyeZ=s.position.z+.116;return SY}
+  if(type==='ring'){const SY=railY+.03;   // shotgun ring sight: low open frame, wide window, one thin circle sized to the pellet spread
+    box(.032,.006,.052,M.anod,0,railY+.003,0,s);rbox(.028,.01,.03,.004,M.anod,s,0,railY+.009,.01);
+    const fr=new THREE.Shape();fr.absarc(0,0,.021,0,Math.PI*2,false);const h=new THREE.Path();h.absarc(0,0,.0186,0,Math.PI*2,true);fr.holes.push(h);
+    const fm=new THREE.Mesh(new THREE.ExtrudeGeometry(fr,{depth:.005,bevelEnabled:true,bevelSize:.0007,bevelThickness:.0007,bevelSegments:1,curveSegments:32}),M.anod);fm.position.set(0,SY,-.022);s.add(fm);
+    [-1,1].forEach(sd=>box(.004,.016,.014,M.anod,sd*.0165,railY+.012,-.019,s));
+    const gl=new THREE.Mesh(new THREE.CircleGeometry(.0186,40),M.lens);gl.position.set(0,SY,-.0185);s.add(gl);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(.0092,.00968,72),retMat('ringT',2.1,{transparent:true,opacity:.95}));ring.position.set(0,SY,-.0187);ring.renderOrder=5;s.add(ring);
+    tube(.0035,.005,M.steel,s,.0175,railY+.01,.012,10).rotation.set(0,0,Math.PI/2);return SY}
   // tube red dot: matte housing, dark bore, flat-tinted glass (no glossy sheen), turrets sitting outside the tube wall
   const TR=.0205,SY=railY+.0055+.016+TR+.0005;   // mount top meets the tube's underside exactly
   box(.04,.0055,.05,M.anod,0,railY+.00275,0,s);rbox(.022,.016,.04,.003,M.anod,s,0,railY+.0055+.008,0);box(.007,.011,.02,M.steel,.0235,railY+.0055,0,s);
@@ -1884,7 +1960,7 @@ function applyBarrel(w,b){const bk=barrelFor(w.key),B=BARRELS[bk];w.barrel=bk;if
   if(bk!=='none'){const sc=(w.key==='pistol'||w.key==='mx11')?.8:1,m=buildBarrel(bk,sc);m.position.copy(b.muzzle);b.g.add(m);b.g.userData.barrel=m;w.muzzle.z-=(B.len||.05)*(bk==='sup'&&sc<1?.8:1)}}
 function setLoadout(primary,sight){G.guns.forEach(w=>vmScene.remove(w.model));G.guns=[];
   [primary,(PSIDE==='atk'&&OPS[SET.op]||{}).secondary||'pistol'].forEach(k=>{const d=GUNS[k],ck=k+'|'+(k==='pistol'||d.secondary?'':sight),b=GUNCACHE[ck]||(GUNCACHE[ck]=(window._eyeZ=null,window._plug=null,Object.assign(optimizeGun(d.build(sight)),{eyeZ:window._eyeZ,plug:window._plug})));
-    for(const pp of Object.values(b.parts))if(pp&&pp.isObject3D&&pp.userData.base){pp.position.copy(pp.userData.base);pp.rotation.set(0,0,0);pp.visible=true}const w={...d,key:k,model:b.g,parts:b.parts,muzzle:b.muzzle.clone(),SY:b.SY,ammo:d.mag,reserve:d.res,mode:0};
+    for(const pp of Object.values(b.parts))if(pp&&pp.isObject3D&&pp.userData.base){pp.position.copy(pp.userData.base);pp.rotation.set(0,0,0);pp.visible=true}const w={...d,key:k,model:b.g,parts:b.parts,muzzle:b.muzzle.clone(),SY:b.SY,ammo:d.mag,reserve:d.res,mode:0};if(k===primary)w.sight=sight;
     w.ads=V3(0,-b.SY,d.adsZ);if(b.eyeZ!=null&&k===primary){w.ads.z=-.07-b.eyeZ;w.adsFov={x40:.25,x30:.333,x25d:.4,x25:.5,x15a:.667,x15b:.667}[sight]||.5;w.scope=sight;w.plug=b.plug}
     applyBarrel(w,b);   // 2.0x: eye right behind the eyecup, world zoomed 2x like a real magnified optic
     w.model.visible=false;w.model.traverse(o=>{if(o.isMesh)o.frustumCulled=false});vmScene.add(w.model);G.guns.push(w)});
@@ -1957,6 +2033,8 @@ function propBlock(){const p=P.pos,r=P.r,h=P.height();let hit=false;
     const ox=ex+r-Math.abs(p.x-b.x),oz=ez+r-Math.abs(p.z-b.z);if(ox<=0||oz<=0)continue;hit=true;
     if(ox<oz){p.x+=(p.x>=b.x?1:-1)*ox;P.vel.x=0}else{p.z+=(p.z>=b.z?1:-1)*oz;P.vel.z=0}}
   return hit}
+/* badly hurt you slow down: 20% slower at 40% health, sliding to 50% slower near zero */
+function hurtSlow(){const f=P.maxHp?P.hp/P.maxHp:1;return f<.4?.2+.3*(1-Math.max(0,f)/.4):0}
 function move(dt){
   if(P.rap){rapMove(dt);return 0}   // must return a speed: undefined here turned the head-bob into NaN and blacked out the screen
   if(P.vault){const v=P.vault;v.t+=dt;const k=clamp(v.t/v.dur,0,1),e=k*k*(3-2*k);
@@ -1972,7 +2050,7 @@ function move(dt){
   G.sprintK=damp(G.sprintK,sprint&&P.onGround?1:0,sprint?7.5:11,dt);if(sprint)G.sprintLock=.2;else G.sprintLock=Math.max(0,G.sprintLock-dt);
   const op=myOp(),spdMul=(op.speed||1)*(G.w?G.w.move:1);
   const base=P.stance===2?CFG.prone:P.stance===1?CFG.crouch:sprint?CFG.sprint:CFG.walk;
-  const speed=(P.downed?.42:base*spdMul*(1-.22*clamp((35-P.hp)/25,0,1)))*(P.inWire?.33:1)   /* badly hurt: a bit slower */*lerp(1,CFG.adsMul,G.ads)*(f<0?.82:f===0&&s?.9:1);
+  const speed=(P.downed?.42:base*spdMul*(1-hurtSlow()))*(P.inWire?.33:1)   /* badly hurt: a bit slower */*lerp(1,CFG.adsMul,G.ads)*(f<0?.82:f===0&&s?.9:1);
   const sin=Math.sin(P.yaw),cos=Math.cos(P.yaw);let wx=(-sin*f+cos*s),wz=(-cos*f-sin*s);const l=Math.hypot(wx,wz)||1;
   wx=wx/l*speed*(f||s?1:0);wz=wz/l*speed*(f||s?1:0);
   const acc=P.onGround?((f||s)?(sprint?CFG.accel*1.15:CFG.accel):CFG.decel):CFG.airAccel;P.vel.x=damp(P.vel.x,wx,acc,dt);P.vel.z=damp(P.vel.z,wz,acc,dt);
@@ -2110,11 +2188,12 @@ function updHurt(dt){const u=upMat.uniforms;
     const helper=ACTORS.find(a=>a.team===PSIDE&&a.alive&&a.reviving);if(!helper){const sq=ACTORS.filter(a=>a.team===PSIDE&&a.alive)[0];if(sq){sq.reviving=true;sq.reviveT=0}}
     if(P.hp<=0||!ACTORS.some(a=>a.team===PSIDE&&a.alive)||PHASE!=='action'){P.downed=null;if(PHASE==='action'){P.hp=0;P.alive=false;onPlayerDown()}}}
   if(!P.alive||PHASE==='menu'){P.downed=null}
-  const live=P.alive&&running;const low=live?clamp((75-P.hp)/60,0,1):0,dn=live&&P.downed?1:0;
+  const live=P.alive&&running;const low=live?clamp((75-P.hp)/60,0,1):0,dn=live&&P.downed?1:0;if(!P.alive||DRONE.active){const ov=$('scopeOv');if(ov._v)scopeOff()}
   HFX.hit=Math.max(0,HFX.hit-dt*1.1);HFX.ring=Math.max(0,HFX.ring-dt*1.2);for(const v of u.sm.value)if(v.z>0)v.z=Math.max(0,v.z-dt*(live?.28:1));
   HFX.blood=damp(HFX.blood,dn?1:Math.min(1,low*1.05+HFX.hit*.45),HFX.hit>.5?14:3,dt);HFX.down=damp(HFX.down,dn,3,dt);u.blood.value=HFX.blood;u.downed.value=HFX.down;
   /* heartbeat: starts under ~45 HP, faster and louder as you weaken, loudest while down */
-  const hb=dn?1:live?clamp((60-P.hp)/45,0,1):0;if(hb>0){HFX.beatT-=dt;if(HFX.beatT<=0){HFX.beatT=dn?.8:lerp(1.05,.6,hb);playHeart(dn?1.45:.6+.85*hb)}}else HFX.beatT=0;
+  const hf=P.maxHp?P.hp/P.maxHp:1,hb=dn?1:live?clamp((.55-hf)/.45,0,1):0;if(hb>0){HFX.beatT-=dt;if(HFX.beatT<=0){HFX.beatT=dn?.6:lerp(.95,.4,Math.pow(hb,.8));playHeart(dn?1.9:.75+1.35*hb);
+    if(hb>.3||dn){HFX.hit=Math.max(HFX.hit,.1+.32*hb);camShake(.025+.05*hb)}}}else HFX.beatT=0;
   const ring=live?Math.pow(Math.min(1,HFX.ring/1.6),2)*.045:0;   // a short fading whine after a big hit, never constant
   setHurtAudio(dn?480:live?lerp(20000,900,Math.max(low*.9,HFX.hit*.8,Math.min(1,HFX.ring)*.7)):20000,ring)}
 
@@ -2755,18 +2834,18 @@ function snapshotWorld(){initState.props=PROPS.map(p=>({p:p.b.position.clone(),q
 function resetWorld(){WORLD_EPOCH++;clearRein();for(const c of CELLS){if(!c.alive){c.alive=true;c.solid.alive=true;c.w.body.addShape(c.shape,c.off);c.w.body.aabbNeedsUpdate=true}c.hp=c.hpMax;const ctr=c.min.clone().add(c.max).multiplyScalar(.5);
     _m4.compose(ctr,_q.set(0,0,0,1),_sc.copy(c.max).sub(c.min));c.im.setMatrixAt(c.id,_m4);c.im.setColorAt(c.id,c.base)}
   for(const k in cellMeshes){cellMeshes[k].instanceMatrix.needsUpdate=true;cellMeshes[k].instanceColor.needsUpdate=true}
-  for(const p of PLANKS){if(!p.alive){p.alive=true;p.solid.alive=true;PW.addBody(p.body)}p.hp=38;p.m.rotation.copy(p.rot0);plankSync(p)}
+  for(const p of PLANKS){const up=!!p.o.bar;if(up&&!p.alive){p.alive=true;p.solid.alive=true;PW.addBody(p.body)}else if(!up&&p.alive){p.alive=false;p.solid.alive=false;PW.removeBody(p.body)}p.hp=38;p.m.rotation.copy(p.rot0);plankSync(p)}
   PROPS.forEach((p,i)=>{const s=initState.props[i];p.b.position.copy(s.p);p.b.quaternion.copy(s.q);p.b.velocity.set(0,0,0);p.b.angularVelocity.set(0,0,0);p.b.sleep()});
   DEBRIS.splice(0).forEach(o=>{PW.removeBody(o.body);scene.remove(o.mesh)});restoreWallItems();resetCams();DECALS.splice(0).forEach(m=>scene.remove(m));PARTS.length=0;
   GAD.placed.splice(0).forEach(c=>scene.remove(c.g));GAD.cutters.splice(0).forEach(c=>scene.remove(c.g));GAD.nades.splice(0).forEach(n=>{PW.removeBody(n.b);scene.remove(n.m)});
-  TRACERS.splice(0);clearActors();CRUMBS.length=0;rebatchAll();clearFort();dgClear();resetHatches();DRONE.g.visible=false}
+  TRACERS.splice(0);bloodClear();clearActors();CRUMBS.length=0;rebatchAll();clearFort();dgClear();resetHatches();DRONE.g.visible=false}
 function startMatch(){mstReset();MODE=SET.mode;ROUND=0;SCORE={atk:0,def:0};MATCH_NIGHT=SET.tod==='night'||(SET.tod==='rand'&&Math.random()<.5);if(MODE==='assault'){showInter();return}PSIDE='atk';startRound()}
 /* each primary remembers its own optic; the SMG comes with the compact reflex sight */
-function sightFor(k){const v=(SET.sights&&SET.sights[k])||(k==='smg'?'reflex':k==='dmr'?'x25d':SET.sight||'red');return k==='sg'&&/^x/.test(v)?'red':v==='x25d'&&k!=='dmr'?'x25':v==='x40'&&k!=='dmr'?'x30':v}
+function sightFor(k){const v=(SET.sights&&SET.sights[k])||(k==='smg'?'reflex':k==='dmr'?'x25d':k==='sg'?'ring':SET.sight||'red');return k==='sg'&&/^x/.test(v)?'red':v==='ring'&&k!=='sg'?'red':v==='x25d'&&k!=='dmr'?'x25':v==='x40'&&k!=='dmr'?'x30':v}
 function startRound(){if(DRONE.active)endDrone();ROUND++;SPROT.off=false;dfzReset();resetWorld();clearSmokes();nightRound();PSIDE=MODE==='assault'?INTER.side:'atk';PLAYER_REF.team=PSIDE;SPAWN_NOW=MODE==='assault'?ENTRIES[INTER.entry]:ENTRIES[0];SPAWN.atk.copy(SPAWN_NOW.p);SPAWN.yaw=SPAWN_NOW.yaw;
   if(MODE==='assault')pickSite(PSIDE==='def'||(self.NETG&&NETG.active)?INTER.site:undefined);
   if(!DOPS[SET.dop])SET.dop='bastion';if(!OPS[SET.op])SET.op='slate';
-  {const myOp=PSIDE==='def'?DOPS[SET.dop]:OPS[SET.op];hud.meOp.innerHTML=opIcon(PSIDE==='def'?SET.dop:SET.op,'mi')+'<span></span>';hud.meOp.lastChild.textContent=myOp.name+' · '+myOp.role}DYN.cap=1;DYN.good=0;roundOver=false;secureT=0;SQUAD_PUSH=false;SPEC.on=false;$('hud').classList.remove('spec');P.vault=null;P.lastHit=null;dmgT=0;flashWhite=0;hurtDirs=[];mouseL=mouseR=false;
+  {const myOp=PSIDE==='def'?DOPS[SET.dop]:OPS[SET.op];hud.meOp.innerHTML=opIcon(PSIDE==='def'?SET.dop:SET.op,'mi')+'<span></span>';hud.meOp.lastChild.textContent=myOp.name+' · '+myOp.role}DYN.cap=1;DYN.good=0;roundOver=false;secureT=0;SQUAD_PUSH=false;SPEC.on=false;$('hud').classList.remove('spec');P.vault=null;P.lastHit=null;dmgT=0;flashWhite=0;hurtDirs=[];mouseL=mouseR=false;scopeOff();
   const op=PSIDE==='def'?{...OPS.slate,...(DOPS[SET.dop]||{}),gadget:'none',count:0,extra:null}:OPS[SET.op];P.maxHp=op.armor===3?125:op.armor===2?110:100;P.hp=P.maxHp;P.alive=true;P.downed=null;HFX.ring=HFX.hit=0;endRappel();P.safe=null;P.pos.copy(SPAWN.atk);P.vel.set(0,0,0);P.yaw=SPAWN.yaw;P.stepOff=0;havePrev=false;P.pitch=-.03;P.stance=0;P.stK=0;keys.KeyZ_t=false;keys.KeyC_t=false;P.leanTog=0;P.leanT=0;
   GV.type=null;GV.hold=false;hideGVModels();setLoadout(SET.primary,sightFor(SET.primary));try{R.compile(vmScene,vmCam)}catch(e){}/* compile the new gun's shaders now, not on the first frame of the action phase */GAD.count=op.count;GAD.extra=op.extra?op.extra.charge:0;GAD.sec2=sec2For(PSIDE)==='shield'?1:2;GAD.rein=PSIDE==='def'?3:0;
   if(PSIDE==='def'&&MODE==='assault'){const st=OBJ_SITES.find(s=>s.name===OBJ.name),sp=st.spots[0];P.pos.copy(sp[1]);P.yaw=Math.atan2(-(sp[2].x-sp[1].x),-(sp[2].z-sp[1].z))}
@@ -2785,7 +2864,7 @@ function startRound(){if(DRONE.active)endDrone();ROUND++;SPROT.off=false;dfzRese
   if(NETON&&MODE==='assault')netSpawnPuppets();
   updTeamBars();
   if(MODE==='training'){PHASE='action';phaseT=Infinity;setPrepWall(false);hud.obj._k=null;hud.obj.textContent='TRAINING · BREACH ANYTHING · NO TIME LIMIT';tip('Training: unlimited gadgets',2)}
-  else if(PSIDE==='def'){PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · FORTIFY THE '+OBJ.name;setPrepWall(true);tip('Prep: reinforce walls (F, three each) · '+((DOPS[SET.dop]||{}).name||'')+' gadget (G) · '+((SEC2.def.find(x=>x[0]===sec2For('def'))||[0,''])[1]).toLowerCase()+' (X)'+(NIGHT?' · NIGHT: weapon light (L)':''),4.5)}
+  else if(PSIDE==='def'){PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · FORTIFY THE '+OBJ.name;setPrepWall(true);tip('Prep: reinforce walls (F, three each) · barricade doors and windows (F) · '+((DOPS[SET.dop]||{}).name||'')+' gadget (G) · '+((SEC2.def.find(x=>x[0]===sec2For('def'))||[0,''])[1]).toLowerCase()+' (X)'+(NIGHT?' · NIGHT: weapon light (L)':''),4.5)}
   else{PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · SCOUT WITH YOUR DRONE';setPrepWall(true);startDrone(SPAWN_NOW.drone.clone(),SPAWN_NOW.yaw);tip('Prep phase: scout with your drone. Click to mark defenders'+(NIGHT?' · NIGHT ROUND: weapon light on L':''),3.4)}
   hud.feed.innerHTML='';showHUD();roundBanner()}
 /* round intro: number, your side and the site, match point when one more round decides it */
@@ -2801,7 +2880,8 @@ function endRound(won,why){if(roundOver)return;roundOver=true;if(won)SCORE.atk++
     const r=$('reStats');r.innerHTML='';rows.forEach(([a,b])=>{const s=document.createElement('span');s.textContent=a;const v=document.createElement('b');v.textContent=b;r.append(s,v)});
     $('reNext').textContent=over?'BACK TO MENU':'NEXT ROUND';$('reNext').onclick=()=>{$('roundEnd').classList.add('hide');if(over)toMenu();else showInter()};
     $('roundEnd').classList.remove('hide');hud.dronehud.classList.remove('on')},1800)}
-function onPlayerDown(){endRappel();const kb=P.lastHit&&P.lastHit.by;if(!(self.NETG&&NETG.active))mstKill(kb&&kb.name||null,'me',!!kb&&kb.team===PSIDE);if(kb&&kb.name)killFeed(kb.name,kb.team||(PSIDE==='atk'?'def':'atk'),SET.name,PSIDE,!!(P.lastHit&&P.lastHit.head),kb.op||null,PSIDE==='def'?SET.dop:SET.op);camShake(.6);if(DRONE.active)endDrone();if(GV.type)endGV(false);mouseL=mouseR=false;
+function scopeOff(){G.ads=0;const ov=$('scopeOv');if(ov&&ov._v!==0){ov._v=0;ov.style.display='none';ov.style.opacity=0}}
+function onPlayerDown(){scopeOff();endRappel();const kb=P.lastHit&&P.lastHit.by;if(!(self.NETG&&NETG.active))mstKill(kb&&kb.name||null,'me',!!kb&&kb.team===PSIDE);if(kb&&kb.name)killFeed(kb.name,kb.team||(PSIDE==='atk'?'def':'atk'),SET.name,PSIDE,!!(P.lastHit&&P.lastHit.head),kb.op||null,PSIDE==='def'?SET.dop:SET.op);camShake(.6);if(DRONE.active)endDrone();if(GV.type)endGV(false);mouseL=mouseR=false;
   // leave a body behind
   try{const hb=buildHumanoid('atk'),dummy={body:hb,root:hb.root};hb.root.position.copy(P.pos);hb.root.rotation.y=P.yaw+Math.PI;scene.add(hb.root);
     const from=P.lastHit&&P.lastHit.from,dir=from?P.pos.clone().sub(from).setY(0).normalize():V3(Math.sin(P.yaw),0,Math.cos(P.yaw));makeRagdoll(dummy,dir,null,P.lastHit&&P.lastHit.head)}catch(e){}
@@ -3225,9 +3305,10 @@ const OPSVG=c=>`<svg viewBox="0 0 86 100"><rect width="86" height="100" rx="12" 
 let TAB='play';
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 /* optic picker that shows what you will see through each sight, like Siege's sight menu */
-function opticSVG(k){const R='#ff3a28',bg='<rect width="120" height="72" fill="#1d2228"/>',glo='<defs><filter id="og'+k+'"><feGaussianBlur stdDeviation=".8"/></filter></defs>';
+function opticSVG(k){const R=SET.xc||'#ff3a28',bg='<rect width="120" height="72" fill="#1d2228"/>',glo='<defs><filter id="og'+k+'"><feGaussianBlur stdDeviation=".8"/></filter></defs>';
   const lens=(inner)=>bg+glo+'<circle cx="60" cy="36" r="30" fill="#7d93a3"/><circle cx="60" cy="36" r="30" fill="url(#)" opacity="0"/>'+inner+'<circle cx="60" cy="36" r="30" fill="none" stroke="#0c0e10" stroke-width="5"/>';
   if(k==='red')return lens('<circle cx="60" cy="36" r="2.6" fill="'+R+'" filter="url(#og'+k+')"/><circle cx="60" cy="36" r="1.6" fill="#ffd0c8"/>');
+  if(k==='ring')return lens('<circle cx="60" cy="36" r="13" fill="none" stroke="'+R+'" stroke-width="1" filter="url(#og'+k+')"/><circle cx="60" cy="36" r="13" fill="none" stroke="#ffe6e0" stroke-width=".35"/>');
   if(k==='holo')return bg+glo+'<rect x="22" y="12" width="76" height="48" rx="8" fill="#7d93a3" stroke="#0c0e10" stroke-width="5"/><g stroke="'+R+'" stroke-width="1.3" filter="url(#og'+k+')"><path d="M60 20V31M60 41V52M40 36H55M65 36H80"/></g><g stroke="#ffb3a8" stroke-width=".6"><path d="M60 20V31M60 41V52M40 36H55M65 36H80"/></g><circle cx="60" cy="36" r="1.7" fill="#ffd0c8"/>';
   if(k==='reflex')return lens('<circle cx="60" cy="36" r="9" fill="none" stroke="'+R+'" stroke-width="1.6" filter="url(#og'+k+')"/><circle cx="60" cy="36" r="9" fill="none" stroke="#ffb3a8" stroke-width=".6"/><circle cx="60" cy="36" r="1.6" fill="#ffd0c8"/>');
   if(k==='x25')return bg+'<circle cx="60" cy="36" r="31" fill="#8aa0ad"/><g stroke="#050505" stroke-width=".8"><path d="M29 36H54M66 36H91M60 5V30M60 42V67"/><path d="M57 48H63M58 54H62"/></g><circle cx="60" cy="36" r="4.2" fill="none" stroke="'+R+'" stroke-width="1.2"/><circle cx="60" cy="36" r="1.2" fill="'+R+'"/><circle cx="60" cy="36" r="31" fill="none" stroke="#0c0e10" stroke-width="6"/>';
@@ -3271,7 +3352,7 @@ function renderPane(){const p=$('pane');p.innerHTML='';const w=el('div','pane');
   else if(TAB==='load'){w.append(el('h1','h1','Loadout'),el('p','sub','Primary weapon and optic. Every attacker also carries the SP-9 pistol.'));const g=el('div','grid4');
     ['ar','smg','sg','dmr'].forEach(k=>{const d=GUNS[k],c=el('button','card sel gun'+(SET.primary===k?' on':''));c.append(el('h3',null,d.short),el('p',null,d.name));const b=el('div','bars');
       Object.entries(d.stats).forEach(([n,v])=>{b.append(el('span',null,n));const bar=el('div');const i=el('i');i.style.width=(v*100)+'%';bar.append(i);b.append(bar)});c.append(b);c.onclick=()=>{SET.primary=k;saveSet();SFX.ui();renderPane()};g.append(c)});
-    w.append(g,el('div','label','OPTIC'),opticPicker([['red','RED DOT'],['holo','HOLOGRAPHIC'],['reflex','REFLEX']].concat(SET.primary==='sg'?[]:[['x15a','1.5X PRISM'],['x15b','1.5X TUBE'],['x25','2.0X SCOPE'],['x30','3.0X COMBAT']]).concat(SET.primary==='dmr'?[['x25d','2.5X MARKSMAN'],['x40','4.0X LONG']]:[]),sightFor(SET.primary),v=>{SET.sights=Object.assign({},SET.sights,{[SET.primary]:v});saveSet()}));
+    w.append(g,el('div','label','OPTIC'),opticPicker((SET.primary==='sg'?[['ring','SHOTGUN RING']]:[]).concat([['red','RED DOT'],['holo','HOLOGRAPHIC'],['reflex','REFLEX']]).concat(SET.primary==='sg'?[]:[['x15a','1.5X PRISM'],['x15b','1.5X TUBE'],['x25','2.0X SCOPE'],['x30','3.0X COMBAT']]).concat(SET.primary==='dmr'?[['x25d','2.5X MARKSMAN'],['x40','4.0X LONG']]:[]),sightFor(SET.primary),v=>{SET.sights=Object.assign({},SET.sights,{[SET.primary]:v});saveSet()}));
     const brow=(k,label)=>{const note=el('p','sub',BARRELS[barrelFor(k)].d);note.style.margin='6px 0 0';w.append(el('div','label',label),seg(BARREL_FOR[k].map(b=>[b,BARRELS[b].name]),barrelFor(k),v=>{SET.barrels=Object.assign({},SET.barrels,{[k]:v});saveSet();note.textContent=BARRELS[v].d}),note)};
     brow(SET.primary,'BARREL · '+GUNS[SET.primary].short);const sk=(OPS[SET.op]||{}).secondary||'pistol';brow(sk,'SIDEARM BARREL · '+GUNS[sk].short)}
   else if(TAB==='arm'){armoryPane(w)}
@@ -3280,7 +3361,7 @@ function renderPane(){const p=$('pane');p.innerHTML='';const w=el('div','pane');
       ['Fire mode','B'],['Melee (breaks walls)','V'],['Operator gadget','G'],['Place another charge (Slate)','Shift + G'],['Put detonator away','1 / Click'],['Breach charge (Halden)','H'],['Inspect weapon','I'],['Fullscreen','F'],['Reinforce wall (defender)','F'],['Scoreboard (hold)','Tab'],['Drone: mark / exit','Click / E'],['Pause','Esc / P'],['Chat (online)','T'],['Weapon light (night rounds)','L'],['Plant / disable defuser (hold)','4']].forEach(([a,b])=>{const d=el('div');d.append(el('span',null,a),el('kbd',null,b));k.append(d)});w.append(k)}}
 const THEMES=[['#ffb020','AMBER'],['#3de7ff','ICE'],['#8be04a','LIME'],['#ff4d5e','CRIMSON'],['#b07cff','VIOLET'],['#e8e8e8','MONO']];
 function applyTheme(){document.documentElement.style.setProperty('--acc',SET.theme||'#ffb020')}
-function applyReticle(){const r=document.documentElement.style;r.setProperty('--xc',SET.xc||'rgba(255,255,255,.95)');r.setProperty('--xw',(SET.xw||2)+'px')}
+function applyReticle(){const r=document.documentElement.style;r.setProperty('--xw',(SET.xw||2)+'px');r.setProperty('--rc',SET.xc||'#ff2a1a');RETM.forEach(retApply)}
 function pickRow(c,label,opts,cur,on){const r=el('div','srow');r.append(el('span',null,label));const s=el('div','seg');opts.forEach(([v,lab,col])=>{const b=el('button',cur===v?'on':'',lab);if(col)b.style.color=col;b.onclick=()=>{SFX.ui();on(v);s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};s.append(b)});r.append(s);c.append(r)}
 function settingsInto(c,full){{const r=el('div','srow perf');r.append(el('span',null,'Performance mode'));r.append(seg([[0,'OFF'],[1,'LIGHT · 720p'],[2,'MAX · 720p']],perfLvl(),v=>{SET.perfLvl=v;DYN.scale=DYN.cap=1;DYN.autoPerf=false;saveSet();applyQuality();tip(['Performance mode off','Light performance: 720p, soft shadows, less grass, no AO','Max performance: 720p, no shadows, grass, blur or AO'][v],1.8)}));c.append(r)}
   {const r=el('div','srow');r.append(el('span',null,'Shadows'));r.append(seg([[0,'OFF'],[1,'LOW'],[2,'HIGH']],shadowQ(),v=>{SET.shadowQ=v;SET.shadows=v>0;saveSet();applyQuality()}));c.append(r)}
@@ -3289,8 +3370,8 @@ function settingsInto(c,full){{const r=el('div','srow perf');r.append(el('span',
   const tog=(label,key,after)=>{const r=el('label','srow');r.append(el('span',null,label));const cb=el('input');cb.type='checkbox';cb.checked=SET[key]!==false;cb.style.width='20px';cb.style.height='20px';
     cb.onchange=()=>{SET[key]=cb.checked;saveSet();after&&after()};r.append(cb,el('output',null,''));c.append(r)};
   pickRow(c,'Menu theme',THEMES.map(([v,n])=>[v,n,v]),SET.theme||'#ffb020',v=>{SET.theme=v;saveSet();applyTheme()});
-  pickRow(c,'Reticle colour',[['#ffffff','WHITE','#ffffff'],['#4dff6a','GREEN','#4dff6a'],['#3de7ff','CYAN','#3de7ff'],['#ffe14d','YELLOW','#ffe14d'],['#ff4d4d','RED','#ff4d4d'],['#ff5cf0','PINK','#ff5cf0']],SET.xc||'#ffffff',v=>{SET.xc=v;saveSet();applyReticle()});
-  pickRow(c,'Reticle thickness',[[1,'THIN'],[2,'NORMAL'],[3,'THICK']],SET.xw||2,v=>{SET.xw=v;saveSet();applyReticle()});
+  pickRow(c,'Sight reticle colour (aiming)',[['#ff2a1a','RED','#ff2a1a'],['#4dff6a','GREEN','#4dff6a'],['#3de7ff','CYAN','#3de7ff'],['#ffe14d','YELLOW','#ffe14d'],['#ff5cf0','PINK','#ff5cf0'],['#ffffff','WHITE','#ffffff']],SET.xc||'#ff2a1a',v=>{SET.xc=v;saveSet();applyReticle()});
+  pickRow(c,'Crosshair thickness (hip fire)',[[1,'THIN'],[2,'NORMAL'],[3,'THICK']],SET.xw||2,v=>{SET.xw=v;saveSet();applyReticle()});
   tog('Ambient occlusion','ao');tog('Dynamic resolution (auto-lowers to hold 60 FPS)','dynres',()=>{DYN.scale=1;sizeTargets()});
 const row=(label,key,min,max,step,fmt,apply)=>{const r=el('label','srow');r.append(el('span',null,label));const i=el('input');i.type='range';i.min=min;i.max=max;i.step=step;i.value=SET[key];
   const o=el('output',null,fmt(SET[key]));i.oninput=()=>{SET[key]=+i.value;o.textContent=fmt(SET[key]);apply&&apply();saveSet()};r.append(i,o);c.append(r)};
@@ -3350,7 +3431,7 @@ addEventListener('keydown',e=>{if(!running){return}
   if(e.code==='KeyP'||(e.code==='Escape'&&!locked)){pause();return}keys[e.code]=true;
   if(['Space','ControlLeft','ControlRight','Tab'].includes(e.code))e.preventDefault();
   if(e.repeat)return;
-  if(e.code==='KeyF'){if(PSIDE==='def'&&running&&DFZ.state==='planted'&&P.pos.distanceTo(DFZ.p)<1.7)return;if(PSIDE==='def'&&running&&playerReinforce())return;toggleFS();return}
+  if(e.code==='KeyF'){if(PSIDE==='def'&&running&&DFZ.state==='planted'&&P.pos.distanceTo(DFZ.p)<1.7)return;if(PSIDE==='def'&&running&&(playerBarricade()||playerReinforce()))return;toggleFS();return}
   if(DRONE.active){if(e.code==='Space'&&DRONE.onGround)DRONE.vel.y=3.6;if(e.code==='KeyE'||e.code==='Enter'||e.code==='Digit5'){endDrone()}return}
   if(!P.alive)return;
   if(P.rap&&(e.code==='KeyC'||e.code==='ControlLeft'||e.code==='KeyZ')){endRappel();return}
@@ -3379,7 +3460,8 @@ function updFps(raw){fpsA+=raw;fpsN++;if(fpsA>=.5){fpsT=Math.round(fpsN/fpsA);fp
 function prompts(){let t='',rp=null;if((PHASE==='action'||PHASE==='prep'&&PSIDE==='def'&&MODE==='assault')&&!DRONE.active&&P.alive){const op=OPS[SET.op],h=lookHit(2.2);
     if(PHASE==='action'&&MODE==='assault'&&PSIDE==='atk'&&DFZ.state==='none'&&inObjP(P.pos)&&!DFZ.busy)t='<kbd>4</kbd>Hold to plant the defuser';
     else if(PHASE==='action'&&MODE==='assault'&&PSIDE==='def'&&DFZ.state==='planted'&&P.pos.distanceTo(DFZ.p)<1.7&&!DFZ.busy)t='<kbd>4</kbd>Hold to disable the defuser';
-    else if(PSIDE==='def'){const a=MODE==='assault'?dgPrompt(h):'';rp=reinPreview(h);t=[rp?'<kbd>F</kbd>Reinforce this section · '+GAD.rein+' left':'',a].filter(Boolean).join(' &nbsp; ')}
+    else if(PSIDE==='def'){const a=MODE==='assault'?dgPrompt(h):'',bo=MODE==='assault'?barTarget():null;rp=bo?null:reinPreview(h);
+      t=[bo&&!bo.planks.some(p=>p.alive)?'<kbd>F</kbd>Barricade this '+(bo.sill?'window':'doorway'):'',rp?'<kbd>F</kbd>Reinforce this section · '+GAD.rein+' left':'',a].filter(Boolean).join(' &nbsp; ')}
     else if(h&&h.s.kind==='cell'&&h.s.ref.type==='rein'&&shockAt(h.s.ref))t='⚡ Electrified wall · EMP the shock box first';
     else if(GAD.placed.length)t='<kbd>G</kbd>Detonate breach charge';
     else if(h&&op.gadget==='charge'&&GAD.count>0&&(h.s.kind==='cell'&&breachable(h.s.ref)||h.s.kind==='plank'))t='<kbd>G</kbd>Place breach charge';
@@ -3421,14 +3503,14 @@ function edgeTurn(dt){if(!running)return;
 document.addEventListener('mouseleave',e=>{MX=clamp(e.clientX,0,innerWidth);MY=clamp(e.clientY,0,innerHeight)});
 addEventListener('mouseout',e=>{if(!e.relatedTarget){MX=clamp(e.clientX,0,innerWidth);MY=clamp(e.clientY,0,innerHeight)}});
 function phaseTNow(){return phaseT}
-function tick(dt){updListener();sbTick(dt);updHurt(dt);updSmokes(dt);netTick(dt);updRein(dt);if(PSIDE==='atk'&&PHASE==='prep'&&MODE==='assault'&&!DRONE.active){const d=P.pos.clone().sub(SPAWN.atk);d.y=0;if(d.length()>7){d.setLength(7);P.pos.x=SPAWN.atk.x+d.x;P.pos.z=SPAWN.atk.z+d.z}}   /* attackers wait at their entry point during prep */updLamps(dt);fortPlayer(dt);edgeTurn(dt);updLockHint();
+function tick(dt){updListener();sbTick(dt);bloodTrail(dt);updHurt(dt);updSmokes(dt);netTick(dt);updRein(dt);if(PSIDE==='atk'&&PHASE==='prep'&&MODE==='assault'&&!DRONE.active){const d=P.pos.clone().sub(SPAWN.atk);d.y=0;if(d.length()>7){d.setLength(7);P.pos.x=SPAWN.atk.x+d.x;P.pos.z=SPAWN.atk.z+d.z}}   /* attackers wait at their entry point during prep */updLamps(dt);fortPlayer(dt);edgeTurn(dt);updLockHint();
   time+=dt;
   let hs=0;
   if(DRONE.active){droneMove(dt);cam.position.set(DRONE.pos.x,DRONE.pos.y+.14,DRONE.pos.z);cam.rotation.set(0,0,0);cam.rotateY(DRONE.yaw);cam.rotateX(DRONE.pitch);cam.fov=damp(cam.fov,90,10,dt);cam.updateProjectionMatrix()}
   else if(P.alive){hs=move(dt)||0;crumbT-=dt;if(crumbT<=0){crumbT=.1;dropCrumb()}}
   const w=G.w;
   if(!P.alive&&SPEC.on)specCam(dt);
-  else if(!DRONE.active&&w){const canAds=mouseR&&!P.downed&&!GV.type&&!G.reloading&&G.sprintK<.5&&G.inspT<0&&G.meleeT<0&&P.alive&&!P.vault;G.ads=damp(G.ads,canAds?1:0,canAds?14:12,dt);
+  else if(!DRONE.active&&w){const canAds=mouseR&&!P.downed&&!GV.type&&!G.reloading&&G.sprintK<.5&&G.inspT<0&&G.meleeT<0&&P.alive&&!P.vault;G.ads=damp(G.ads,canAds?1:0,canAds?(w.sight==='ring'?16.8:14):12,dt);
     if(mouseL&&w.auto&&w.mode===0)fire();G.bloom=damp(G.bloom,0,time-G.lastShot>.12?7:2,dt);if(time-G.lastShot>.25)G.shotIdx=0;
     if(G.recPendP||G.recPendY){const a=1-Math.exp(-dt*26),dp=G.recPendP*a,dy=G.recPendY*a;P.pitch=clamp(P.pitch+dp,-1.5,1.5);P.yaw+=dy;G.recPendP-=dp;G.recPendY-=dy;if(Math.abs(G.recPendP)<1e-5&&Math.abs(G.recPendY)<1e-5)G.recPendP=G.recPendY=0}
     if(time-G.lastShot>.09&&(G.recoilAcc>0||Math.abs(G.recoilYawAcc)>0)){const r=damp(0,G.recoilAcc,9,dt),ry=damp(0,G.recoilYawAcc,9,dt);P.pitch-=r*.7;P.yaw-=ry*.55;G.recoilAcc-=r;G.recoilYawAcc-=ry;if(G.recoilAcc<1e-4)G.recoilAcc=0}
@@ -3471,7 +3553,7 @@ const syncOne=(o,b)=>{o.position.copy(b.interpolatedPosition);o.quaternion.copy(
 /* anti-tunnelling: finer physics steps plus a speed cap, so props, debris and bodies can't skip through thin walls or furniture */
 PW.addEventListener('preStep',()=>{const nb=GAD.nades.length?new Set(GAD.nades.map(n=>n.b)):null;for(const b of PW.bodies){if(b.mass<=0||b.sleepState===2||nb&&nb.has(b))continue;
   const v=b.velocity,sq=v.x*v.x+v.y*v.y+v.z*v.z;if(sq>121){const k=11/Math.sqrt(sq);v.x*=k;v.y*=k;v.z*=k}}});
-function syncPhys(){for(const p of PROPS)syncOne(p.g,p.b);for(const o of DEBRIS)syncOne(o.mesh,o.body);for(const n of GAD.nades)syncOne(n.m,n.b);batchTick()}
+function syncPhys(){if(DEBRIS.length&&DEBRIS[0].die<performance.now()){const o=DEBRIS.shift();PW.removeBody(o.body);scene.remove(o.mesh)}for(const p of PROPS)syncOne(p.g,p.b);for(const o of DEBRIS)syncOne(o.mesh,o.body);for(const n of GAD.nades)syncOne(n.m,n.b);batchTick()}
 
 /* ================================================================ GADGET VIEWMODELS + ANIMATIONS */
 /* Gadgets are used through first-person animations: the action (placing, throwing) happens at a set moment of the motion. */
@@ -3901,7 +3983,7 @@ function renderInter(){const box=$('interBody'),keepY=box.scrollTop;box.innerHTM
   const col=el('div','icols');const L=el('div','icol'),Rr=el('div','icol');col.append(L,Rr);box.append(col);
   // where to go
   L.append(el('div','label',atk?'ENTRY POINT':'SITE TO DEFEND'));const loc=el('div','ilocs');
-  (atk?ENTRIES.map((e,i)=>[i,e.name,e.d]):OBJ_SITES.map((s,i)=>[i,s.name,({'MASTER BEDROOM':'Upstairs. Armored windows, walls on the hallway and the stairs, a window onto the loft.','SERVER ROOM':'Basement. No windows: one hatch above, a doorway and the stairs.','GARAGE':'Ground floor of the wing. Garage door, the mudroom and the den.','LOFT OFFICE':'The wing\'s upper floor. A hatch down into the den, two doors, windows on three sides.'})[s.name]||''])).forEach(([i,nm,d])=>{
+  (atk?ENTRIES.map((e,i)=>[i,e.name,e.d]):OBJ_SITES.map((s,i)=>[i,s.name,({'MASTER BEDROOM':'Upstairs. Armored windows, walls on the hallway and the stairs, a window onto the loft.','SERVER ROOM':'Basement. No windows: one hatch above, a doorway and the stairs.','GARAGE':'Ground floor of the wing. Garage door, the mudroom, the den and stairs up to the loft.','LOFT OFFICE':'The wing\'s upper floor. A hatch down into the den, two doors, windows on three sides.'})[s.name]||''])).forEach(([i,nm,d])=>{
     const on=(atk?INTER.entry:INTER.site)===i,b=el('button','iloc'+(on?' on':''));b.append(el('b',null,nm),el('span',null,d));b.onclick=()=>{SFX.ui();if(atk)INTER.entry=i;else INTER.site=i;renderInter()};loc.append(b)});
   L.append(loc,mapMini(atk));
   // operator
@@ -3910,7 +3992,7 @@ function renderInter(){const box=$('interBody'),keepY=box.scrollTop;box.innerHTM
     b.onclick=()=>{SFX.ui();if(atk)SET.op=k;else SET.dop=k;renderInter()};ops.append(b)});L.append(ops);{const od=(atk?OPS[SET.op]:DOPS[SET.dop])||{},dp=el('p','sub',od.desc||'');dp.style.margin='6px 0 0';dp.style.maxWidth='560px';L.append(dp)}
   // weapon
   Rr.append(el('div','label','PRIMARY'));const g=el('div','iguns');['ar','smg','sg','dmr'].forEach(k=>{const b=el('button','igun'+(SET.primary===k?' on':''));b.append(el('b',null,GUNS[k].short),el('span',null,GUNS[k].name));b.onclick=()=>{SFX.ui();SET.primary=k;renderInter()};g.append(b)});Rr.append(g);
-  Rr.append(el('div','label','OPTIC'),opticPicker([['red','RED DOT'],['holo','HOLOGRAPHIC'],['reflex','REFLEX']].concat(SET.primary==='sg'?[]:[['x15a','1.5X PRISM'],['x15b','1.5X TUBE'],['x25','2.0X SCOPE'],['x30','3.0X COMBAT']]).concat(SET.primary==='dmr'?[['x25d','2.5X MARKSMAN'],['x40','4.0X LONG']]:[]),sightFor(SET.primary),v=>{SET.sights=Object.assign({},SET.sights,{[SET.primary]:v});renderInter()}));
+  Rr.append(el('div','label','OPTIC'),opticPicker((SET.primary==='sg'?[['ring','SHOTGUN RING']]:[]).concat([['red','RED DOT'],['holo','HOLOGRAPHIC'],['reflex','REFLEX']]).concat(SET.primary==='sg'?[]:[['x15a','1.5X PRISM'],['x15b','1.5X TUBE'],['x25','2.0X SCOPE'],['x30','3.0X COMBAT']]).concat(SET.primary==='dmr'?[['x25d','2.5X MARKSMAN'],['x40','4.0X LONG']]:[]),sightFor(SET.primary),v=>{SET.sights=Object.assign({},SET.sights,{[SET.primary]:v});renderInter()}));
   const brow=(k,label)=>{const note=el('p','sub',BARRELS[barrelFor(k)].d);note.style.margin='4px 0 0';const s=el('div','seg');BARREL_FOR[k].forEach(bk=>{const b=el('button',bk===barrelFor(k)?'on':'',BARRELS[bk].name);b.onclick=()=>{SFX.ui();SET.barrels=Object.assign({},SET.barrels,{[k]:bk});renderInter()};s.append(b)});Rr.append(el('div','label',label),s,note)};
   brow(SET.primary,'BARREL · '+GUNS[SET.primary].short);const sk=atk?((OPS[SET.op]||{}).secondary||'pistol'):'pistol';brow(sk,'SIDEARM · '+GUNS[sk].short);
   Rr.append(el('div','label','SECONDARY GADGET  ·  X'));const s2=el('div','ilocs two');SEC2[INTER.side].forEach(([k,nm,d])=>{const on=sec2For(INTER.side)===k,b=el('button','iloc'+(on?' on':''));b.append(el('b',null,nm),el('span',null,d));
@@ -3920,14 +4002,14 @@ function renderInter(){const box=$('interBody'),keepY=box.scrollTop;box.innerHTM
   const opn=(atk?OPS[SET.op]:DOPS[SET.dop])||{},where=atk?(ENTRIES[INTER.entry]||ENTRIES[0]).name:(OBJ_SITES[INTER.site]||OBJ_SITES[0]).name,
     sum=el('div','isum');sum.innerHTML=`<b>${where}</b> · ${(opn.name||'').toUpperCase()} · ${GUNS[SET.primary].short} + ${OPTIC_NAMES[sightFor(SET.primary)]||''} · ${((SEC2[INTER.side].find(x=>x[0]===sec2For(INTER.side))||[0,''])[1])}`;
   const bb=el('div','btns ibar');bb.append(sum,go);box.append(bb);box.scrollTop=keepY}
-const OPTIC_NAMES={red:'RED DOT',holo:'HOLOGRAPHIC',reflex:'REFLEX',x15a:'1.5X PRISM',x15b:'1.5X TUBE',x25:'2.0X SCOPE',x30:'3.0X COMBAT',x25d:'2.5X MARKSMAN',x40:'4.0X LONG'};
+const OPTIC_NAMES={ring:'SHOTGUN RING',red:'RED DOT',holo:'HOLOGRAPHIC',reflex:'REFLEX',x15a:'1.5X PRISM',x15b:'1.5X TUBE',x25:'2.0X SCOPE',x30:'3.0X COMBAT',x25d:'2.5X MARKSMAN',x40:'4.0X LONG'};
 /* top-down blueprint of the house drawn from the real walls: doors are gaps, windows blue, room names from the nav graph, floor tabs */
 const MAP_FOOT={B:[[-19,-7,-10,5]],G:[[-10,-7,10,7],[-19,-7,-10,5],[10,-7,17.5,-1],[-19,-18.4,-13,-13.4]],U:[[-10,-7,10,7],[-19,-7,-10,5],[10,-7,17.5,-1]]};
 const MAP_ROOMS={hall:'HALL',living:'LIVING',kitchen:'KITCHEN',office:'OFFICE',stairs:'STAIRS',mud:'MUDROOM',den:'DEN',garage:'GARAGE',garage2:'EAST GARAGE',landing:'LANDING',hall2:'HALL',obj:'MASTER BED',study:'STUDY',bed2:'BEDROOM',loft:'LOFT',bonus:'BONUS ROOM',util:'UTILITY',storage:'STORAGE',server:'SERVER'};
 const MAP_FIX={'G|den':[-14.5,-5.2],'G|mud':[-11.5,.6,.72],'G|stairs':[6,-4.5],'G|garage2':[13.75,-4,.85],'U|landing':[6,-4.5],'U|bonus':[13.75,-4,.85],'G|hall':[.5,.3,.8],'U|hall2':[.3,.3,.8],'U|loft':[-14.5,2.3]};
 const mapFl=y=>y<-1?'B':y<2?'G':'U';let MAP_LBL=null;
 function mapLabels(){if(MAP_LBL)return MAP_LBL;const acc={};for(const id in NAV.nodes){const n=NAV.nodes[id],nm=MAP_ROOMS[n.room];if(!nm)continue;const f=mapFl(n.p.y+.1),k=f+'|'+n.room,a=acc[k]||(acc[k]={x:0,z:0,n:0,nm,f});a.x+=n.p.x;a.z+=n.p.z;a.n++}
-  MAP_LBL=Object.entries(acc).map(([k,a])=>{const fx=MAP_FIX[k];return {f:a.f,nm:a.nm,x:fx?fx[0]:a.x/a.n,z:fx?fx[1]:a.z/a.n,k:fx&&fx[2]||1}});MAP_LBL.push({f:'G',nm:'WORKSHOP',x:-16,z:-15.9,k:.8},{f:'U',nm:'LOFT OFFICE',x:-14.5,z:-5.4,k:.85});return MAP_LBL}
+  MAP_LBL=Object.entries(acc).map(([k,a])=>{const fx=MAP_FIX[k];return {f:a.f,nm:a.nm,x:fx?fx[0]:a.x/a.n,z:fx?fx[1]:a.z/a.n,k:fx&&fx[2]||1}});MAP_LBL.push({f:'G',nm:'WORKSHOP',x:-16,z:-15.9,k:.8},{f:'G',nm:'STAIRS',x:-17.8,z:2.2,k:.7},{f:'U',nm:'STAIRS',x:-17.8,z:2.2,k:.7},{f:'U',nm:'LOFT OFFICE',x:-14.5,z:-5.4,k:.85});return MAP_LBL}
 function mapMini(atk){const key=(atk?'a':'d')+(atk?INTER.entry:INTER.site);if(INTER.mapKey!==key){INTER.mapKey=key;INTER.mapFl=null}
   const site=OBJ_SITES[INTER.site]||OBJ_SITES[0],sfl=mapFl(site.min.y+.1),fl=INTER.mapFl||(atk?'G':sfl),fs=atk?1.2:1.05;
   const [x0,z0,x1,z1]=atk?[-31.5,-22.8,20,15.2]:fl==='G'?[-20.5,-19.6,19,8.6]:[-20.5,-8.4,19,8.6],W=x1-x0,H=z1-z0;
@@ -3991,6 +4073,15 @@ function reinPreview(h){let w=null,sec=null;
     const lo=V3(Math.min(...cs.map(c=>c.min.x)),Math.min(...cs.map(c=>c.min.y)),Math.min(...cs.map(c=>c.min.z))),hi=V3(Math.max(...cs.map(c=>c.max.x)),Math.max(...cs.map(c=>c.max.y)),Math.max(...cs.map(c=>c.max.z)));
     RPV.m.position.copy(lo).add(hi).multiplyScalar(.5);RPV.m.scale.copy(hi.sub(lo)).add(V3(.07,.02,.07))}
   RPV.m.visible=true;RPV.m.children[0].material.opacity=.12+.06*Math.sin(performance.now()/170);return sec}
+/* the doorway or window the player is looking at, within reach */
+function barTarget(){const o=cam.getWorldPosition(V3()),d=cam.getWorldDirection(V3()),h=lookHit(2.6),lim=h?h.t+.06:2.6;let best=null;
+  for(const op of BAR_OPS){const w=op.barW,nd=w.axis==='x'?d.z:d.x;if(Math.abs(nd)<.05)continue;if(ARMOR.some(a=>a.alive&&a.o===op))continue;const t=(w.c-(w.axis==='x'?o.z:o.x))/nd;if(t<.15||t>2.4||t>lim)continue;
+    const u=w.axis==='x'?o.x+d.x*t:o.z+d.z*t,y=o.y+d.y*t;if(Math.abs(u-op.at)>op.w/2||y<op.barY||y>op.barY+op.h)continue;if(!best||t<best.t)best={o:op,t}}
+  return best&&best.o}
+function playerBarricade(){if(PSIDE!=='def'||!P.alive||P.downed||!(PHASE==='prep'||PHASE==='action')||MODE!=='assault')return false;const o=barTarget();if(!o)return false;
+  if(o.planks.some(p=>p.alive)){tip(o.planks.every(p=>p.alive)?'Already barricaded':'Clear the broken barricade first',1.2);return true}
+  const w=o.barW;if(!o.sill&&[P.pos,...ACTORS.filter(a=>a.alive).map(a=>a.pos)].some(p=>Math.abs((w.axis==='x'?p.x:p.z)-o.at)<o.w/2+.35&&Math.abs((w.axis==='x'?p.z:p.x)-w.c)<.45&&p.y>o.barY-1.9&&p.y<o.barY+o.h)){tip('Step out of the doorway first',1.2);return true}
+  barricadeUp(o,true);if(self.NETG&&NETG.active)NETG.w('barup',{i:BAR_OPS.indexOf(o)});tip(o.sill?'Window barricaded':'Doorway barricaded · drones still fit under it',1.6);return true}
 function playerReinforce(){if(PSIDE!=='def'||!P.alive||P.downed)return false;const h=lookHit(2.2);if(!h||h.s.kind!=='cell'||!SOFT(h.s.ref.type))return false;
   if((GAD.rein||0)<=0){tip('No reinforcements left',1);return true}const c=h.s.ref,w=c.w,secs=wallSections(w),sec=secs.find(([a,b])=>c.i>=a&&c.i<=b);
   if(!sec){tip('This part of the wall cannot be reinforced',1.2);return true}const old=RPANELS.find(p=>p.w===w&&p.sec===sec);if(old&&(old.go||old.done)){tip('Already reinforced',1);return true}if(old)dropPanel(old);
@@ -4177,6 +4268,7 @@ function netShotFx(m){const o=V3(...m.o),d=V3(...m.d);const hit=rayCast(o,d,120)
 function netWorld(m){const k=m.k;
   if(k==='cell'){const c=CELLS[m.i];if(c&&c.alive)killCell(c,m.d?V3(...m.d):null,3)}
   else if(k==='plank'){const p=PLANKS[m.i];if(p&&p.alive)killPlank(p,m.d?V3(...m.d):V3(0,0,1),4)}
+  else if(k==='barup'){const o=BAR_OPS[m.i];if(o)barricadeUp(o,true)}
   else if(k==='hatch'){const h=HATCHES[m.i];if(h)destroyHatch(h)}
   else if(k==='armor'){const a=ARMOR[m.i];if(a)destroyArmor(a,m.f?V3(...m.f):null)}
   else if(k==='wire'){if(m.x!=null)addWire(m.x,m.y,m.z,m.a);else{const w=FORT.wires.find(w=>w.alive&&w.min.clone().add(w.max).multiplyScalar(.5).distanceTo(V3(...m.p))<.8);if(w)destroyWire(w)}}
