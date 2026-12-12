@@ -187,7 +187,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #scopeOv{position:absolute;inset:0;opacity:0;display:none;align-items:center;justify-content:center;
   background:radial-gradient(circle at 50% 50%,transparent 0,transparent 37.5vh,rgba(4,4,5,.9) 38.6vh,#0d0d0f 41vh,#18181b 56vh,#0a0a0b 80vh)}
 #scopeOv .lens{position:absolute;width:77vh;height:77vh;border-radius:50%;box-shadow:inset 0 0 5vh 1.2vh rgba(0,0,0,.8),inset 0 0 0 .35vh rgba(30,30,34,.9);background:radial-gradient(circle,rgba(120,160,200,.0) 60%,rgba(60,90,130,.10) 100%)}
-#scopeOv svg{position:absolute;width:77vh;height:77vh}#scopeOv .r25,#scopeOv .r15a,#scopeOv .r15b{display:none}#scopeOv.mk .r25{display:inline}#scopeOv.mk .r20,#scopeOv.pa .r20,#scopeOv.pb .r20{display:none}#scopeOv.pa .r15a,#scopeOv.pb .r15b{display:inline}
+#scopeOv svg{position:absolute;width:77vh;height:77vh}#scopeOv .r25,#scopeOv .r15a,#scopeOv .r15b,#scopeOv .r30{display:none}#scopeOv.c3 .r30{display:inline}#scopeOv.c3 .r20{display:none}#scopeOv.mk .r25{display:inline}#scopeOv.mk .r20,#scopeOv.pa .r20,#scopeOv.pb .r20{display:none}#scopeOv.pa .r15a,#scopeOv.pb .r15b{display:inline}
 #scopeOv.pa,#scopeOv.pb{background:radial-gradient(circle at 50% 50%,transparent 0,transparent 45vh,rgba(4,4,5,.85) 46.5vh,#0d0d0f 49vh,#18181b 62vh,#0a0a0b 85vh)}#scopeOv.pa .lens,#scopeOv.pb .lens{width:92vh;height:92vh}#scopeOv.pa svg,#scopeOv.pb svg{width:92vh;height:92vh}
 #cross{position:absolute;left:50%;top:50%}
 #cross i{position:absolute;background:var(--xc,rgba(255,255,255,.95));box-shadow:0 0 2px rgba(0,0,0,.9)}
@@ -271,6 +271,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <g stroke="#ff2a1a" fill="none" filter="url(#glo)"><circle r="3.6" stroke-width=".7"/></g><circle r=".9" fill="#ff3a28" filter="url(#glo)"/></g>
     <g class="r15a"><g stroke="#ff2a1a" stroke-width=".75" filter="url(#glo)"><path d="M-17 0H-4.5M4.5 0H17"/></g><circle r=".95" fill="#ff3a28" filter="url(#glo)"/></g>
     <g class="r15b"><g stroke="#050505" stroke-width=".55"><path d="M-15 0H-3.2M3.2 0H15M0 -15V-3.2M0 3.2V15"/></g><circle r=".7" fill="#ff3020" filter="url(#glo)"/></g>
+    <g class="r30"><g stroke="#050505" stroke-width=".55" fill="none"><path d="M-100 0H-12M12 0H100M0 -100V-12M0 26V100"/><path d="M-3 13H3M-2.2 19H2.2M-1.6 25H1.6" stroke-width=".7"/></g>
+      <path d="M-5 5L0 0L5 5" fill="none" stroke="#ff2a1a" stroke-width=".9" filter="url(#glo)"/><circle r=".6" fill="#ff3a28" filter="url(#glo)"/></g>
     <g class="r25"><g stroke="#050505" fill="none"><path d="M-100 0H-24M24 0H100M0 -100V-24" stroke-width="1.6"/><path d="M-24 0H-2.2M2.2 0H24M0 -24V-2.2M0 2.2V24" stroke-width=".35"/><path d="M0 24V100" stroke-width="2.2"/><path d="M-1.6 -12H1.6M-1.6 12H1.6M-12 -1.6V1.6M12 -1.6V1.6M-2.4 8H2.4M-2 16H2" stroke-width=".4"/></g><circle r=".75" fill="#ff3020" filter="url(#glo)"/></g>
     <defs><filter id="glo" x="-2" y="-2" width="5" height="5"><feGaussianBlur stdDeviation=".6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs></svg></div>
   <div id="dmg"></div><div id="flashbang"></div>
@@ -1486,6 +1488,8 @@ function glowDot(p,x,y,z,r=.0012,glow=.0055){const core=new THREE.Mesh(new THREE
 /* optics sit on a rail whose top is at railY; returns the sight-line height */
 if(!M.anodD){M.anodD=M.anod.clone();M.anodD.side=THREE.DoubleSide}
 function addSight(g,type,railY,atX){const s=new THREE.Group();s.position.set(0,0,F(atX));g.add(s);
+  if(type==='x30'||type==='x40'){const k=type==='x30'?1.15:1.08;window._chev=type==='x30';const SY=addSight(s,type==='x30'?'x25':'x25d',railY,0);window._chev=false;
+    const s2=s.children[s.children.length-1];s2.scale.setScalar(k);s2.position.y=-railY*(k-1);window._eyeZ=s.position.z+window._eyeZ*k;return k*SY-railY*(k-1)}
   if(type==='holo'){const SY=railY+.038;
     /* holographic sight, built like the common real-world layout: a long low body on a cross-bolt clamp, a transverse battery tube in the
        nose, a squared window hood whose thick side wings flow down into the body, rubber buttons on the rear face, a dark emitter window up front */
@@ -1549,8 +1553,11 @@ function addSight(g,type,railY,atX){const s=new THREE.Group();s.position.set(0,0
     const ln=(w,h,x,y)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),ink);m.position.set(x,SY+y,RZ);m.renderOrder=4;s.add(m)};
     ln(.0122,.00045,-.0098,0);ln(.0122,.00045,.0098,0);ln(.00045,.0122,0,.0098);ln(.00045,.0122,0,-.0098);
     ln(.0026,.0004,0,-.0062);ln(.0018,.0004,0,-.0082);
-    const ring=new THREE.Mesh(new THREE.RingGeometry(.00175,.0021,40),new THREE.MeshBasicMaterial({toneMapped:false,transparent:true,opacity:.95}));ring.material.color.setRGB(2,.06,.04);ring.position.set(0,SY,RZ+.0001);ring.renderOrder=5;s.add(ring);
-    glowDot(s,0,SY,RZ+.0002,.00045,.0022);
+    if(window._chev){/* 3.0x: lit chevron with bullet-drop ticks under it */const lm=new THREE.MeshBasicMaterial({toneMapped:false});lm.color.setRGB(2,.06,.04);
+      [-1,1].forEach(sd=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.0042,.0006),lm);m.position.set(sd*.0014,SY-.0014,RZ+.0001);m.rotation.z=-sd*Math.PI/4;m.renderOrder=5;s.add(m)});
+      ln(.0016,.0004,0,-.0042);ln(.0012,.0004,0,-.0052);glowDot(s,0,SY,RZ+.0002,.00035,.0016)}
+    else{const ring=new THREE.Mesh(new THREE.RingGeometry(.00175,.0021,40),new THREE.MeshBasicMaterial({toneMapped:false,transparent:true,opacity:.95}));ring.material.color.setRGB(2,.06,.04);ring.position.set(0,SY,RZ+.0001);ring.renderOrder=5;s.add(ring);
+    glowDot(s,0,SY,RZ+.0002,.00045,.0022)}
     window._eyeZ=s.position.z+.058;return SY}
   /* ---- 1.5x series: two minimal optics. Shared: depth plug in the objective (only while aiming) and a matte bore */
   const lowMag=(SY,zf,zr,rBore)=>{const fl=new THREE.Mesh(new THREE.CircleGeometry(rBore+.0012,36),M.lens);fl.position.set(0,SY,zf+.0004);s.add(fl);
@@ -1789,7 +1796,7 @@ function applyBarrel(w,b){const bk=barrelFor(w.key),B=BARRELS[bk];w.barrel=bk;if
 function setLoadout(primary,sight){G.guns.forEach(w=>vmScene.remove(w.model));G.guns=[];
   [primary,(PSIDE==='atk'&&OPS[SET.op]||{}).secondary||'pistol'].forEach(k=>{const d=GUNS[k],ck=k+'|'+(k==='pistol'||d.secondary?'':sight),b=GUNCACHE[ck]||(GUNCACHE[ck]=(window._eyeZ=null,window._plug=null,Object.assign(optimizeGun(d.build(sight)),{eyeZ:window._eyeZ,plug:window._plug})));
     for(const pp of Object.values(b.parts))if(pp&&pp.isObject3D&&pp.userData.base){pp.position.copy(pp.userData.base);pp.rotation.set(0,0,0);pp.visible=true}const w={...d,key:k,model:b.g,parts:b.parts,muzzle:b.muzzle.clone(),SY:b.SY,ammo:d.mag,reserve:d.res,mode:0};
-    w.ads=V3(0,-b.SY,d.adsZ);if(b.eyeZ!=null&&k===primary){w.ads.z=-.07-b.eyeZ;w.adsFov={x25d:.4,x25:.5,x15a:.667,x15b:.667}[sight]||.5;w.scope=sight;w.plug=b.plug}
+    w.ads=V3(0,-b.SY,d.adsZ);if(b.eyeZ!=null&&k===primary){w.ads.z=-.07-b.eyeZ;w.adsFov={x40:.25,x30:.333,x25d:.4,x25:.5,x15a:.667,x15b:.667}[sight]||.5;w.scope=sight;w.plug=b.plug}
     applyBarrel(w,b);   // 2.0x: eye right behind the eyecup, world zoomed 2x like a real magnified optic
     w.model.visible=false;w.model.traverse(o=>{if(o.isMesh)o.frustumCulled=false});vmScene.add(w.model);G.guns.push(w)});
   G.slot=-1;equip(0,true)}
@@ -2619,7 +2626,7 @@ function updViewmodel(dt,hs){const w=G.w;if(!w)return;const m=w.model,pp=w.parts
   if(pp.slide){pp.slideT=Math.max(0,(pp.slideT||0)-dt);const lock=w.ammo===0&&!G.reloading;pp.slide.position.z=pp.slide.userData.base.z+(lock?.04:(pp.slideT>0?.045*Math.sin(Math.PI*pp.slideT/.07):0))}
   if(pp.handle){pp.handleT=Math.max(0,(pp.handleT||0)-dt);pp.handle.position.z=pp.handle.userData.base.z+(pp.handleT>0?.065*Math.sin(Math.PI*Math.min(1,pp.handleT/.05)):0)}
   /* magnified scope: once fully aimed, swap the 3D optic for a clean full-screen eyepiece (housing, lens edge, etched reticle) */
-  {const ov=$('scopeOv'),sc=w.scope&&P.alive?clamp((G.ads-.82)/.16,0,1):0;if(ov._v!==sc){ov._v=sc;ov.style.display=sc>0?'flex':'none';ov.style.opacity=sc}if(sc>0&&ov._k!==w.scope){ov._k=w.scope;ov.className={x25d:'mk',x15a:'pa',x15b:'pb'}[w.scope]||''}m.visible=sc<.97&&!DG.hb.on;if(w.plug)w.plug.visible=G.ads>.6}
+  {const ov=$('scopeOv'),sc=w.scope&&P.alive?clamp((G.ads-.82)/.16,0,1):0;if(ov._v!==sc){ov._v=sc;ov.style.display=sc>0?'flex':'none';ov.style.opacity=sc}if(sc>0&&ov._k!==w.scope){ov._k=w.scope;ov.className={x25d:'mk',x40:'mk',x30:'c3',x15a:'pa',x15b:'pb'}[w.scope]||''}m.visible=sc<.97&&!DG.hb.on;if(w.plug)w.plug.visible=G.ads>.6}
   m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.updateMatrixWorld();const tipP=w.muzzle.clone().applyMatrix4(m.matrixWorld);vmFlash.position.copy(tipP);vmFlashL.position.copy(tipP);
   if(vmFlash.visible&&time-G.lastShot>.04)vmFlash.visible=false;vmFlashL.intensity=damp(vmFlashL.intensity,0,30,dt);worldFlash.intensity=damp(worldFlash.intensity,0,30,dt);
 }
@@ -2638,7 +2645,7 @@ function resetWorld(){WORLD_EPOCH++;clearRein();for(const c of CELLS){if(!c.aliv
   TRACERS.splice(0);clearActors();CRUMBS.length=0;rebatchAll();clearFort();dgClear();resetHatches();DRONE.g.visible=false}
 function startMatch(){MODE=SET.mode;ROUND=0;SCORE={atk:0,def:0};MATCH_NIGHT=SET.tod==='night'||(SET.tod==='rand'&&Math.random()<.5);if(MODE==='assault'){showInter();return}PSIDE='atk';startRound()}
 /* each primary remembers its own optic; the SMG comes with the compact reflex sight */
-function sightFor(k){const v=(SET.sights&&SET.sights[k])||(k==='smg'?'reflex':k==='dmr'?'x25d':SET.sight||'red');return k==='sg'&&/^x/.test(v)?'red':v==='x25d'&&k!=='dmr'?'x25':v}
+function sightFor(k){const v=(SET.sights&&SET.sights[k])||(k==='smg'?'reflex':k==='dmr'?'x25d':SET.sight||'red');return k==='sg'&&/^x/.test(v)?'red':v==='x25d'&&k!=='dmr'?'x25':v==='x40'&&k!=='dmr'?'x30':v}
 function startRound(){if(DRONE.active)endDrone();ROUND++;SPROT.off=false;dfzReset();resetWorld();clearSmokes();nightRound();PSIDE=MODE==='assault'?INTER.side:'atk';PLAYER_REF.team=PSIDE;SPAWN_NOW=MODE==='assault'?ENTRIES[INTER.entry]:ENTRIES[0];SPAWN.atk.copy(SPAWN_NOW.p);SPAWN.yaw=SPAWN_NOW.yaw;
   if(MODE==='assault')pickSite(PSIDE==='def'||(self.NETG&&NETG.active)?INTER.site:undefined);
   if(!DOPS[SET.dop])SET.dop='bastion';if(!OPS[SET.op])SET.op='slate';
@@ -3104,6 +3111,8 @@ function opticSVG(k){const R='#ff3a28',bg='<rect width="120" height="72" fill="#
   if(k==='reflex')return lens('<circle cx="60" cy="36" r="9" fill="none" stroke="'+R+'" stroke-width="1.6" filter="url(#og'+k+')"/><circle cx="60" cy="36" r="9" fill="none" stroke="#ffb3a8" stroke-width=".6"/><circle cx="60" cy="36" r="1.6" fill="#ffd0c8"/>');
   if(k==='x25')return bg+'<circle cx="60" cy="36" r="31" fill="#8aa0ad"/><g stroke="#050505" stroke-width=".8"><path d="M29 36H54M66 36H91M60 5V30M60 42V67"/><path d="M57 48H63M58 54H62"/></g><circle cx="60" cy="36" r="4.2" fill="none" stroke="'+R+'" stroke-width="1.2"/><circle cx="60" cy="36" r="1.2" fill="'+R+'"/><circle cx="60" cy="36" r="31" fill="none" stroke="#0c0e10" stroke-width="6"/>';
   if(k==='x25d')return bg+'<circle cx="60" cy="36" r="31" fill="#8aa0ad"/><g stroke="#050505"><path d="M29 36H50M70 36H91M60 5V26" stroke-width="2.2"/><path d="M50 36H58M62 36H70M60 26V34M60 38V46" stroke-width=".6"/><path d="M60 46V67" stroke-width="3"/></g><circle cx="60" cy="36" r="1.1" fill="'+R+'"/><circle cx="60" cy="36" r="31" fill="none" stroke="#0c0e10" stroke-width="6"/>';
+  if(k==='x30')return bg+'<circle cx="60" cy="36" r="31" fill="#8aa0ad"/><g stroke="#050505" stroke-width=".8"><path d="M29 36H54M66 36H91M60 5V30M60 42V67"/><path d="M57 47H63M58 52H62"/></g><path d="M55 41L60 36L65 41" fill="none" stroke="'+R+'" stroke-width="1.6"/><circle cx="60" cy="36" r="1" fill="'+R+'"/><circle cx="60" cy="36" r="31" fill="none" stroke="#0c0e10" stroke-width="6"/>';
+  if(k==='x40')return bg+'<circle cx="60" cy="36" r="31" fill="#8aa0ad"/><g stroke="#050505"><path d="M29 36H52M68 36H91M60 5V28" stroke-width="2.4"/><path d="M52 36H58M62 36H68M60 28V34M60 38V44" stroke-width=".5"/><path d="M60 44V67" stroke-width="3"/><path d="M56 40H64M57 43H63" stroke-width=".5"/></g><circle cx="60" cy="36" r=".9" fill="'+R+'"/><circle cx="60" cy="36" r="31" fill="none" stroke="#0c0e10" stroke-width="6"/>';
   if(k==='x15a')return bg+'<circle cx="60" cy="36" r="29" fill="#8aa0ad"/><g stroke="'+R+'" stroke-width="1.1" filter="url(#og'+k+')"><path d="M44 36H55M65 36H76"/></g><circle cx="60" cy="36" r="1.5" fill="'+R+'"/><circle cx="60" cy="36" r="29" fill="none" stroke="#0c0e10" stroke-width="4"/>';
   if(k==='x15b')return bg+'<circle cx="60" cy="36" r="29" fill="#8aa0ad"/><g stroke="#060606" stroke-width=".8"><path d="M46 36H56M64 36H74M60 22V32M60 40V50"/></g><circle cx="60" cy="36" r="1.2" fill="'+R+'"/><circle cx="60" cy="36" r="29" fill="none" stroke="#0c0e10" stroke-width="4"/>';
   return bg}
@@ -3141,7 +3150,7 @@ function renderPane(){const p=$('pane');p.innerHTML='';const w=el('div','pane');
   else if(TAB==='load'){w.append(el('h1','h1','Loadout'),el('p','sub','Primary weapon and optic. Every attacker also carries the SP-9 pistol.'));const g=el('div','grid4');
     ['ar','smg','sg','dmr'].forEach(k=>{const d=GUNS[k],c=el('button','card sel gun'+(SET.primary===k?' on':''));c.append(el('h3',null,d.short),el('p',null,d.name));const b=el('div','bars');
       Object.entries(d.stats).forEach(([n,v])=>{b.append(el('span',null,n));const bar=el('div');const i=el('i');i.style.width=(v*100)+'%';bar.append(i);b.append(bar)});c.append(b);c.onclick=()=>{SET.primary=k;saveSet();SFX.ui();renderPane()};g.append(c)});
-    w.append(g,el('div','label','OPTIC'),opticPicker([['red','RED DOT'],['holo','HOLOGRAPHIC'],['reflex','REFLEX']].concat(SET.primary==='sg'?[]:[['x15a','1.5X PRISM'],['x15b','1.5X TUBE'],['x25','2.0X SCOPE']]).concat(SET.primary==='dmr'?[['x25d','2.5X MARKSMAN']]:[]),sightFor(SET.primary),v=>{SET.sights=Object.assign({},SET.sights,{[SET.primary]:v});saveSet()}));
+    w.append(g,el('div','label','OPTIC'),opticPicker([['red','RED DOT'],['holo','HOLOGRAPHIC'],['reflex','REFLEX']].concat(SET.primary==='sg'?[]:[['x15a','1.5X PRISM'],['x15b','1.5X TUBE'],['x25','2.0X SCOPE'],['x30','3.0X COMBAT']]).concat(SET.primary==='dmr'?[['x25d','2.5X MARKSMAN'],['x40','4.0X LONG']]:[]),sightFor(SET.primary),v=>{SET.sights=Object.assign({},SET.sights,{[SET.primary]:v});saveSet()}));
     const brow=(k,label)=>{const note=el('p','sub',BARRELS[barrelFor(k)].d);note.style.margin='6px 0 0';w.append(el('div','label',label),seg(BARREL_FOR[k].map(b=>[b,BARRELS[b].name]),barrelFor(k),v=>{SET.barrels=Object.assign({},SET.barrels,{[k]:v});saveSet();note.textContent=BARRELS[v].d}),note)};
     brow(SET.primary,'BARREL · '+GUNS[SET.primary].short);const sk=(OPS[SET.op]||{}).secondary||'pistol';brow(sk,'SIDEARM BARREL · '+GUNS[sk].short)}
   else if(TAB==='arm'){armoryPane(w)}
@@ -3778,7 +3787,7 @@ function renderInter(){const box=$('interBody');box.innerHTML='';const atk=INTER
     b.onclick=()=>{SFX.ui();if(atk)SET.op=k;else SET.dop=k;renderInter()};ops.append(b)});L.append(ops);{const od=(atk?OPS[SET.op]:DOPS[SET.dop])||{},dp=el('p','sub',od.desc||'');dp.style.margin='6px 0 0';dp.style.maxWidth='560px';L.append(dp)}
   // weapon
   Rr.append(el('div','label','PRIMARY'));const g=el('div','iguns');['ar','smg','sg','dmr'].forEach(k=>{const b=el('button','igun'+(SET.primary===k?' on':''));b.append(el('b',null,GUNS[k].short),el('span',null,GUNS[k].name));b.onclick=()=>{SFX.ui();SET.primary=k;renderInter()};g.append(b)});Rr.append(g);
-  Rr.append(el('div','label','OPTIC'),opticPicker([['red','RED DOT'],['holo','HOLOGRAPHIC'],['reflex','REFLEX']].concat(SET.primary==='sg'?[]:[['x15a','1.5X PRISM'],['x15b','1.5X TUBE'],['x25','2.0X SCOPE']]).concat(SET.primary==='dmr'?[['x25d','2.5X MARKSMAN']]:[]),sightFor(SET.primary),v=>{SET.sights=Object.assign({},SET.sights,{[SET.primary]:v});renderInter()}));
+  Rr.append(el('div','label','OPTIC'),opticPicker([['red','RED DOT'],['holo','HOLOGRAPHIC'],['reflex','REFLEX']].concat(SET.primary==='sg'?[]:[['x15a','1.5X PRISM'],['x15b','1.5X TUBE'],['x25','2.0X SCOPE'],['x30','3.0X COMBAT']]).concat(SET.primary==='dmr'?[['x25d','2.5X MARKSMAN'],['x40','4.0X LONG']]:[]),sightFor(SET.primary),v=>{SET.sights=Object.assign({},SET.sights,{[SET.primary]:v});renderInter()}));
   const brow=(k,label)=>{const note=el('p','sub',BARRELS[barrelFor(k)].d);note.style.margin='4px 0 0';const s=el('div','seg');BARREL_FOR[k].forEach(bk=>{const b=el('button',bk===barrelFor(k)?'on':'',BARRELS[bk].name);b.onclick=()=>{SFX.ui();SET.barrels=Object.assign({},SET.barrels,{[k]:bk});renderInter()};s.append(b)});Rr.append(el('div','label',label),s,note)};
   brow(SET.primary,'BARREL · '+GUNS[SET.primary].short);const sk=atk?((OPS[SET.op]||{}).secondary||'pistol'):'pistol';brow(sk,'SIDEARM · '+GUNS[sk].short);
   Rr.append(el('div','label','SECONDARY GADGET  ·  X'));const s2=el('div','ilocs two');SEC2[INTER.side].forEach(([k,nm,d])=>{const on=sec2For(INTER.side)===k,b=el('button','iloc'+(on?' on':''));b.append(el('b',null,nm),el('span',null,d));
