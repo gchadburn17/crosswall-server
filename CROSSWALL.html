@@ -2127,7 +2127,9 @@ function buildHumanoid(team){const M=teamMats(team),root=new THREE.Group(),L=[],
   /* helmet shell, rim, NVG shroud, side rails, ear cups; attackers wear ballistic glasses, defenders a balaclava and goggles */
   addPart(neck,hGeo('helmet',[[hSph(.128,16,10,0,TAU,0,Math.PI*.5),M4(0,.16,-.005,0,0,0,1,.95,1.08)],[hCyl(.13,.135,.025,18),M4(0,.165,-.005,0,0,0,1,1,1.08)],
     [hBox(.055,.035,.03),M4(0,.24,.125)],[hBox(.02,.035,.13),M4(-.128,.2,-.01)],[hBox(.02,.035,.13),M4(.128,.2,-.01)],[hCyl(.045,.045,.04,12),M4(-.118,.12,0,0,0,Math.PI/2)],[hCyl(.045,.045,.04,12),M4(.118,.12,0,0,0,Math.PI/2)]]),M.helm);
-  addPart(neck,atk?hGeo('glasses',[[hBox(.17,.035,.02),M4(0,.145,.1)]]):hGeo('bala',[[hSph(.108,12,10,0,TAU,Math.PI*.42,Math.PI*.58),M4(0,.13,.004,0,0,0,.97,1.13,1.07)],[hBox(.16,.04,.025),M4(0,.15,.1)]]),M.boot,false);
+  addPart(neck,atk?hGeo('glasses2',[[hBox(.17,.035,.02),M4(0,.145,.1)],[hBox(.15,.012,.012),M4(0,.15,.006)],[hBox(.036,.008,.01),M4(0,.075,.097)],[hBox(.05,.006,.008),M4(0,.205,.094)]]):hGeo('bala',[[hSph(.108,12,10,0,TAU,Math.PI*.42,Math.PI*.58),M4(0,.13,.004,0,0,0,.97,1.13,1.07)],[hBox(.16,.04,.025),M4(0,.15,.1)]]),M.boot,false);
+  if(atk)addPart(neck,hGeo('gaiter',[[hCyl(.086,.096,.07,14),M4(0,.02,.006)],[hBox(.15,.05,.03),M4(0,.035,.075,.35,0,0)]]),M.vest);
+  addPart(torso,hGeo('antenna',[[hBox(.009,.26,.009),M4(-.14,.69,-.165,-.14,0,0)],[hSph(.011,6,4),M4(-.14,.82,-.183)],[hBox(.05,.08,.035),M4(-.14,.5,-.16)]]),M.boot,false);
   L.push({name:'head',piv:neck,m:head,len:.24,w:.22,center:true});
   const sh=[[-.25,'L'],[.25,'R']];
   const arms={};sh.forEach(([x,s])=>{const u=limb(torso,'uarm'+s,.28,.1,M.suit,V3(x,.52,0),L,.064,.052);const f=limb(u,'farm'+s,.27,.085,M.suit,V3(0,-.28,0),L,.054,.044);
@@ -2142,7 +2144,10 @@ function buildHumanoid(team){const M=teamMats(team),root=new THREE.Group(),L=[],
     legs[s]={t,s:sn}});
   // rifle held across the chest
   const gun=new THREE.Group();gun.position.set(.08,.3,.3);torso.add(gun);
-  const gb=new THREE.Mesh(hMerge('gun',[[hBox(.06,.09,.62),0,0,0],[hBox(.04,.16,.07),0,-.1,-.05],[hBox(.045,.05,.08),0,.07,.02],[hBox(.05,.05,.1),0,.08,.06],[hBox(.03,.04,.2),0,-.02,-.36]]),M.gun);gb.castShadow=true;gun.add(gb);
+  const gb=new THREE.Mesh(hGeo('gun2',[[hBox(.05,.056,.27),M4(0,.03,-.02)],[hBox(.044,.05,.19),M4(0,-.02,-.03)],[hBox(.058,.058,.3),M4(0,.028,.21)],[hBox(.014,.012,.3),M4(0,.062,.21)],
+    [hBox(.02,.02,.14),M4(0,.028,.42)],[hBox(.03,.03,.055),M4(0,.028,.51)],[hBox(.032,.15,.068),M4(0,-.1,.03,-.22,0,0)],[hBox(.034,.1,.045),M4(0,-.075,-.1,.35,0,0)],[hBox(.006,.03,.05),M4(0,-.055,-.045)],
+    [hBox(.034,.034,.15),M4(0,.02,-.2)],[hBox(.048,.11,.17),M4(0,-.005,-.33)],[hBox(.05,.13,.025),M4(0,-.01,-.42)],[hBox(.026,.075,.034),M4(0,-.035,.16)],
+    [hBox(.044,.05,.1),M4(0,.088,-.01)],[hCyl(.024,.024,.035,10),M4(0,.09,.055,Math.PI/2,0,0)],[hCyl(.02,.02,.03,10),M4(0,.09,-.07,Math.PI/2,0,0)],[hBox(.012,.025,.012),M4(0,.068,.33)]]),M.gun);gb.castShadow=true;gun.add(gb);
   // aiming pose: two-bone IK puts the right hand on the grip and the left hand on the handguard
   solveArm(arms.R,V3(.25,.52,0),V3(.085,.25,.2),V3(.7,-1,-.25),.28,.31);solveArm(arms.L,V3(-.25,.52,0),V3(-.01,.27,.42),V3(-.7,-1,-.1),.28,.31);
   const B={root,pelvis,torso,neck,head,arms,legs,gun,L,M};if(!window.__noskin)skinBody(B,team);return B}
