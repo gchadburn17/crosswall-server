@@ -39,6 +39,25 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 </style>
 </head>
 <body>
+<div id="intro"><div class="in-wrap"><div class="in-logo">CROSS<b>WALL</b></div><div class="in-tag">CLOSE QUARTERS BREACH</div><div class="in-bar"><i id="inBar"></i></div><div class="in-stat" id="inStat">LOADING…</div><div class="in-go">CLICK OR PRESS ANY KEY</div></div></div>
+<style>
+#intro{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 58%,#1b1407 0,#07090c 68%);transition:opacity .7s;cursor:pointer}
+#intro.out{opacity:0;pointer-events:none}
+#intro::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);pointer-events:none}
+.in-wrap{position:relative;text-align:center;width:min(560px,86vw)}
+.in-logo{font:800 clamp(52px,10vw,104px)/1 Rajdhani,'Arial Narrow',system-ui,sans-serif;letter-spacing:.12em;color:#eef2f6;animation:inSlam 1s cubic-bezier(.2,1.35,.35,1) both;text-shadow:0 6px 30px rgba(0,0,0,.6)}
+.in-logo b{color:var(--acc)}
+.in-tag{margin-top:8px;font:700 14px Rajdhani,'Arial Narrow',sans-serif;letter-spacing:.62em;color:#8d99a8;animation:inFade 1s .55s both}
+.in-bar{margin:38px auto 0;height:3px;width:100%;background:rgba(255,255,255,.08);overflow:hidden;border-radius:2px;animation:inFade .6s .7s both}
+.in-bar i{display:block;height:100%;width:0;background:var(--acc);box-shadow:0 0 14px var(--acc);transition:width .4s ease-out}
+.in-stat{margin-top:12px;font:700 12px Rajdhani,'Arial Narrow',sans-serif;letter-spacing:.32em;color:#8d99a8;animation:inFade .6s .7s both}
+.in-go{margin-top:30px;font:700 16px Rajdhani,'Arial Narrow',sans-serif;letter-spacing:.38em;color:#eef2f6;opacity:0}
+#intro.ready .in-go{animation:inPulse 1.6s ease-in-out infinite}
+@keyframes inSlam{0%{opacity:0;transform:scale(1.7);filter:blur(10px)}60%{opacity:1}100%{opacity:1;transform:none;filter:none}}
+@keyframes inFade{from{opacity:0}to{opacity:1}}
+@keyframes inPulse{0%,100%{opacity:.3}50%{opacity:1}}
+.tab[data-tab=mp]{position:relative}.tab[data-tab=mp].online::after{content:'';position:absolute;right:14px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#3ddc84;box-shadow:0 0 8px #3ddc84}
+</style>
 <!-- ======================= MAIN MENU ======================= -->
 <style>
 #menu{position:fixed;inset:0;z-index:20;display:grid;grid-template-columns:260px minmax(0,1fr);background:linear-gradient(90deg,rgba(6,9,13,.92) 0,rgba(6,9,13,.72) 260px,rgba(6,9,13,.35) 70%,rgba(6,9,13,.55))}
@@ -2623,6 +2642,8 @@ function renderPane(){const p=$('pane');p.innerHTML='';const w=el('div','pane');
   else if(TAB==='set'){w.append(el('h1','h1','Settings'));const c=el('div','card');settingsInto(c,true);w.append(c)}
   else if(TAB==='keys'){w.append(el('h1','h1','Controls'));const k=el('div','keys');[['Move','W A S D'],['Sprint','Shift'],['Crouch (toggle)','C · hold Ctrl'],['Prone (toggle)','Z'],['Vault','Space'],['Lean (toggle)','Q / E'],['Fire / aim','Mouse 1 / 2'],['Reload','R'],['Primary / pistol','1 / 2 · Wheel'],
       ['Fire mode','B'],['Melee (breaks walls)','V'],['Operator gadget','G'],['Place another charge (Slate)','Shift + G'],['Put detonator away','1 / Click'],['Breach charge (Halden)','H'],['Inspect weapon','I'],['Fullscreen','F'],['Drone: mark / exit','Click / E'],['Pause','Esc / P'],['Chat (online)','T']].forEach(([a,b])=>{const d=el('div');d.append(el('span',null,a),el('kbd',null,b));k.append(d)});w.append(k)}}
+const THEMES=[['#ffb020','AMBER'],['#3de7ff','ICE'],['#8be04a','LIME'],['#ff4d5e','CRIMSON'],['#b07cff','VIOLET'],['#e8e8e8','MONO']];
+function applyTheme(){document.documentElement.style.setProperty('--acc',SET.theme||'#ffb020')}
 function applyReticle(){const r=document.documentElement.style;r.setProperty('--xc',SET.xc||'rgba(255,255,255,.95)');r.setProperty('--xw',(SET.xw||2)+'px')}
 function pickRow(c,label,opts,cur,on){const r=el('div','srow');r.append(el('span',null,label));const s=el('div','seg');opts.forEach(([v,lab,col])=>{const b=el('button',cur===v?'on':'',lab);if(col)b.style.color=col;b.onclick=()=>{SFX.ui();on(v);s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};s.append(b)});r.append(s);c.append(r)}
 function settingsInto(c,full){{const r=el('div','srow perf');r.append(el('span',null,'Performance mode'));r.append(seg([[0,'OFF'],[1,'LIGHT · 720p'],[2,'MAX · 720p']],perfLvl(),v=>{SET.perfLvl=v;DYN.scale=DYN.cap=1;DYN.autoPerf=false;saveSet();applyQuality();tip(['Performance mode off','Light performance: 720p, soft shadows, less grass, no AO','Max performance: 720p, no shadows, grass, blur or AO'][v],1.8)}));c.append(r)}
@@ -2631,6 +2652,7 @@ function settingsInto(c,full){{const r=el('div','srow perf');r.append(el('span',
   {const r=el('div','srow');r.append(el('span',null,'Resolution'));r.append(seg([['540','540p'],['720','720p'],['900','900p'],['1080','1080p'],['native','Native']],SET.res||'720',v=>{SET.res=v;saveSet();DYN.scale=1;sizeTargets()}));c.append(r)}
   const tog=(label,key,after)=>{const r=el('label','srow');r.append(el('span',null,label));const cb=el('input');cb.type='checkbox';cb.checked=SET[key]!==false;cb.style.width='20px';cb.style.height='20px';
     cb.onchange=()=>{SET[key]=cb.checked;saveSet();after&&after()};r.append(cb,el('output',null,''));c.append(r)};
+  pickRow(c,'Menu theme',THEMES.map(([v,n])=>[v,n,v]),SET.theme||'#ffb020',v=>{SET.theme=v;saveSet();applyTheme()});
   pickRow(c,'Reticle colour',[['#ffffff','WHITE','#ffffff'],['#4dff6a','GREEN','#4dff6a'],['#3de7ff','CYAN','#3de7ff'],['#ffe14d','YELLOW','#ffe14d'],['#ff4d4d','RED','#ff4d4d'],['#ff5cf0','PINK','#ff5cf0']],SET.xc||'#ffffff',v=>{SET.xc=v;saveSet();applyReticle()});
   pickRow(c,'Reticle thickness',[[1,'THIN'],[2,'NORMAL'],[3,'THICK']],SET.xw||2,v=>{SET.xw=v;saveSet();applyReticle()});
   tog('Ambient occlusion','ao');tog('Dynamic resolution (auto-lowers to hold 60 FPS)','dynres',()=>{DYN.scale=1;sizeTargets()});
@@ -3311,7 +3333,8 @@ function partyOpen(S,join){try{
     clearInterval(PARTY.listT);PARTY.listT=setInterval(()=>{if(ws.readyState===1&&TAB==='mp'&&!running)ws.send(JSON.stringify({t:'list'}))},3000);
   }catch(e){PARTY.busy=false;PARTY.status='down';mpRefresh()}}
 /* MULTIPLAYER tab: name, server browser (every open lobby on the server, join with one click), your lobby */
-function mpRefresh(){if(TAB!=='mp'||running)return;const a=document.activeElement,pn=$('pane');if(a&&a.tagName==='INPUT'&&pn.contains(a))return;const y=pn.scrollTop;renderPane();pn.scrollTop=y}
+function onlineDot(){const t=document.querySelector('.tab[data-tab=mp]');if(t)t.classList.toggle('online',!!PARTY.online)}
+function mpRefresh(){onlineDot();if(TAB!=='mp'||running)return;const a=document.activeElement,pn=$('pane');if(a&&a.tagName==='INPUT'&&pn.contains(a))return;const y=pn.scrollTop;renderPane();pn.scrollTop=y}
 function mpPane(w){
   if(!SET.name||SET.name==='You'||SET.name==='Player'){SET.name='Player'+Math.floor(1000+Math.random()*9000);saveSet()}
   if(!PARTY.online&&!PARTY.busy&&!PARTY.triedAuto){PARTY.triedAuto=true;setTimeout(()=>partyConnect(),0)}
@@ -3330,9 +3353,11 @@ function mpPane(w){
   others.forEach(x=>{const r=el('div','mprow');r.append(el('span','mpn',x.host+'\'s lobby'),el('span','mpc',`${x.n}/${x.max} players`),el('span','mpc'+(x.playing?' busy':''),x.playing?'IN MATCH':'IN LOBBY'));
     const j=el('button','on',x.n>=x.max?'FULL':x.playing?'JOIN · NEXT ROUND':'JOIN');j.disabled=x.n>=x.max;j.onclick=()=>{SFX.ui();partyJoin(x.code)};r.append(j);br.append(r)});
   const tools=el('div','seg');tools.style.marginTop='10px';const rf=el('button',null,'REFRESH');rf.onclick=()=>{SFX.ui();PARTY.ws.send(JSON.stringify({t:'list'}))};
+  const qp=el('button','on','QUICK PLAY');qp.onclick=()=>{SFX.ui();const best=PARTY.list.filter(x=>x.code!==PARTY.code&&x.n<x.max).sort((a,b)=>(a.playing-b.playing)||(b.n-a.n))[0];
+    if(best){partyJoin(best.code);toast('Joining '+best.host+'\'s lobby')}else toast('No other open lobbies right now. Yours is listed, so players can join you')};
   const cr=el('button',null,'NEW LOBBY');cr.onclick=()=>{SFX.ui();PARTY.ws.send(JSON.stringify({t:'create'}))};
   const inp=document.createElement('input');inp.placeholder='Code (optional)';inp.maxLength=6;inp.className='pin';inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')jb.click()};const jb=el('button',null,'JOIN CODE');jb.onclick=()=>{SFX.ui();partyJoin(inp.value.trim().toUpperCase())};
-  tools.append(rf,cr,inp,jb);br.append(tools);w.append(br);
+  tools.append(qp,rf,cr,inp,jb);br.append(tools);w.append(br);
   w.append(partyCard());
   if(PARTY.ws&&PARTY.ws.readyState===1&&!PARTY._asked){PARTY._asked=true;PARTY.ws.send(JSON.stringify({t:'list'}))}}
 function partyCard(){const c=el('div','card');c.style.marginBottom='14px';
@@ -3478,7 +3503,7 @@ scene.add(sky);
 scene.add(new THREE.HemisphereLight(0xd6e6ff,0x5a5f3a,.5));
 const sun=new THREE.DirectionalLight(0xffe8c8,2.6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:5,far:200});sun.shadow.bias=-.0003;sun.shadow.normalBias=.035;scene.add(sun,sun.target);
-(function boot(){applyReticle();
+(function boot(){applyReticle();applyTheme();
   if(!OPS[SET.op])SET.op='slate';if(!GUNS[SET.primary])SET.primary='ar';if(!(SET.v>=2)){SET.party=DEF.party.map(m=>({...m}))}if(!(SET.v>=3)){SET.mb=Math.min(SET.mb,.3);SET.bob=Math.min(SET.bob,.6);SET.v=3;saveSet()}if(!(SET.v>=4)){SET.benchDone=false;BENCH.done=false;SET.v=4;saveSet()}/* v4: re-run the speed check once with the 60 FPS target */SET.party=(SET.party||[]).slice(0,4);while(SET.party.length<4)SET.party.push(null);
   buildMap();buildCams();buildHatches();snapshotWorld();if(!window.__nobatch)buildBatches();
   /* prep barrier: closes the whole yard (street side, back fence, both side fences) during prep. Solid, bulletproof both ways */
@@ -3517,6 +3542,11 @@ Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:5,far:
     R.setRenderTarget(null);R.render(sc,c);return R.domElement.toDataURL('image/png')},cams:()=>CAMS,feed:killFeed,shots:()=>Object.keys(SHOT).map(k=>k+':'+SHOT[k].duration.toFixed(2)+'s/'+(()=>{const d=SHOT[k].getChannelData(0);let m=0;for(let i=0;i<d.length;i+=7)m=Math.max(m,Math.abs(d[i]));return m.toFixed(2)})()).join(' '),running:()=>running,setGun(k){SET.primary=k},vault:()=>tryVault(),hurt:n=>hurtPlayer(n,null),dyn:()=>DYN.scale,prof(){const T=(f,n=60)=>{const t=performance.now();for(let i=0;i<n;i++)f();return +((performance.now()-t)/n).toFixed(3)};return JSON.stringify({phys:T(()=>PW.step(1/60)),bodies:PW.bodies.length,ai:T(()=>ACTORS.forEach(a=>a.update(1/60))),prompts:T(()=>prompts()),tick:T(()=>tick(1/60)),vm:T(()=>updViewmodel(1/60,0)),round:T(()=>updRound(1/60)),markers:T(()=>updMarkers()),move:T(()=>move(1/60))})},census(){const c={};let tot=0,sh=0;scene.traverse(o=>{if(!o.isMesh&&!o.isLine&&!o.isPoints)return;let v=true,q=o;while(q){if(!q.visible){v=false;break}q=q.parent}if(!v)return;tot++;if(o.castShadow)sh++;
     let p=o;while(p.parent&&p.parent!==scene)p=p.parent;const key=(p.userData.tag||p.type)+':'+(o.isInstancedMesh?'inst':'mesh');c[key]=(c[key]||0)+1});
     c.PROPmeshes=PROPS.reduce((n,p)=>{let k=0;p.g.traverse(o=>{if(o.isMesh)k++});return n+k},0);c.WALLitems=WALL_ITEMS.length;return JSON.stringify({tot,sh,c})},vmStats(){R.info.autoReset=false;R.info.reset();R.setRenderTarget(rtV);R.render(vmScene,vmCam);R.setRenderTarget(null);const r={calls:R.info.render.calls,tris:R.info.render.triangles,meshes:(()=>{let n=0;G.w.model.traverse(o=>{if(o.isMesh&&o.visible)n++});return n})()};R.info.autoReset=true;return JSON.stringify(r)},stats(){R.info.autoReset=false;R.info.reset();renderFrame(0,true);const r={calls:R.info.render.calls,tris:R.info.render.triangles};R.info.autoReset=true;return JSON.stringify(r)},info:()=>JSON.stringify({calls:R.info.render.calls,tris:R.info.render.triangles,geos:R.info.memory.geometries,progs:R.info.programs.length}),beginAction,melee,reload,equip}})();
+/* intro: the loading bar fills while the first frames warm up, then a click or key enters the menu (and switches sound on) */
+{const it=$('intro');if(it){const bar=$('inBar'),st=$('inStat'),steps=['BUILDING THE HOUSE','WIRING THE CAMERAS','ARMING THE OPERATORS','READY'];let k=0;
+  const tick=()=>{k++;bar.style.width=Math.min(100,k*25)+'%';st.textContent=steps[Math.min(k,steps.length)-1];if(k<steps.length)setTimeout(tick,340);else it.classList.add('ready')};setTimeout(tick,150);
+  const go=e=>{if(!it.classList.contains('ready'))return;if(e&&e.type==='click'){e.stopPropagation();e.preventDefault()}it.classList.add('out');try{initAudio()}catch(_){}removeEventListener('keydown',go,true);setTimeout(()=>it.remove(),800)};
+  addEventListener('keydown',go,true);it.addEventListener('click',go)}}
 
 }
 </script>
