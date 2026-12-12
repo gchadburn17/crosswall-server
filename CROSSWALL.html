@@ -460,7 +460,7 @@ function ringOn(){if(!AC||ringG||!compNode)return;ringG=AC.createGain();ringG.ga
   [[4180,.55],[4186,.45],[6270,.12]].forEach(([f,a])=>{const o=AC.createOscillator();o.frequency.value=f;const g=AC.createGain();g.gain.value=a;o.connect(g);g.connect(ringG);o.start()});
   const ns=AC.createBufferSource();ns.buffer=noiseBuf;ns.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=4200;bp.Q.value=9;const ng=AC.createGain();ng.gain.value=.05;ns.connect(bp);bp.connect(ng);ng.connect(ringG);ns.start()}
 function setHurtAudio(lpHz,ring){if(!AC)return;const t=AC.currentTime;if(hurtLP)hurtLP.frequency.setTargetAtTime(lpHz,t,.12);if(ring>0.0005&&!ringG)ringOn();if(ringG)ringG.gain.setTargetAtTime(ring*SET.vol,t,ring>ringG.gain.value?.05:.35)}
-const inHouseP=p=>!!p&&((Math.abs(p.x)<10&&Math.abs(p.z)<7)||(p.x>-19&&p.x<-10&&p.z>-7&&p.z<5&&p.y<3));
+const inHouseP=p=>!!p&&((Math.abs(p.x)<10&&Math.abs(p.z)<7)||(p.x>-19&&p.x<-10&&p.z>-7&&p.z<5&&p.y<6.1)||(p.x>10&&p.x<17.5&&p.z>-7&&p.z<-1&&p.y<6.1));
 function playShot(name,p,m){if(!AC)return false;const inside=p?inHouseP(p):indoorK>.5,buf=SHOT[name+(inside?'I':'O')];if(!buf)return false;const out=outNode(p,m,700,true);if(!out)return false;
   const s=AC.createBufferSource();s.buffer=buf;s.playbackRate.value=.96+Math.random()*.07;s.connect(out);s.start();return true}
 /* footsteps: heavy boots, rendered once per surface in a few takes: heel strike (deep thump + boot body),
@@ -652,6 +652,7 @@ const MAT={
 const CELLS=[],cellMeshes={};let WORLD_EPOCH=0;
 const CELLHP={drywall:55,ext:85,rein:Infinity,hard:Infinity};
 const SOFT=t=>t==='drywall'||t==='ext';
+const breachable=c=>SOFT(c.type)||c.type==='hard'&&!!(c.w&&c.w.out);   // brick outside walls take a breach charge
 /* textures follow world space, so a wall built from many small cells reads as one continuous surface */
 function worldUV(m,sc){m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
 #ifdef USE_UV
@@ -740,7 +741,7 @@ function blastWall(center,radius,dir,{allowRein=false,dmg=200}={}){let n=0;
     if(d<radius){killCell(c,cc.clone().sub(center).normalize().add(dir||V3()).normalize(),7*(1-d/radius)+2);n++}else if(d<radius+.6&&c.hp!==Infinity)damageCell(c,dmg*.4*(1-(d-radius)/.6),dir)}
   for(const p of PLANKS)if(p.alive){const pc=p.min.clone().add(p.max).multiplyScalar(.5);if(pc.distanceTo(center)<radius+.9)killPlank(p,pc.clone().sub(center).normalize(),9)}
   return n}
-function cutRect(wall,atU,y0,wd,ht,skipRein){let n=0;for(const c of wall.cells){if(!c.alive||skipRein&&!SOFT(c.type))continue;const u=(wall.axis==='x'?(c.min.x+c.max.x):(c.min.z+c.max.z))/2,y=(c.min.y+c.max.y)/2;
+function cutRect(wall,atU,y0,wd,ht,skipRein){let n=0;for(const c of wall.cells){if(!c.alive||skipRein&&!SOFT(c.type)&&!(c.type==='hard'&&wall.out))continue;const u=(wall.axis==='x'?(c.min.x+c.max.x):(c.min.z+c.max.z))/2,y=(c.min.y+c.max.y)/2;
   if(Math.abs(u-atU)<wd/2&&y>y0&&y<y0+ht){killCell(c,null,1.5);n++}}return n}
 
 /* ---------- particles (dust, sparks, smoke) ---------- */
@@ -852,7 +853,7 @@ MT.rug1.userData.cast=MT.rug2.userData.cast=false;MT.bulb.userData.cast=false;
 const ART=TX.art.map(t=>std({map:t,roughness:.6}));
 
 /* ---------- collision helpers ---------- */
-function sol(min,max,surf='wood',kind='furn'){addSolid(min,max,{mat:surf,kind});staticBodies.push(physBox(min,max))}
+function sol(min,max,surf='wood',kind='furn'){const s=addSolid(min,max,{mat:surf,kind});staticBodies.push(physBox(min,max));return s}
 const STATIC=new Kit();   // world-space decor, merged once at the end of buildMap
 
 /* ---------- physics props: built around their own floor-centre, wrapped so the group sits at the body's centre ---------- */
@@ -930,13 +931,13 @@ const SF={
     for(let i=0;i<=n;i++){const u=(along?z0:x0)+i*len/n;if(along)k.fbox(.006,h-.2,.008,MT.groove,fx,.13,u);else k.fbox(.008,h-.2,.006,MT.groove,u,.13,fz)}
     if(along)k.fbox(.006,.004,d,MT.groove,fx,h-.25,cz);else k.fbox(w,.004,.006,MT.groove,cx,h-.25,fz);
     for(let i=0;i<n;i++){const u=(along?z0:x0)+(i+.5)*len/n;if(along)k.fbox(.025,.02,.12,MT.chrome,fx+(opts.face>0?.012:-.012),h-.2,u);else k.fbox(.12,.02,.025,MT.chrome,u,h-.2,fz+(opts.face>0?.012:-.012))}
-    sol(V3(x0,0,z0),V3(x1,h,z1),'wood')},
+    sol(V3(x0,0,z0),V3(x1,h,z1),'wood').thick=true},
   bookshelf(x,z,w,d,h,yaw=0,fy=0){const k=new Kit();k.fbox(w,h,.02,MT.woodDark,0,0,-d/2+.01);[-1,1].forEach(s=>k.fbox(.03,h,d,MT.woodDark,s*(w/2-.015),0,0));k.fbox(w,.03,d,MT.woodDark,0,h-.03,0);
     const rows=Math.floor(h/.42);for(let i=0;i<rows;i++){k.fbox(w-.06,.025,d,MT.woodDark,0,i*.42,0);k.fbox(w-.08,.34,d-.06,MT.books,0,i*.42+.025,.01)}
-    k.mergeInto(STATIC,x,fy,z,yaw);const c=Math.abs(Math.cos(yaw))>.5,hx=c?w/2:d/2,hz=c?d/2:w/2;sol(V3(x-hx,fy,z-hz),V3(x+hx,fy+h,z+hz),'wood')},
+    k.mergeInto(STATIC,x,fy,z,yaw);const c=Math.abs(Math.cos(yaw))>.5,hx=c?w/2:d/2,hz=c?d/2:w/2;sol(V3(x-hx,fy,z-hz),V3(x+hx,fy+h,z+hz),'wood').thick=true},
   wardrobe(x,z,w,d,h,yaw=0,fy=0){const k=new Kit();k.fbox(w,h,d,MT.white,0,0,0);k.fbox(.006,h-.12,.01,MT.groove,0,.06,d/2);k.fbox(w,.006,.01,MT.groove,0,.1,d/2);
     [-1,1].forEach(s=>k.fbox(.02,.3,.03,MT.chrome,s*.05,h*.48,d/2+.015));k.fbox(w+.04,.05,d+.04,MT.white,0,h,0);
-    k.mergeInto(STATIC,x,fy,z,yaw);const c=Math.abs(Math.cos(yaw))>.5,hx=c?w/2:d/2,hz=c?d/2:w/2;sol(V3(x-hx,fy,z-hz),V3(x+hx,fy+h,z+hz),'wood')},
+    k.mergeInto(STATIC,x,fy,z,yaw);const c=Math.abs(Math.cos(yaw))>.5,hx=c?w/2:d/2,hz=c?d/2:w/2;sol(V3(x-hx,fy,z-hz),V3(x+hx,fy+h,z+hz),'wood').thick=true},
   appliance(x,z,w,d,h,kind,yaw=0,fy=0){const k=new Kit();
     if(kind==='fridge'){k.fbox(w,h,d,MT.steel,0,0,0);k.fbox(w-.02,.006,.01,MT.black,0,h*.62,d/2);[[h*.3,.5],[h*.8,.3]].forEach(([y,l])=>k.fbox(.025,l,.03,MT.chrome,-w/2+.08,y-l/2,d/2+.02))}
     if(kind==='stove'){k.fbox(w,h,d,MT.steel,0,0,0);k.fbox(w-.02,.012,d-.02,MT.black,0,h,0);[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>k.cyl(.08,.012,MT.metalDark,a*w/4,h+.012,b*d/4,null,16));
@@ -950,7 +951,7 @@ const SF={
     if(kind==='workbench'){k.fbox(w,.06,d,MT.woodDark,0,h-.06,0);k.fbox(w-.1,.03,d-.1,MT.woodDark,0,.2,0);[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>k.fbox(.07,h-.06,.07,MT.woodDark,a*(w/2-.05),0,b*(d/2-.05)));
       k.fbox(.3,.18,.2,MT.plasticR,-w/4,h,0);k.fbox(.12,.12,.12,MT.card,w/4,h,.05)}
     k.mergeInto(STATIC,x,fy,z,yaw);const c=Math.abs(Math.cos(yaw))>.5,hx=c?w/2:d/2,hz=c?d/2:w/2;
-    sol(V3(x-hx,fy,z-hz),V3(x+hx,fy+h,z+hz),kind==='fridge'||kind==='stove'||kind==='washer'||kind==='filing'||kind==='shelving'||kind==='heater'?'metal':'wood')}
+    {const so=sol(V3(x-hx,fy,z-hz),V3(x+hx,fy+h,z+hz),kind==='fridge'||kind==='stove'||kind==='washer'||kind==='filing'||kind==='shelving'||kind==='heater'?'metal':'wood');if(kind==='dresser')so.thick=true}}
 };
 /* wall-hung pieces: built at a wall face (n = direction pointing into the room) and registered to fall with the wall */
 function wallPiece(k,x,y,z,n,half,mass){const g=k.build(false);g.position.set(x,y,z);g.rotation.y=Math.atan2(n.x,n.z);scene.add(g);
@@ -1001,7 +1002,7 @@ function buildMap(){
   for(let x=-96;x<96;x+=3.2)S.fbox(1.8,.005,.14,MT.lineY,x,.012,23);S.fbox(200,.005,.12,MT.lineW,0,.012,19.35);S.fbox(200,.005,.12,MT.lineW,0,.012,26.65);
   [[16.8,19],[27,29.2]].forEach(([a,b])=>{S.fbox(200,.12,b-a,MT.concrete,0,0,(a+b)/2);S.fbox(200,.13,.16,MT.curb,0,0,a===16.8?b-.08:a+.08);sol(V3(-100,0,a),V3(100,.12,b),'concrete','static')});
   // driveway, front walk, porch, back deck
-  S.fbox(3.6,.05,20.2,MT.concrete,13.4,-.03,6.9);S.fbox(1.6,.05,7.6,MT.concrete,.5,-.03,13.0);
+  S.fbox(3.6,.05,18,MT.concrete,13.4,-.03,8);S.fbox(1.6,.05,7.6,MT.concrete,.5,-.03,13.0);
   S.fbox(4.4,.16,2.2,MT.concrete,.5,0,8.18);sol(V3(-1.7,0,7.08),V3(2.7,.16,9.28),'concrete','static');
   S.fbox(7.0,.16,3.1,MT.deck,-4.7,0,-8.63);sol(V3(-8.2,0,-10.18),V3(-1.2,.16,-7.08),'wood','static');
   for(let x=-8.1;x<-1.25;x+=.6)S.fbox(.02,.003,3.1,MT.woodDark,x,.16,-8.63);
@@ -1019,15 +1020,17 @@ function buildMap(){
     const m2=m.clone();m2.position.x=s*10.06;m2.rotation.y=-s*Math.PI/2;m2.material=MT.ceil;scene.add(m2)});
   S.fbox(1.0,5.2,1.0,MT.brick,-6.5,6.21,-2.6);S.fbox(1.12,.14,1.12,MT.curb,-6.5,11.4,-2.6);
   // exterior trim: corner boards, floor band, foundation, porch roof
-  [[10.1,-7.1],[-10.1,7.1],[10.1,7.1]].forEach(([x,z])=>S.fbox(.2,6.0,.2,MT.trim,x,0,z));S.fbox(.2,2.8,.2,MT.trim,-10.1,3.2,-7.1);
-  S.fbox(20.4,.26,.06,MT.trim,0,2.98,7.12);S.fbox(20.4,.26,.06,MT.trim,0,2.98,-7.12);S.fbox(.06,.26,14.4,MT.trim,10.12,2.98,0);S.fbox(.06,.26,2.2,MT.trim,-10.12,2.98,6.1);
-  [[-10.12,-.05,7.12],[1.05,10.12,7.12]].forEach(([a,b,z])=>S.fbox(b-a,.3,.06,MT.curb,(a+b)/2,0,z));S.fbox(20.24,.3,.06,MT.curb,0,0,-7.12);S.fbox(.06,.3,14.24,MT.curb,10.12,0,0);S.fbox(.06,.3,2.12,MT.curb,-10.12,0,6.06);
+  [[-10.1,7.1],[10.1,7.1]].forEach(([x,z])=>S.fbox(.2,6.0,.2,MT.trim,x,0,z));S.fbox(.2,2.8,.2,MT.trim,-10.1,3.2,-7.1);
+  S.fbox(20.4,.26,.06,MT.trim,0,2.98,7.12);S.fbox(20.4,.26,.06,MT.trim,0,2.98,-7.12);S.fbox(.06,.26,8.2,MT.trim,10.12,2.98,3.1);S.fbox(.06,.26,2.2,MT.trim,-10.12,2.98,6.1);
+  [[-10.12,-.05,7.12],[1.05,10.12,7.12]].forEach(([a,b,z])=>S.fbox(b-a,.3,.06,MT.curb,(a+b)/2,0,z));S.fbox(20.24,.3,.06,MT.curb,0,0,-7.12);S.fbox(.06,.3,8.12,MT.curb,10.12,0,3.06);S.fbox(.06,.3,2.12,MT.curb,-10.12,0,6.06);
   [-1.45,2.45].forEach(x=>{S.fbox(.16,2.62,.16,MT.trim,x,.16,9.1);sol(V3(x-.08,0,9.02),V3(x+.08,2.8,9.18),'wood','static')});
   S.box(5.0,.14,2.7,MT.shingle,.5,2.88,8.35,[-.08,0,0]);sol(V3(-2,2.84,7.08),V3(3,2.98,9.66),'wood','static');S.fbox(5.0,.2,.08,MT.trim,.5,2.68,9.62);S.fbox(.12,.16,.12,MT.bulb,1.3,2.2,7.18);
   // stairs: 16 steps rising toward +x against the back wall
   for(let i=0;i<16;i++){const x0=3.5+i*.344,h=(i+1)*.2;block(V3(x0,0,-7),V3(x0+.344,h,-5),null,{surf:'wood',kind:'step'});
     S.fbox(.344,h-.03,2,MT.white,x0+.172,0,-6);S.fbox(.37,.03,2.02,MT.woodDark,x0+.172-.013,h-.03,-6)}
   block(V3(9,0,-7),V3(10,U2,-5),null);S.fbox(1,3.0,2,MT.white,9.5,0,-6);
+  /* the stairwell has no floor slab, so the back wall had a 20 cm open slit between its two storeys: drones drove out through it */
+  block(V3(3.4,3.0,-7.08),V3(9.1,U2,-6.92),null,{surf:'concrete'});S.fbox(5.7,.2,.03,MT.white,6.25,3.0,-6.905);
   // stair handrail + upstairs guard rail around the stairwell
   const rail=(x0,z0,x1,z1,y0,y1)=>{const L=Math.hypot(x1-x0,z1-z0),n=Math.max(2,Math.round(L/.12));for(let i=0;i<=n;i++){const t=i/n,x=lerp(x0,x1,t),z=lerp(z0,z1,t),y=lerp(y0,y1,t);S.fbox(.035,.9,.035,MT.white,x,y,z)}
     const ang=Math.atan2(y1-y0,L),mx=(x0+x1)/2,mz=(z0+z1)/2;S.box(Math.hypot(L,y1-y0)+.05,.06,.08,MT.woodDark,mx,(y0+y1)/2+.92,mz,[0,-Math.atan2(z1-z0,x1-x0),ang])};
@@ -1040,7 +1043,7 @@ function buildMap(){
   buildWall({axis:'x',c:7,a:-10,b:10,...G,type:'hard',out:1,open:[Wn(-6.5),D(.5,true),Wn(6)]});
   buildWall({axis:'x',c:-7,a:-10,b:10,...G,type:'ext',out:-1,open:[Wn(-6),D(.5,true)]});
   buildWall({axis:'z',c:-10,a:-7,b:5,...G,type:'drywall',paint:0xe6e0d3,open:[D(3.5,true),D(-3.5)]});buildWall({axis:'z',c:-10,a:5,b:7,...G,type:'hard',out:-1});
-  buildWall({axis:'z',c:10,a:-7,b:7,...G,type:'ext',out:1,open:[Wn(4),Wn(-2)]});
+  buildWall({axis:'z',c:10,a:-7,b:7,...G,type:'ext',out:1,open:[Wn(4),D(-2,true)]});
   buildWall({axis:'z',c:-1,a:-7,b:7,...G,type:'drywall',paint:0xeae2d2,open:[D(3.5),D(-3.5)]});
   buildWall({axis:'x',c:0,a:-10,b:-1,...G,type:'drywall',paint:0xdfe6dc,open:[{at:-5.5,w:1.5,h:2.3}]});
   buildWall({axis:'z',c:2,a:-7,b:7,...G,type:'hard',open:[D(4),D(-2)]});
@@ -1049,13 +1052,13 @@ function buildMap(){
   buildWall({axis:'x',c:-7,a:-10,b:10,...UP,type:'ext',out:-1,open:[Wn(-6)]});
   /* upstairs west wall: now shared with the wing's new loft (doorway into the study, an interior window onto the master bedroom) */
   buildWall({axis:'z',c:-10,a:-7,b:5,...UP,type:'drywall',paint:0xe2dccf,open:[D(3.5),Wn(-3.5)]});buildWall({axis:'z',c:-10,a:5,b:7,...UP,type:'hard',out:-1});
-  buildWall({axis:'z',c:10,a:-7,b:7,...UP,type:'ext',out:1,open:[Wn(3)]});
+  buildWall({axis:'z',c:10,a:-7,b:7,...UP,type:'ext',out:1,open:[Wn(3),D(-4)]});
   buildWall({axis:'z',c:-2,a:-7,b:0,...UP,type:'drywall',paint:0xd9d2c6,open:[D(-3.5,true)]});
   buildWall({axis:'z',c:-2,a:0,b:7,...UP,type:'drywall',paint:0xe9e1d6,open:[D(3.5)]});
   buildWall({axis:'x',c:0,a:-10,b:-2,...UP,type:'drywall',paint:0xd9d2c6});
-  buildWall({axis:'z',c:2,a:-7,b:7,...UP,type:'hard',open:[D(-4),D(3)]});
+  buildWall({axis:'z',c:2,a:-7,b:7,...UP,type:'hard',open:[D(-6),D(3)]});   // hall door sits off the line of the master bedroom door: cover on the way up
   buildWall({axis:'x',c:-3,a:2,b:10,...UP,type:'drywall',paint:0xeadbcf,open:[D(6)]});
-  buildWingShell();
+  buildWingShell();buildGarageShell();
   for(const k in cellMeshes){cellMeshes[k].instanceMatrix.needsUpdate=true;cellMeshes[k].instanceColor.needsUpdate=true}
   // shutters and sills on every exterior window (shutters fall with the wall)
   for(const w of WALLS){if(!w.out)continue;for(const o of w.open||[]){if(!o.sill)continue;const y=w.y0+o.sill+o.h/2,n=w.axis==='x'?V3(0,0,w.out):V3(w.out,0,0);
@@ -1125,7 +1128,7 @@ function buildMap(){
   S.fbox(.95,.008,13,MT.rug2,0,U2,0);P(FB.bench(1.1),1.1,.47,.36,1.65,U2,.6,12,-Math.PI/2);P(FB.plant(),.5,1.1,.5,-1.55,U2,6.5,8);P(FB.hamper(),.4,.6,.4,-1.55,U2,-6.4,3);
   P(FB.table(.4,.8,.8,MT.white,MT.white),.4,.8,.8,1.7,U2,6.2,8);P(FB.vase(),.14,.4,.14,1.7,U2+.8,6.2,1);
   picture(-2,U2+1.7,5.4,V3(1,0,0),.6,.45);
-  SF.bookshelf(2.3,-6.2,1.2,.36,1.2,Math.PI/2,U2);P(FB.plant(),.5,1.1,.5,9.55,U2,-3.45,8);picture(10,U2+1.7,-4.2,V3(-1,0,0),.6,.6);
+  SF.bookshelf(1.7,-3.9,1.2,.36,1.2,-Math.PI/2,U2);P(FB.plant(),.5,1.1,.5,3.0,U2,-3.3,8);picture(10,U2+1.7,-6.0,V3(-1,0,0),.6,.6);
   /* ---------- KIDS ROOM (upper, x 2..10, z -3..7) ---------- */
   P(FB.bed(1.0,2.0,MT.duvet2),1.0,1.11,2.0,8.88,U2,5.6,45,-Math.PI/2);P(FB.nightstand(),.48,.55,.4,9.6,U2,4.4,10);
   P(FB.desk(1.2,.6),1.2,.77,.6,3.2,U2,6.55,22);P(FB.chair(MT.white,MT.fabRed),.44,.99,.44,3.2,U2,5.85,5);P(FB.toyChest(),.8,.51,.42,4.7,U2,6.6,10);
@@ -1136,9 +1139,7 @@ function buildMap(){
   [[-5.5,3.5],[-3,-1.6],[.5,2],[.5,-4],[6,4],[6,-2],[-6,-3.5],[-6,3.5],[0,0],[6,2],[6,-5]].forEach(([x,z],i)=>{const y=i<6?3.0:6.0;
     S.cyl(.2,.06,MT.white,x,y-.03,z,null,18);S.cyl(.17,.03,MT.bulb,x,y-.07,z,null,18)});
   LAMPS.slice(0,4).forEach(([x,y,z],li)=>{const l=new THREE.PointLight(0xffd9a8,.95,15,1.3);l.position.set(x,y,z);l.userData.lamp=li;l.userData.k=1;scene.add(l);lightsInside.push(l)});
-  /* ---------- outside: garage, fences, yard ---------- */
-  S.fbox(6,3.0,6.4,MT.siding,14.4,0,-6.4);S.box(6.6,.16,7.0,MT.shingle,14.4,3.1,-6.4);S.fbox(6.1,.3,6.5,MT.trim,14.4,2.85,-6.4);
-  S.fbox(4.0,2.4,.05,MT.white,13.4,0,-3.18);for(let i=1;i<5;i++)S.box(4.0,.03,.06,MT.groove,13.4,i*.48,-3.15);sol(V3(11.4,0,-9.6),V3(17.4,3.1,-3.2),'concrete','static');
+  /* ---------- outside: fences, yard ---------- */
   const privacy=(x0,z0,x1,z1)=>{const L=Math.hypot(x1-x0,z1-z0),ax=Math.abs(x1-x0)>Math.abs(z1-z0);S.fbox(ax?L:.06,1.9,ax?.06:L,MT.fence,(x0+x1)/2,0,(z0+z1)/2);
     for(let t=0;t<=L;t+=2.4){const x=ax?Math.min(x0,x1)+t:x0,z=ax?z0:Math.min(z0,z1)+t;S.fbox(.12,2.0,.12,MT.woodDark,x,0,z)}S.fbox(ax?L:.08,.08,ax?.08:L,MT.woodDark,(x0+x1)/2,1.8,(z0+z1)/2);
     sol(V3(Math.min(x0,x1)-.05,0,Math.min(z0,z1)-.05),V3(Math.max(x0,x1)+.05,1.95,Math.max(z0,z1)+.05),'wood','static')};
@@ -1171,6 +1172,33 @@ function buildMap(){
   const van=new Kit();const vm=std({color:0x222831,roughness:.55,metalness:.3});van.fbox(5.4,2.1,2.2,vm,0,.35,0);van.box(1.2,.7,2.0,MT.windowDark,2.2,1.85,0);
   [[-1.8,-1.05],[1.8,-1.05],[-1.8,1.05],[1.8,1.05]].forEach(([a,b])=>van.cyl(.38,.26,MT.rubber,a,.38,b,[Math.PI/2,0,0],18));van.box(.02,1.6,1.5,MT.black,-2.71,1.3,0);
   const vg=van.build();vg.position.set(-4,0,26.3);scene.add(vg);sol(V3(-6.7,0,25.2),V3(-1.3,2.45,27.4),'metal','static');
+  /* ---------- ATTACHED GARAGE (x 10..17.5, z -7..-1): a car bay with a door into the laundry, and a wrapping
+     staircase up to a bonus room that opens onto the upstairs landing ---------- */
+  {const ix0=10.08,ix1=17.42,iz0=-6.92,iz1=-1.08,SH={x0:11.6,z0:-6.92,x1:15.6,z1:-4.68};
+    S.fbox(ix1-ix0,.02,iz1-iz0,MT.concrete,(ix0+ix1)/2,-.02,(iz0+iz1)/2);S.fbox(2.4,.005,3.4,MT.black,13.7,.004,-2.45);
+    /* bonus room floor: a slab with the stairwell cut out; it also closes the gap between the two storeys of wall */
+    slabHole(10,3.0,-7.08,17.58,U2,-.92,SH);fboxHole(S,MT.floor,3.18,.02,ix0,iz0,ix1,iz1,SH);fboxHole(S,MT.ceil,3.0,.02,ix0,iz0,ix1,iz1,SH);S.fbox(4,.2,.03,MT.white,13.6,3.0,-6.905);
+    /* flat roof, fascia, floor band, foundation, corner boards */
+    block(V3(10,6.0,-7.1),V3(17.6,6.2,-.9),null,{surf:'concrete'});S.fbox(7.6,.04,6.2,MT.asphalt,13.8,6.2,-4);S.fbox(ix1-ix0,.02,iz1-iz0,MT.ceil,(ix0+ix1)/2,5.98,(iz0+iz1)/2);
+    [[17.62,-4,.08,6.3],[13.85,-.88,7.6,.08],[13.85,-7.12,7.6,.08]].forEach(([x,z,w,d])=>{S.fbox(w,.3,d,MT.trim,x,6.0,z);S.fbox(w,.26,d,MT.trim,x,2.98,z);S.fbox(w,.3,d,MT.curb,x,0,z)});
+    [[17.58,-7.08],[17.58,-.92]].forEach(([x,z])=>S.fbox(.2,6.2,.2,MT.trim,x,0,z));
+    /* wrapping staircase: up along the back wall, a landing in the corner, then back the other way */
+    for(let i=0;i<8;i++){const x0=11.6+i*.35,t=(i+1)*.2;block(V3(x0,0,iz0),V3(x0+.35,t,-5.8),null,{surf:'wood',kind:'step'});
+      S.fbox(.35,t-.03,1.12,MT.white,x0+.175,0,-6.36);S.fbox(.37,.03,1.14,MT.woodDark,x0+.175,t-.03,-6.36)}
+    block(V3(14.4,0,iz0),V3(15.6,1.6,-4.68),null,{surf:'wood',kind:'step'});S.fbox(1.2,1.57,2.24,MT.white,15,0,-5.8);S.fbox(1.22,.03,2.26,MT.woodDark,15,1.57,-5.8);
+    for(let j=0;j<8;j++){const x1=14.4-j*.35,t=1.6+(j+1)*.2;block(V3(x1-.35,0,-5.8),V3(x1,t,-4.68),null,{surf:'wood',kind:'step'});
+      S.fbox(.35,t-.03,1.12,MT.white,x1-.175,0,-5.24);S.fbox(.37,.03,1.14,MT.woodDark,x1-.175,t-.03,-5.24)}
+    S.fbox(2.8,4.1,.08,MT.white,13,0,-5.8);S.fbox(2.84,.06,.12,MT.woodDark,13,4.1,-5.8);sol(V3(11.6,0,-5.84),V3(14.4,4.16,-5.76),'wood','static');
+    rail(11.95,-4.64,15.6,-4.64,U2,U2);rail(15.64,-6.88,15.64,-4.7,U2,U2);rail(11.56,-6.88,11.56,-5.88,U2,U2);
+    addSolid(V3(11.95,U2,-4.7),V3(15.66,U2+1,-4.58),{mat:'wood',kind:'furn'});addSolid(V3(15.58,U2,iz0),V3(15.7,U2+1,-4.64),{mat:'wood',kind:'furn'});addSolid(V3(11.5,U2,iz0),V3(11.62,U2+1,-5.84),{mat:'wood',kind:'furn'});
+    /* lights */
+    [[13.6,2.95,-2.9],[13.6,5.95,-2.9]].forEach(([x,y,z])=>S.fbox(.6,.05,.6,MT.bulb,x,y,z));LAMPS.push([13.6,2.6,-2.9],[13.6,5.6,-2.9]);
+    /* garage: a parked car (cover), a workbench in the corner by the landing */
+    car(13.7,-2.45,0,0x6e2a2a);SF.appliance(16.2,-6.61,1.2,.62,.92,'workbench',0);P(FB.toolbox(),.5,.28,.24,16.0,.92,-6.6,6);P(FB.paintCan(MT.plasticB),.2,.22,.2,15.85,0,-6.0,2);
+    /* bonus room: sofa facing a TV on the east wall, beanbag, lamp, rug */
+    S.fbox(3.4,.008,2.4,MT.rug1,14.6,U2,-2.6);P(FB.sofa(MT.fabGrey,2.0),2.0,.84,.92,13.0,U2,-2.6,60,Math.PI/2);P(FB.coffee(),1.1,.42,.6,14.6,U2,-2.6,18,Math.PI/2);
+    P(FB.tvStand(),1.8,.5,.42,17.2,U2,-2.6,40,-Math.PI/2);P(FB.tv(),1.42,.92,.22,17.22,U2+.5,-2.6,14,-Math.PI/2);
+    P(FB.beanbag(),.84,.75,.84,11.0,U2,-1.75,6);P(FB.floorLamp(),.44,1.69,.44,16.9,U2,-1.4,6);picture(10,U2+1.7,-2.2,V3(1,0,0),.7,.5)}
   /* ---------- neighbouring houses (out of bounds, for a lived-in street) ---------- */
   const sid=[0x9aa8b4,0xc9b79a,0x8f9e8a,0xb59a8c].map(c=>worldUV(std({map:TX.siding2,color:c,roughness:.8}),.42));
   const house=(cx,cz,w,d,h,yaw,si)=>{const k=new Kit();k.fbox(w,h,d,sid[si],0,0,0);const rp=.55,rl=(d/2+.5)/Math.cos(rp);
@@ -1192,7 +1220,7 @@ function buildMap(){
       cc.setHSL(.24+srnd()*.06,.45+srnd()*.15,.22+srnd()*.1);leafIM.setColorAt(li++,cc.convertSRGBToLinear())}
     if(!far)sol(V3(x-.3*s,0,z-.3*s),V3(x+.3*s,3*s,z+.3*s),'wood','static')});
   scene.add(trunkIM,leafIM);
-  const BUSH=BUSHX;for(let x=-9.6;x<10;x+=1.05)if(Math.abs(x-.5)>2.6)BUSH.push([x,7.75,.55]);for(let z=-6.5;z<7;z+=1.2){if(z>5.4)BUSH.push([-10.75,z,.5]);if(z>-2)BUSH.push([10.7,z,.5])}for(let z=-6.5;z<5;z+=1.2)BUSH.push([-19.75,z,.5])
+  const BUSH=BUSHX;for(let x=-9.6;x<10;x+=1.05)if(Math.abs(x-.5)>2.6)BUSH.push([x,7.75,.55]);for(let z=-6.5;z<7;z+=1.2){if(z>5.4)BUSH.push([-10.75,z,.5]);if(z>-.6)BUSH.push([10.7,z,.5])}for(let z=-6.5;z<5;z+=1.2)BUSH.push([-19.75,z,.5])
   for(let x=-21;x<21;x+=1.3)BUSH.push([x+srnd()*.4,-19.3,.7+srnd()*.3]);for(let z=-18;z<15;z+=1.6){BUSH.push([-21.3,z,.6+srnd()*.3]);BUSH.push([21.3,z,.6+srnd()*.3])}
   const bIM=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),MT.leafI,BUSH.length*3);bIM.castShadow=bIM.receiveShadow=true;let bi=0;
   BUSH.forEach(([x,z,s])=>{const fl=srnd()<.12;for(let j=0;j<3;j++){const r=s*(.5+srnd()*.25)*.8;_m4.compose(V3(x+(srnd()-.5)*s*.8,r*.75,z+(srnd()-.5)*s*.8),_q.setFromEuler(_be.set(srnd(),srnd(),srnd())),V3(r,r*.8,r));bIM.setMatrixAt(bi,_m4);
@@ -1202,7 +1230,7 @@ function buildMap(){
   const nr=tuftG.attributes.normal;for(let i=0;i<nr.count;i++)nr.setXYZ(i,0,1,0);
   const tuftM=new THREE.MeshStandardMaterial({map:TX.tuft,alphaTest:.45,side:THREE.DoubleSide,roughness:1});
   const NT=9000,tIM=new THREE.InstancedMesh(tuftG,tuftM,NT);tIM.receiveShadow=true;let ti=0;
-  const bad=(x,z)=>(x>-10.6&&x<10.6&&z>-10.4&&z<9.6)||(x>-19.6&&x<-9.4&&z>-7.6&&z<5.6)||(x>11.2&&x<17.6&&z>-9.8&&z<17)||(x>-.4&&x<1.4&&z>9&&z<17)||(x>-18&&x<-14&&z>-17.2&&z<-13.8)||z>16.4||Math.abs(x)>21.8||z<-19.8;
+  const bad=(x,z)=>(x>-10.6&&x<10.6&&z>-10.4&&z<9.6)||(x>-19.6&&x<-9.4&&z>-7.6&&z<5.6)||(x>11.2&&x<15.8&&z>-1.2&&z<17)||(x>9.6&&x<18&&z>-7.6&&z<-.5)||(x>-.4&&x<1.4&&z>9&&z<17)||(x>-18&&x<-14&&z>-17.2&&z<-13.8)||z>16.4||Math.abs(x)>21.8||z<-19.8;
   for(let n=0;n<NT*3&&ti<NT;n++){const x=(srnd()-.5)*44,z=-20+srnd()*36.6;if(bad(x,z))continue;const s=.6+srnd()*.8;_m4.compose(V3(x,-.03,z),_q.setFromEuler(_be.set(0,srnd()*3,0)),V3(s,s*(.7+srnd()*.6),s));
     tIM.setMatrixAt(ti,_m4);cc.setHSL(.22+srnd()*.05,.4,.32+srnd()*.12);tIM.setColorAt(ti++,cc.convertSRGBToLinear())}
   tIM.count=ti;tIM.userData.full=ti;scene.add(tIM);window.__tufts=tIM;
@@ -1215,9 +1243,9 @@ function buildMap(){
   n('ST0',3.1,0,-6,'stairs');n('STm',6.2,1.6,-6,'stairs');n('ST1',9.5,U2,-6,'landing');n('STt',9.5,U2,-4.2,'landing');
   n('H1',0,U2,0,'hall2');n('H1n',0,U2,-4,'hall2');n('H1s',0,U2,4,'hall2');n('OBJ',-6,U2,-3.2,'obj');n('OBJw',-6.2,U2,-5.6,'obj');n('OBJd',-3.2,U2,-2,'obj');n('Dho1',-2,U2,-3.5,'hall2');
   n('EXF',.5,0,9.7,'ext');n('EXB',.5,0,-10.6,'ext');
-  n('STU',-6,U2,3.5,'study');n('Dhs1',-2,U2,3.5,'hall2');n('LAND',6,U2,-4,'landing');n('Dhl1',2,U2,-4,'hall2');n('BED2',6,U2,2,'bed2');n('Dhb1',2,U2,3,'hall2');n('Dlb',6,U2,-3,'landing');
+  n('STU',-6,U2,3.5,'study');n('Dhs1',-2,U2,3.5,'hall2');n('LAND',6,U2,-4,'landing');n('Dhl1',2,U2,-6,'hall2');n('ALC',2.75,U2,-4.3,'landing');n('BED2',6,U2,2,'bed2');n('Dhb1',2,U2,3,'hall2');n('Dlb',6,U2,-3,'landing');
   [['H0','H0s'],['H0','H0n'],['H0s','Dhl'],['Dhl','LIV'],['H0n','Dhk'],['Dhk','KIT'],['LIV','ARCH'],['ARCH','KIT'],['H0s','Dho'],['Dho','OFF'],['H0','Dhs'],['Dhs','STR'],['OFF','Dos'],['Dos','STR'],['STR','ST0'],['ST0','STm'],['STm','ST1'],
-   ['ST1','STt'],['STt','LAND'],['LAND','Dhl1'],['Dhl1','H1n'],['H1n','H1'],['H1','H1s'],['H1n','Dho1'],['OBJd','OBJ'],['OBJ','OBJw'],['H1s','Dhs1'],['Dhs1','STU'],['H1s','Dhb1'],['Dhb1','BED2'],['LAND','Dlb'],['Dlb','BED2']].forEach(([a,b])=>navLink(a,b));
+   ['ST1','STt'],['STt','LAND'],['LAND','ALC'],['ALC','Dhl1'],['Dhl1','H1n'],['H1n','H1'],['H1','H1s'],['H1n','Dho1'],['OBJd','OBJ'],['OBJ','OBJw'],['H1s','Dhs1'],['Dhs1','STU'],['H1s','Dhb1'],['Dhb1','BED2'],['LAND','Dlb'],['Dlb','BED2']].forEach(([a,b])=>navLink(a,b));
   const gateFor=(axis,c,y0,at)=>{for(const w of WALLS)if(w.axis===axis&&w.c===c&&w.y0===y0)for(const o of w.open||[])if(o.at===at&&!o.sill)return ()=>!(o.planks||[]).some(p=>p.alive);return null};
   navLink('Dho1','OBJd',gateFor('z',-2,U2,-3.5));navLink('EXF','H0s',gateFor('x',7,0,.5));navLink('EXB','H0n',gateFor('x',-7,0,.5));
   DEF_SPOTS.push(['OBJ',V3(-5.5,U2,-2.6),Math.PI*.5],['OBJw',V3(-6.2,U2,-5.9),Math.PI*.25],['OBJd',V3(-3,U2,-1.4),-Math.PI*.6],['STU',V3(-7,U2,4.5),Math.PI*.8],['H1n',V3(.4,U2,-5.6),Math.PI],
@@ -1275,6 +1303,17 @@ function buildWingShell(){const S=STATIC;
   buildWall({axis:'z',c:-14,a:-1,b:WZ1,...B,type:'drywall',paint:0xc9cfd6,open:[D(2)]});
 }
 
+/* attached garage, two storeys: the car bay below, a bonus room above. Siding outside like the rest of the house */
+function buildGarageShell(){const G={y0:0,h:3.0},U={y0:U2,h:2.8};
+  const D=(at,bar=false)=>({at,w:1.1,h:2.1,bar}),Wn=(at,bar=true)=>({at,w:1.2,h:1.2,sill:.95,bar,glass:true});
+  buildWall({axis:'x',c:-1,a:10,b:11.5,...G,type:'ext',out:1});
+  buildWall({axis:'x',c:-1,a:11.5,b:16,...G,type:'ext',out:1,paint:0xd9dcd6});            // the garage door: one big breachable panel
+  buildWall({axis:'x',c:-1,a:16,b:17.5,...G,type:'ext',out:1,open:[D(16.5,true)]});
+  buildWall({axis:'z',c:17.5,a:-7,b:-1,...G,type:'ext',out:1,open:[Wn(-4)]});
+  buildWall({axis:'x',c:-7,a:10,b:17.5,...G,type:'ext',out:-1});
+  buildWall({axis:'x',c:-1,a:10,b:17.5,...U,type:'ext',out:1,open:[Wn(13.5)]});
+  buildWall({axis:'z',c:17.5,a:-7,b:-1,...U,type:'ext',out:1,open:[Wn(-5.5)]});
+  buildWall({axis:'x',c:-7,a:10,b:17.5,...U,type:'ext',out:-1,open:[Wn(16.5)]})}
 function buildWingRest(){const S=STATIC,P=place;
   /* floors: basement slab, den/garage floor with the stairwell hole, flat roof */
   block(V3(WX0,BASE-.2,WZ0),V3(WX1,BASE,WZ1),null,{surf:'concrete'});S.fbox(9,.02,12,MT.concrete,-14.5,BASE-.02,-1);
@@ -1339,6 +1378,13 @@ function buildWingNav(){
    ['WOF','Dwo'],['Dwo','WHL'],['WOF','Dwo2'],['Dwo2','WST'],['WHL','Dws'],['Dws','WST'],['WHL','Dwh'],['Dwh','STU']].forEach(([a,b])=>navLink(a,b));
   const gateFor=(axis,c,y0,at)=>{for(const w of WALLS)if(w.axis===axis&&w.c===c&&w.y0===y0)for(const o of w.open||[])if(o.at===at&&!o.sill)return ()=>!(o.planks||[]).some(p=>p.alive);return null};
   navLink('Dmx','EXW',gateFor('x',WZ1,0,-11.5));navLink('Ddx','EXWB',gateFor('x',WZ0,0,-17.5));
+  /* attached garage + bonus room (wrapping stairs) */
+  n('Dug',10,0,-2,'garage2');n('GRw',10.9,0,-3.9,'garage2');n('GRG',13.8,0,-4.05,'garage2');n('GRe',16.7,0,-4.05,'garage2');n('Dgx',16.5,0,-1,'garage2');n('EXG',16.5,0,.7,'ext');
+  n('GS0',10.9,0,-6.35,'stairs');n('GSa',14.2,1.6,-6.36,'stairs');n('GSl',15,1.6,-5.8,'stairs');n('GSb',14.2,1.8,-5.24,'stairs');n('GSt',11.2,U2,-5.24,'bonus');
+  n('Dbl',10,U2,-4,'bonus');n('BON',11.6,U2,-4.1,'bonus');n('BON2',16.6,U2,-4.0,'bonus');
+  [['Dug','GRw'],['GRw','GRG'],['GRG','GRe'],['GRe','Dgx'],['GRw','GS0'],['GS0','GSa'],['GSa','GSl'],['GSl','GSb'],['GSb','GSt'],['GSt','Dbl'],['Dbl','STt'],['Dbl','BON'],['BON','BON2']].forEach(([a,b])=>navLink(a,b));
+  navLink('STR','Dug',gateFor('z',10,0,-2));navLink('Dgx','EXG',gateFor('x',-1,0,16.5));
+  DEF_ROAM_SPOTS.push(['BON2',V3(16.6,U2,-5.7),faceYaw(V3(16.6,U2,-5.7),V3(10,U2,-4))],['GRe',V3(17,0,-5.9),faceYaw(V3(17,0,-5.9),V3(16.5,0,-1))]);
   /* defender positions outside the site of the round (roamers and anchors pick from these) */
   const keep=DEF_SPOTS.filter(s=>!/^OBJ/.test(s[0]));DEF_ROAM_SPOTS.push(...keep);
   DEF_ROAM_SPOTS.push(['DEN',V3(-18.2,0,-5.8),faceYaw(V3(-18.2,0,-5.8),V3(-10,0,-3.5))],['MUD',V3(-10.6,0,4.4),faceYaw(V3(-10.6,0,4.4),V3(-11.5,0,-1))],
@@ -1751,7 +1797,7 @@ function tryVault(){if(P.stance===2||P.vault)return false;const fx=-Math.sin(P.y
 /* ---------- movement ---------- */
 /* ---------- rappel: clip onto an outside wall, W/S climb or drop, A/D side-step, shoot as normal.
    SPACE climbs in through an open window, C lets go. */
-const RAP_WALLS=[{axis:'z',face:7.08,n:1,a:-10,b:10},{axis:'z',face:-7.08,n:-1,a:-19,b:10},{axis:'z',face:5.08,n:1,a:-19,b:-10},{axis:'x',face:-19.08,n:-1,a:-7,b:5},{axis:'x',face:10.08,n:1,a:-7,b:7},{axis:'x',face:-10.08,n:-1,a:5,b:7}];
+const RAP_WALLS=[{axis:'z',face:7.08,n:1,a:-10,b:10},{axis:'z',face:-7.08,n:-1,a:-19,b:17.5},{axis:'z',face:5.08,n:1,a:-19,b:-10},{axis:'x',face:-19.08,n:-1,a:-7,b:5},{axis:'x',face:10.08,n:1,a:-1,b:7},{axis:'x',face:-10.08,n:-1,a:5,b:7},{axis:'z',face:-.92,n:1,a:10,b:17.5},{axis:'x',face:17.58,n:1,a:-7,b:-1}];
 const ROPE=(()=>{const g=new THREE.BufferGeometry().setFromPoints([V3(),V3()]);const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x2b2b26}));l.visible=false;l.frustumCulled=false;scene.add(l);return l})();
 function tryRappel(){if(P.rap||P.vault||P.stance!==0||!P.alive)return false;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
   for(const w of RAP_WALLS){const along=w.axis==='z'?P.pos.x:P.pos.z,off=((w.axis==='z'?P.pos.z:P.pos.x)-w.face)*w.n;
@@ -1772,6 +1818,16 @@ function rapMove(dt){const R=P.rap,w=R.w,up=(keys.KeyW?1:0)-(keys.KeyS?1:0),side
   if(ROPE.visible){/* rope runs down the wall to the harness, off to the left so it never cuts through the middle of the view */
     const a=ROPE.geometry.attributes.position,nx=w.axis==='x'?w.n:0,nz=w.axis==='z'?w.n:0,tx=-nz,tz=nx,bx=P.pos.x-nx*.2+tx*.24,bz=P.pos.z-nz*.2+tz*.24;
     a.setXYZ(0,w.axis==='x'?w.face+w.n*.1:bx,6.15,w.axis==='z'?w.face+w.n*.1:bz);a.setXYZ(1,bx,P.pos.y+1.15,bz);a.needsUpdate=true}}
+/* heavy furniture blocks you like a wall: before, you could wade through a couch (and shove it into a wall) */
+const PROP_HEAVY=25,_pq=new THREE.Quaternion(),_pm=new THREE.Matrix4();
+function propBlock(){const p=P.pos,r=P.r,h=P.height();let hit=false;
+  for(const pr of PROPS){if(pr.mass<PROP_HEAVY)continue;const b=pr.b.position;if(Math.abs(b.x-p.x)>3.5||Math.abs(b.z-p.z)>3.5)continue;
+    const q=pr.b.quaternion;_pm.makeRotationFromQuaternion(_pq.set(q.x,q.y,q.z,q.w));const e=_pm.elements,hx=pr.half.x,hy=pr.half.y,hz=pr.half.z;
+    const ex=Math.abs(e[0])*hx+Math.abs(e[4])*hy+Math.abs(e[8])*hz,ey=Math.abs(e[1])*hx+Math.abs(e[5])*hy+Math.abs(e[9])*hz,ez=Math.abs(e[2])*hx+Math.abs(e[6])*hy+Math.abs(e[10])*hz;
+    if(b.y+ey<=p.y+CFG.stepUp+.02||b.y-ey>=p.y+h)continue;
+    const ox=ex+r-Math.abs(p.x-b.x),oz=ez+r-Math.abs(p.z-b.z);if(ox<=0||oz<=0)continue;hit=true;
+    if(ox<oz){p.x+=(p.x>=b.x?1:-1)*ox;P.vel.x=0}else{p.z+=(p.z>=b.z?1:-1)*oz;P.vel.z=0}}
+  return hit}
 function move(dt){
   if(P.rap){rapMove(dt);return 0}   // must return a speed: undefined here turned the head-bob into NaN and blacked out the screen
   if(P.vault){const v=P.vault;v.t+=dt;const k=clamp(v.t/v.dur,0,1),e=k*k*(3-2*k);
@@ -1793,7 +1849,7 @@ function move(dt){
   const acc=P.onGround?((f||s)?(sprint?CFG.accel*1.15:CFG.accel):CFG.decel):CFG.airAccel;P.vel.x=damp(P.vel.x,wx,acc,dt);P.vel.z=damp(P.vel.z,wz,acc,dt);
   P.vel.y-=CFG.gravity*dt;
   const was=P.onGround,vy=P.vel.y;P.gnd=was;P.onGround=false;
-  P.pos.x+=P.vel.x*dt;collideAxis('x');P.pos.z+=P.vel.z*dt;collideAxis('z');P.frameY=P.pos.y;P.pos.y+=P.vel.y*dt;collideAxis('y');
+  P.pos.x+=P.vel.x*dt;collideAxis('x');P.pos.z+=P.vel.z*dt;collideAxis('z');if(propBlock()){collideAxis('x');collideAxis('z')}P.frameY=P.pos.y;P.pos.y+=P.vel.y*dt;collideAxis('y');
   if(!P.onGround&&was&&P.vel.y<=0){const gy=groundBelow(.46);if(gy!==null){P.stepOff+=P.pos.y-gy;P.pos.y=gy;P.vel.y=0;P.onGround=true}}
   P.stepOff=damp(P.stepOff,0,13,dt);
   if(P.onGround&&fits(P.height()))(P.safe||(P.safe=V3())).copy(P.pos);
@@ -1803,8 +1859,8 @@ function move(dt){
   if(P.onGround&&hs>.5){const ph=Math.floor(G.bobT/Math.PI);G.bobT+=dt*(1.9+hs*1.1);if(Math.floor(G.bobT/Math.PI)!==ph){SFX.step(null,P.stance>0,G.sprintK>.5);if(PHASE==='action'&&P.stance===0)alertSound(V3(P.pos.x,P.pos.y+.3,P.pos.z),G.sprintK>.5?10:5.5)}}
   else G.bobT=damp(G.bobT,Math.round(G.bobT/Math.PI)*Math.PI,6,dt);
   // push physics props we walk into
-  for(const pr of PROPS){const bp=pr.b.position,dx=bp.x-P.pos.x,dz=bp.z-P.pos.z,d=Math.hypot(dx,dz),rr=P.r+Math.max(pr.half.x,pr.half.z)*.8;
-    if(d<rr&&d>1e-3&&bp.y-pr.half.y<P.pos.y+1.2&&bp.y+pr.half.y>P.pos.y){pr.b.wakeUp();const k=(rr-d)*40*Math.min(1,30/pr.mass);pr.b.velocity.x+=dx/d*k*dt*8;pr.b.velocity.z+=dz/d*k*dt*8}}
+  for(const pr of PROPS){if(pr.mass>=PROP_HEAVY)continue;const bp=pr.b.position,dx=bp.x-P.pos.x,dz=bp.z-P.pos.z,d=Math.hypot(dx,dz),rr=P.r+Math.max(pr.half.x,pr.half.z)*.8;
+    if(d<rr&&d>1e-3&&bp.y-pr.half.y<P.pos.y+1.2&&bp.y+pr.half.y>P.pos.y){pr.b.wakeUp();const k=(rr-d)*40*Math.min(1,30/pr.mass),v=pr.b.velocity;v.x+=dx/d*k*dt*8;v.z+=dz/d*k*dt*8;const sp=Math.hypot(v.x,v.z);if(sp>2.5){v.x*=2.5/sp;v.z*=2.5/sp}}}
   // lean (Q/E), blocked by walls beside the head
   if(keys.ShiftLeft&&keys.KeyW)P.leanTog=0;
   const want=P.leanTog||0;let room=1;
@@ -1836,7 +1892,7 @@ function bullet(o,d,dmg,w,shooter,maxT=160){
       if(s.shield){const sh=s.shield;impact(h.p,h.n,'metal');decal(h.p,h.n,'metal');SFX.metal(h.p);sh.hp-=dmg;if(sh.hp<=0)destroyShield(sh);end=h.p;break}
       if(s.kind==='cell'){const c=s.ref;if(!SOFT(c.type)){const met=c.type==='rein';impact(h.p,h.n,met?'metal':'concrete');decal(h.p,h.n,met?'metal':'concrete');if(met)SFX.metal(h.p);end=h.p;break}
         impact(h.p,h.n,'drywall');decal(h.p,h.n,'drywall',.06);damageCell(c,dmg*w.wall,d,h.p);dmg*=.62;if(++pen>2||dmg<6){end=h.p;break}continue}
-      if(s.kind==='furn'){const met=s.mat==='metal';impact(h.p,h.n,met?'metal':'wood');decal(h.p,h.n,met?'metal':'wood',.05);if(met)SFX.metal(h.p);dmg*=met?.2:.5;if(met||++pen>2||dmg<6){end=h.p;break}continue}
+      if(s.kind==='furn'){const met=s.mat==='metal',stop=met||s.thick;impact(h.p,h.n,met?'metal':'wood');decal(h.p,h.n,met?'metal':'wood',.05);if(met)SFX.metal(h.p);dmg*=stop?.2:.5;if(stop||++pen>2||dmg<6){end=h.p;break}continue}
       if(s.kind==='plank'){impact(h.p,h.n,'wood');damagePlank(s.ref,dmg*w.wall,d);dmg*=.72;if(++pen>3){end=h.p;break}continue}
       if(s.kind==='hatch'){const hh=s.ref;hh.bhp=(hh.bhp==null?150:hh.bhp)-dmg;impact(h.p,h.n,'wood');decal(h.p,h.n,'wood',.05);if(hh.bhp<=0)destroyHatch(hh);dmg*=.55;if(++pen>3||dmg<6){end=h.p;break}continue}
       impact(h.p,h.n,s.mat==='wood'?'wood':s.mat==='metal'?'metal':s.mat==='dirt'?'dirt':'concrete');decal(h.p,h.n,s.mat==='dirt'?'dirt':s.mat);if(s.mat==='metal')SFX.metal(h.p);end=h.p;break}
@@ -1896,7 +1952,7 @@ let dmgT=0,hurtDirs=[];
    unless a defender has already broken a barricade (that ends it for everyone) */
 const SPROT={off:false};
 function spawnProtected(){if(MODE!=='assault'||PSIDE!=='atk')return false;if(PHASE==='prep')return true;if(PHASE!=='action'||SPROT.off||CFG.action-phaseT>8)return false;
-  const p=P.pos;return !(p.x>-19.3&&p.x<10.3&&p.z>-7.3&&p.z<7.3)}
+  const p=P.pos;return !((p.x>-19.3&&p.x<10.3&&p.z>-7.3&&p.z<7.3)||(p.x>9.9&&p.x<17.8&&p.z>-7.3&&p.z<-.7))}
 function hurtPlayer(n,from,head,by){if(!P.alive||!running&&!netPaused())return;if(spawnProtected())return;P.lastHit={from:from?from.clone():null,head:!!head,by:by||null};const op=OPS[SET.op]||OPS.slate;
   const eff=n*op.armorMul;if(eff>=45)HFX.ring=Math.min(1.6,HFX.ring+eff/60);HFX.hit=1;   // only big hits ring, briefly
   {/* smear on the side the shot came from */let ang=Math.random()*TAU;if(from){const d=from.clone().sub(P.pos);ang=Math.atan2(d.x,d.z)-(P.yaw+Math.PI)}const sx=-Math.sin(ang),sy=.15+Math.random()*.7;
@@ -2189,7 +2245,7 @@ function clearActors(){for(const a of ACTORS)scene.remove(a.root);ACTORS.length=
   for(const r of [...RAGDOLLS,...RAG_FROZEN]){r.cons.forEach(c=>PW.removeConstraint(c));Object.values(r.bodies).forEach(x=>{PW.removeBody(x.rb);scene.remove(x.vis);x.extras.forEach(e=>scene.remove(e.c))});PW.removeBody(r.gun.b);scene.remove(r.gun.v)}RAGDOLLS.length=0;RAG_FROZEN.length=0}
 /* only soft things (drywall, siding, planks, furniture) between a and b: bullets would get through */
 function softBetween(a,b){const d=b.clone().sub(a),L=d.length();if(L<.01)return false;d.divideScalar(L);const hs=rayCast(a,d,L,false);if(!hs.length)return false;
-  for(const h of hs){const s=h.s;if(s.kind==='cell'){if(!SOFT(s.ref.type))return false}else if(s.kind!=='plank'&&s.kind!=='furn')return false}return true}
+  for(const h of hs){const s=h.s;if(s.kind==='cell'){if(!SOFT(s.ref.type))return false}else if(s.kind==='furn'?(s.mat==='metal'||s.thick):s.kind!=='plank')return false}return true}
 function alertSound(p,r,src){for(const a of ACTORS)if(a!==src&&a.team==='def')a.hear(p,r)}
 
 /* breadcrumbs: squadmates walk the path you walked */
@@ -2199,7 +2255,7 @@ function dropCrumb(){const last=CRUMBS[CRUMBS.length-1];if(!last||last.distanceT
 /* ================================================================ OPERATORS (original characters) */
 const OPS={
   slate:{name:'SLATE',role:'DEMOLITION',armor:2,speed:1,armorMul:.9,gadget:'charge',count:3,color:'#d9a441',
-    desc:'Carries three breach charges. Stick one on a soft wall or barricade, then set it off to open a doorway.'},
+    desc:'Carries three breach charges. Stick one on a soft wall, a brick outside wall or a barricade, then set it off to open a doorway.'},
   halden:{name:'HALDEN',role:'HARD BREACHER',armor:2,speed:1,armorMul:.9,gadget:'cutter',count:1,extra:{charge:1},color:'#ff7a3d',secondary:'mx11',
     desc:'Thermal cutter burns a full doorway through reinforced steel walls. Also carries one breach charge. Sidearm: MX-11 machine pistol.'},
   wren:{name:'WREN',role:'RECON',armor:1,speed:1.07,armorMul:1,gadget:'drone',count:1,markTime:12,color:'#3ddc84',
@@ -2262,16 +2318,27 @@ function updTeamBars(){const slot=(k,dead,title)=>{const i=document.createElemen
 
 /* ================================================================ GADGETS */
 const GAD={count:0,extra:0,placed:[],cutters:[],nades:[]};
+const CHG={};
+function chargeModel(){if(!CHG.face){
+    CHG.face=std({map:canvasTex(128,(g,S)=>{g.fillStyle='#454a37';g.fillRect(0,0,S,S);for(let i=0;i<700;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.14})`;g.fillRect(Math.random()*S,Math.random()*S,2,2)}
+      for(const y of [6,S-24]){g.fillStyle='#16171a';g.fillRect(0,y,S,18);g.fillStyle='#e6b31e';for(let x=-18;x<S+18;x+=14){g.beginPath();g.moveTo(x,y);g.lineTo(x+7,y);g.lineTo(x+25,y+18);g.lineTo(x+18,y+18);g.fill()}}
+      g.fillStyle='#e9e3c6';g.textAlign='center';g.font='bold 17px Arial';g.fillText('DANGER',S/2,S/2-4);g.font='bold 11px Arial';g.fillText('EXPLOSIVE',S/2,S/2+12);
+      g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=2;g.strokeRect(10,32,S-20,S-64)}),roughness:.72});
+    CHG.frame=std({color:0x24261f,roughness:.55,metalness:.35});CHG.dark=std({color:0x151617,roughness:.45,metalness:.2});CHG.cord=std({color:0xd8661c,roughness:.6})}
+  const g=new THREE.Group(),f=CHG.frame,add=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o};
+  add(.44,.62,.036,[f,f,f,f,CHG.face,f],0,0,0);add(.03,.68,.05,f,-.235,0,.005);add(.03,.68,.05,f,.235,0,.005);add(.5,.03,.05,f,0,.325,.005);add(.5,.03,.05,f,0,-.325,.005);
+  [-1,1].forEach(s=>{add(.024,.022,.06,CHG.dark,s*.26,.08,.01);add(.024,.022,.06,CHG.dark,s*.26,-.08,.01);add(.022,.18,.02,CHG.dark,s*.275,0,.03)});
+  add(.012,.6,.012,CHG.cord,-.2,0,.026);add(.11,.075,.04,CHG.dark,.11,.21,.03);add(.07,.018,.005,new THREE.MeshBasicMaterial({color:0x2a5a2a}),.1,.225,.051);
+  const led=new THREE.Mesh(new THREE.SphereGeometry(.014,8,6),ledMat);led.position.set(.15,.195,.052);g.add(led);g.userData.led=led;return g}
 const chargeMat=std({color:0x3a3d33,roughness:.7}),ledMat=new THREE.MeshBasicMaterial({color:0xff2020,toneMapped:false});ledMat.color.setRGB(3,.1,.1);
 function lookHit(maxD=2.2){const o=cam.getWorldPosition(V3()),d=cam.getWorldDirection(V3());return rayCast(o,d,maxD,true)[0]}
-function placeCharge(){const h=lookHit(2.6);if(!h||!(h.s.kind==='cell'&&SOFT(h.s.ref.type)||h.s.kind==='plank'||h.s.kind==='hatch'||h.s.kind==='armor')){tip('That wall is solid. Aim at a soft wall, barricade or armored window',1.4);return false}
-  const g=new THREE.Group();const m=new THREE.Mesh(new THREE.BoxGeometry(.5,.7,.05),chargeMat);g.add(m);const led=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),ledMat);led.position.set(.18,.28,.03);g.add(led);
-  [-.15,.15].forEach(x=>{const s=new THREE.Mesh(new THREE.BoxGeometry(.06,.66,.055),std({color:0x8a7b4e}));s.position.x=x;g.add(s)});
+function placeCharge(){const h=lookHit(2.6);if(!h||!(h.s.kind==='cell'&&breachable(h.s.ref)||h.s.kind==='plank'||h.s.kind==='hatch'||h.s.kind==='armor')){tip('That wall is solid. Aim at a soft wall, barricade or armored window',1.4);return false}
+  const g=chargeModel(),led=g.userData.led;
   const pos=h.p.clone().addScaledVector(h.n,.03);if(h.s.kind!=='hatch')pos.y=Math.max(pos.y,(h.p.y>2.9?3.2:h.p.y<-.3?-3.2:0)+.45);g.position.copy(pos);g.lookAt(pos.clone().add(h.n));scene.add(g);g.traverse(o=>o.castShadow=true);
   const wl=h.s.kind==='hatch'?null:h.s.kind==='armor'?null:h.s.ref.w;GAD.placed.push({g,led,p:pos,n:h.n.clone(),t:0,wall:wl,u:wl?(wl.axis==='x'?h.p.x:h.p.z):0});noise(.08,1200,2,.4);SFX.beep(pos);tip('Charge armed. Squeeze the detonator ('+(OPS[SET.op].gadget==='charge'?'G':'H')+'). Shift+G to place another',2);return true}
 function detonate(){const list=GAD.placed.splice(0),rid=ROUND;tipT=Math.min(tipT,.1);list.forEach((c,i)=>setTimeout(()=>{if(ROUND!==rid||PHASE==='menu')return;SFX.beep(c.p);setTimeout(()=>{scene.remove(c.g);if(ROUND!==rid||PHASE==='menu')return;explode(c.p,c.n,{wall:1.0,r:4.5,dmg:115,cut:c})},300)},i*120))}
 function explode(p,n,{wall=1,r=4,dmg=100,rein=false,cut=null}={}){if(self.NETG&&NETG.active)NETG.w('boom',{p:[p.x,p.y,p.z]});fortExplode(p,r,cut);const inward=n?n.clone().negate():V3();
-  if(cut&&cut.wall&&SOFT(cut.wall.type))cutRect(cut.wall,cut.u,cut.wall.y0,1.5,2.25,true);
+  if(cut&&cut.wall&&(SOFT(cut.wall.type)||cut.wall.type==='hard'&&cut.wall.out))cutRect(cut.wall,cut.u,cut.wall.y0,1.5,2.25,true);
   if(wall)blastWall(p.clone().addScaledVector(inward,.1).setY(p.y),wall,inward,{allowRein:rein});
   SFX.boom(p);alertSound(p,40);camShake(clamp(2.2-cam.position.distanceTo(p)*.15,0,1.4));
   fxLight(p,0xffc070,30,.45,16);
@@ -2896,7 +2963,7 @@ function updGadgetVM(dt,hs){GV.t+=dt;const k=GV.hold?Math.min(1,GV.t/GV.dur):cla
   if(m){m.g.position.set(x,y,z);m.g.rotation.set(rx,ry,rz)}
   if(!GV.hold&&k>=1){const th=GV.then;if(th==='det')holdDetonator();else if(th==='clackNext'){GV.type='det';GV.hold=true;startGV('clack',{dur:.7,actAt:.3,act:detonate})}else endGV(true)}}
 /* gadget actions, routed through the animations */
-function chargeTargetOK(){const h=lookHit(2.6);return h&&(h.s.kind==='cell'&&SOFT(h.s.ref.type)||h.s.kind==='plank'||h.s.kind==='hatch'||h.s.kind==='armor')}
+function chargeTargetOK(){const h=lookHit(2.6);return h&&(h.s.kind==='cell'&&breachable(h.s.ref)||h.s.kind==='plank'||h.s.kind==='hatch'||h.s.kind==='armor')}
 function animCharge(useExtraPool){if(!chargeTargetOK()){tip('Aim at a soft wall, barricade, hatch or armored window',1.2);return}
   startGV('charge',{dur:.95,actAt:.55,then:'det',act:()=>{if(placeCharge()){if(useExtraPool)GAD.extra--;else GAD.count--}else{GV.then=null}if(MODE==='training'){GAD.count=Math.max(GAD.count,1);if(OPS[SET.op].extra)GAD.extra=Math.max(GAD.extra,1)}updGad()}})}
 function animDetonate(){if(GV.type==='det'){startGV('clack',{dur:.7,actAt:.3,act:detonate})}
@@ -3142,7 +3209,7 @@ let rfIM=null;const RF=[],_rfm=new THREE.Matrix4(),_rz=new THREE.Matrix4().makeS
 function clearRein(){for(const p of RPANELS)if(p.brace){scene.remove(p.brace);p.brace=null}for(const p of RPANELS)for(const c of p.cells)c.rfI=null;for(const c of RF){c.type=c.rfPrev;c.hpMax=CELLHP[c.type];c.hp=c.hpMax;c.solid.mat=c.rfMat0;c.rfI=null}RF.length=0;if(rfIM){rfIM.count=0;rfIM.instanceMatrix.needsUpdate=true}}
 const RPANELS=[];
 function reinforceSite(){clearRein();RPANELS.length=0;if(!rfIM){rfIM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),rfMat,400);rfIM.count=0;   /* a new InstancedMesh starts full: without this the first round's panels landed past the end and never showed */rfIM.castShadow=rfIM.receiveShadow=true;rfIM.frustumCulled=false;scene.add(rfIM)}
-  if(MODE!=='assault'||(self.NETG&&NETG.active))return;let list=REIN_AT[OBJ.name]||[];if(PSIDE==='def')list=list.slice(0,Math.ceil(list.length/2));list.forEach(([axis,cc,y0,u],pi)=>{const w=WALLS.find(w=>w.axis===axis&&w.c===cc&&Math.abs(w.y0-y0)<.01&&SOFT(w.type));if(!w)return;
+  if(MODE!=='assault'||(self.NETG&&NETG.active))return;let list=REIN_AT[OBJ.name]||[];if(PSIDE==='def')list=list.slice(0,Math.ceil(list.length/2));list.forEach(([axis,cc,y0,u],pi)=>{const w=WALLS.find(w=>w.axis===axis&&w.c===cc&&Math.abs(w.y0-y0)<.01&&SOFT(w.type)&&u>=w.a-.01&&u<=w.b+.01);if(!w)return;
     /* reinforcement fills one whole wall section, floor to ceiling, like Siege */
     const secs=wallSections(w);if(!secs.length)return;const iu=Math.floor((u-w.a)/CFG.cell);let sec=secs.find(([a,b])=>iu>=a&&iu<=b);
     if(!sec)sec=secs.slice().sort((p,q)=>Math.min(Math.abs(p[0]-iu),Math.abs(p[1]-iu))-Math.min(Math.abs(q[0]-iu),Math.abs(q[1]-iu)))[0];
