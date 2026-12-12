@@ -2668,7 +2668,7 @@ function startRound(){if(DRONE.active)endDrone();ROUND++;SPROT.off=false;dfzRese
   if(NETON&&MODE==='assault')netSpawnPuppets();
   updTeamBars();
   if(MODE==='training'){PHASE='action';phaseT=Infinity;setPrepWall(false);hud.obj._k=null;hud.obj.textContent='TRAINING · BREACH ANYTHING · NO TIME LIMIT';tip('Training: unlimited gadgets',2)}
-  else if(PSIDE==='def'){PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · FORTIFY THE '+OBJ.name;setPrepWall(true);tip('Prep: reinforce walls (F) · '+((DOPS[SET.dop]||{}).name||'')+' gadget (G) · '+((SEC2.def.find(x=>x[0]===sec2For('def'))||[0,''])[1]).toLowerCase()+' (X)'+(NIGHT?' · NIGHT: weapon light (L)':''),4.5)}
+  else if(PSIDE==='def'){PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · FORTIFY THE '+OBJ.name;setPrepWall(true);tip('Prep: reinforce walls (F, three each) · '+((DOPS[SET.dop]||{}).name||'')+' gadget (G) · '+((SEC2.def.find(x=>x[0]===sec2For('def'))||[0,''])[1]).toLowerCase()+' (X)'+(NIGHT?' · NIGHT: weapon light (L)':''),4.5)}
   else{PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · SCOUT WITH YOUR DRONE';setPrepWall(true);startDrone(SPAWN_NOW.drone.clone(),SPAWN_NOW.yaw);tip('Prep phase: scout with your drone. Click to mark defenders'+(NIGHT?' · NIGHT ROUND: weapon light on L':''),3.4)}
   hud.feed.innerHTML='';showHUD()}
 function setPrepWall(on){(window.PREPWALLS||[]).forEach(s=>s.alive=on);(window.PREPVIS||[]).forEach(m=>m.visible=on)}
@@ -3255,16 +3255,16 @@ const BENCH={t:0,acc:0,n:0,done:!!SET.benchDone};
 function updFps(raw){fpsA+=raw;fpsN++;if(fpsA>=.5){fpsT=Math.round(fpsN/fpsA);fpsA=0;fpsN=0;fpsEl.textContent=fpsT+' FPS';fpsEl.className=fpsT>=55?'ok':fpsT>=35?'mid':'bad'}
   if(!BENCH.done&&PHASE==='menu'&&raw<.5){BENCH.t+=raw;if(BENCH.t>1.2){BENCH.acc+=raw;BENCH.n++}if(BENCH.t>4.2){BENCH.done=true;SET.benchDone=true;const avg=BENCH.acc/Math.max(1,BENCH.n);
     if(avg>1/52&&perfLvl()===0){SET.perfLvl=avg>1/38?2:1;applyQuality();toast('Performance mode '+(SET.perfLvl===2?'MAX':'LIGHT')+' switched on for this PC (Settings to change)')}saveSet()}}}
-function prompts(){let t='';if((PHASE==='action'||PHASE==='prep'&&PSIDE==='def'&&MODE==='assault')&&!DRONE.active&&P.alive){const op=OPS[SET.op],h=lookHit(2.2);
+function prompts(){let t='',rp=null;if((PHASE==='action'||PHASE==='prep'&&PSIDE==='def'&&MODE==='assault')&&!DRONE.active&&P.alive){const op=OPS[SET.op],h=lookHit(2.2);
     if(PHASE==='action'&&MODE==='assault'&&PSIDE==='atk'&&DFZ.state==='none'&&inObjP(P.pos)&&!DFZ.busy)t='<kbd>4</kbd>Hold to plant the defuser';
     else if(PHASE==='action'&&MODE==='assault'&&PSIDE==='def'&&DFZ.state==='planted'&&P.pos.distanceTo(DFZ.p)<1.7&&!DFZ.busy)t='<kbd>4</kbd>Hold to disable the defuser';
-    else if(PSIDE==='def')t=MODE==='assault'?dgPrompt(h):'';
+    else if(PSIDE==='def'){const a=MODE==='assault'?dgPrompt(h):'';rp=reinPreview(h);t=[rp?'<kbd>F</kbd>Reinforce this section · '+GAD.rein+' left':'',a].filter(Boolean).join(' &nbsp; ')}
     else if(h&&h.s.kind==='cell'&&h.s.ref.type==='rein'&&shockAt(h.s.ref))t='⚡ Electrified wall · EMP the shock box first';
     else if(GAD.placed.length)t='<kbd>G</kbd>Detonate breach charge';
     else if(h&&op.gadget==='charge'&&GAD.count>0&&(h.s.kind==='cell'&&breachable(h.s.ref)||h.s.kind==='plank'))t='<kbd>G</kbd>Place breach charge';
     else if(h&&op.gadget==='cutter'&&GAD.count>0&&h.s.kind==='cell'&&h.s.ref.type==='rein')t='<kbd>G</kbd>Burn through reinforced wall';
     else if(h&&GAD.extra>0&&(h.s.kind==='cell'&&breachable(h.s.ref)||h.s.kind==='plank'))t='<kbd>H</kbd>Place breach charge'}
-  if(hud.prompt._t!==t){hud.prompt._t=t;hud.prompt.innerHTML=t;hud.prompt.classList.toggle('on',!!t)}}
+  if(!rp&&RPV.m&&RPV.m.visible){RPV.m.visible=false;RPV.key=null}if(hud.prompt._t!==t){hud.prompt._t=t;hud.prompt.innerHTML=t;hud.prompt.classList.toggle('on',!!t)}}
 /* no mouse lock (a website that embeds the game can block it): resting the mouse near a window edge keeps turning that way */
 function edgeTurn(dt){if(!running||locked||!lockErr||MX<0)return;const W=innerWidth,H=innerHeight,mx=Math.max(30,W*.07),my=Math.max(30,H*.08);
   const ex=MX<mx?-(1-MX/mx):MX>W-mx?(MX-(W-mx))/mx:0,ey=MY<my?-(1-MY/my):MY>H-my?(MY-(H-my))/my:0;if(!ex&&!ey)return;
@@ -3678,7 +3678,7 @@ function reinforceSite(){clearRein();RPANELS.length=0;if(!rfIM){rfIM=new THREE.I
     /* reinforcement fills one whole wall section, floor to ceiling, like Siege */
     const secs=wallSections(w);if(!secs.length)return;const iu=Math.floor((u-w.a)/CFG.cell);let sec=secs.find(([a,b])=>iu>=a&&iu<=b);
     if(!sec)sec=secs.slice().sort((p,q)=>Math.min(Math.abs(p[0]-iu),Math.abs(p[1]-iu))-Math.min(Math.abs(q[0]-iu),Math.abs(q[1]-iu)))[0];
-    if(RPANELS.some(p=>p.w===w&&p.sec===sec))return;const pn=makePanel(w,sec);if(pn)pn.t0=Math.max(6,CFG.prep-9)+pi*.6});REIN_ASSIGNED=false;
+    if(RPANELS.some(p=>p.w===w&&p.sec===sec))return;makePanel(w,sec)});REIN_ASSIGNED=false;   /* no timer: a panel only goes up if a defender walks over and plants it */
   rfIM.instanceMatrix.needsUpdate=true}
 /* one reinforcement panel over a whole wall section */
 function makePanel(w,sec,from){const cells=w.cells.filter(c=>c.alive&&SOFT(c.type)&&c.i>=sec[0]&&c.i<=sec[1]);if(!cells.length||!rfIM)return null;
@@ -3689,15 +3689,17 @@ function rfSet(c,axis,vis){if(c.rfI==null)return;if(vis<=0){rfIM.setMatrixAt(c.r
   _rfm.compose(V3((c.min.x+c.max.x)/2,c.min.y+h/2,(c.min.z+c.max.z)/2),new THREE.Quaternion(),V3(sz.x*.998,h,sz.z*.998));rfIM.setMatrixAt(c.rfI,_rfm)}
 function updRein(dt){if(!RPANELS.length||!rfIM)return;const el=PHASE==='prep'?CFG.prep-phaseTNow():999;let dirty=false;
   if(PHASE==='prep'&&!REIN_ASSIGNED&&el>1)assignRein();
-  for(const p of RPANELS){if(!p.go&&el>=p.t0)p.go=true;   // nobody got to it (defender dead or blocked): it goes up on its own near the end of prep
+  for(const p of RPANELS){
     if(p.done||!p.go)continue;if(p.k===0){noise(.5,240,1.2,.35,'lowpass',0,p.c);noise(1.3,150,.9,.22,'lowpass',0,p.c);noise(.09,2100,5,.28,'bandpass',1.3,p.c);noise(.14,260,1,.4,'lowpass',1.3,p.c)}
     p.k=Math.min(1,p.k+dt/(el>900?.4:2.8));const topY=p.base+(p.top-p.base)*(1-Math.pow(1-p.k,3));
     for(const c of p.cells)if(c.alive&&c.rfI!=null)rfSet(c,p.axis,clamp((topY-c.min.y)/(c.max.y-c.min.y),0,1));dirty=true;
     if(p.k>=1){p.done=true;if(p.brace)p.brace.visible=true;SFX.metal(p.c);noise(.18,900,2,.5,'bandpass',0,p.c);
       for(const c of p.cells){if(!c.alive)continue;c.rfPrev=c.type;c.rfMat0=c.solid.mat;c.type='rein';c.hpMax=c.hp=Infinity;c.solid.mat='metal';RF.push(c)}}}
   if(dirty)rfIM.instanceMatrix.needsUpdate=true}
-/* anything still going up when the action starts snaps into place */
-function finishRein(){for(const p of RPANELS)if(!p.done){p.go=true;p.k=1}updRein(5)}
+/* anything still going up when the action starts snaps into place; a wall nobody got to stays soft */
+function finishRein(){for(const p of RPANELS.slice())if(!p.done){if(p.go)p.k=1;else dropPanel(p)}updRein(5)}
+function dropPanel(p){p.dead=true;for(const c of p.cells){if(c.rfI!=null&&rfIM)rfIM.setMatrixAt(c.rfI,_rz);c.rfI=null}if(rfIM)rfIM.instanceMatrix.needsUpdate=true;
+  if(p.brace){scene.remove(p.brace);p.brace.traverse(o=>{if(o.geometry)o.geometry.dispose()});p.brace=null}const i=RPANELS.indexOf(p);if(i>=0)RPANELS.splice(i,1)}
 function reinCellKilled(c){if(c.rfI!=null&&rfIM){rfIM.setMatrixAt(c.rfI,_rz);rfIM.instanceMatrix.needsUpdate=true}}
 
 /* ---------- defenders reinforce by hand during prep, like the real thing: each walks to a wall on the site,
@@ -3713,11 +3715,11 @@ function buildBrace(p){const s=siteSide(p),K=new Kit(),cs=p.cells,ax=p.axis;
   [.3,.62].forEach(f=>put((u0+u1)/2,p.base+H*f,.085,u1-u0-.3,.07,.04,braceMat));put((u0+u1)/2,p.base+H*.46,.1,.22,.2,.05,braceDark);   // cross bars and the lock box
   const g=K.build();g.visible=false;scene.add(g);return g}
 function reinStand(p){const s=siteSide(p),pt=p.c.clone();pt.y=p.base;if(p.axis==='x'){pt.z+=s*.8;p.face=Math.atan2(0,-s)}else{pt.x+=s*.8;p.face=Math.atan2(-s,0)}return pt}
-function assignRein(){REIN_ASSIGNED=true;const defs=ACTORS.filter(a=>a.team==='def'&&a.alive);if(!defs.length)return;const load=new Map(defs.map(d=>[d,0]));
-  for(const p of RPANELS){p.stand=reinStand(p);let best=null,bd=1e9;for(const d of defs){const c=d.pos.distanceTo(p.stand)+load.get(d)*7+(Math.abs(d.pos.y-p.base)>1.5?8:0);if(c<bd){bd=c;best=d}}
-    load.set(best,load.get(best)+1);(best.reinQ=best.reinQ||[]).push(p)}
+function assignRein(){REIN_ASSIGNED=true;const defs=ACTORS.filter(a=>a.team==='def'&&a.alive),load=new Map(defs.map(d=>[d,0]));   // three panels each, the same as the player
+  for(const p of RPANELS.slice()){if(p.go||p.done)continue;p.stand=reinStand(p);let best=null,bd=1e9;for(const d of defs){if(load.get(d)>=3)continue;const c=d.pos.distanceTo(p.stand)+load.get(d)*7+(Math.abs(d.pos.y-p.base)>1.5?8:0);if(c<bd){bd=c;best=d}}
+    if(!best){dropPanel(p);continue}load.set(best,load.get(best)+1);(best.reinQ=best.reinQ||[]).push(p)}
   for(const d of defs)if(d.reinQ&&d.reinQ.length)nextRein(d)}
-function nextRein(a){while(a.reinQ&&a.reinQ.length){const p=a.reinQ[0];if(p.done||p.go){a.reinQ.shift();continue}
+function nextRein(a){while(a.reinQ&&a.reinQ.length){const p=a.reinQ[0];if(p.done||p.go||p.dead){a.reinQ.shift();continue}
     if(PHASE==='prep'&&(a.pathTo(p.stand)||a.pathTo(V3(OBJ.center.x,p.base,OBJ.center.z))&&a.path.push(p.stand.clone()))){a.state='rein';a.reinP=p;return true}a.reinQ.shift()}   // no node near the wall: go to the middle of the site, then straight to it
   a.reinP=null;if(a.pos.distanceTo(a.home.p)>1&&(a.pathTo(a.home.p)||a.pathTo(V3(OBJ.center.x,a.home.p.y,OBJ.center.z))&&a.path.push(a.home.p.clone())))a.state='back';else{a.state='hold';a.yawT=a.home.yaw}return false}
 /* called from the defender's update while in the 'rein' state; returns where to walk (or null while working) */
@@ -3827,10 +3829,21 @@ function useSecondary(){if(P.downed||!P.alive||MODE!=='assault'&&MODE!=='trainin
   if(k==='wire'){const ax=Math.abs(f.x)>Math.abs(f.z)?'z':'x';addWire(at.x,at.y,at.z,ax);NETG.w('wire',{x:at.x,y:at.y,z:at.z,a:ax});GAD.sec2--;updGad();noise(.3,1800,2,.3);tip('Barbed wire down',1)}
   else{addShield(at,P.yaw+Math.PI,true);NETG.w('shield',{p:[at.x,at.y,at.z],yaw:P.yaw+Math.PI});GAD.sec2--;updGad();SFX.metal(at);tip('Shield deployed · look at it and press X to pick it up',1.8)}}
 
-/* ---------- defenders reinforce by hand too: F at a soft wall section (two per round, like Siege) */
+/* ---------- defenders reinforce by hand too: F at a soft wall section (three each). An orange outline shows the exact section first */
+const RPV={m:null,key:null};
+function reinPreview(h){let w=null,sec=null;
+  if(PSIDE==='def'&&(GAD.rein||0)>0&&P.alive&&!P.downed&&h&&h.s.kind==='cell'&&SOFT(h.s.ref.type)){const c=h.s.ref;w=c.w;sec=wallSections(w).find(([a,b])=>c.i>=a&&c.i<=b)||null;
+    if(sec&&RPANELS.some(p=>p.w===w&&p.sec===sec&&(p.go||p.done)))sec=null}
+  if(!sec){if(RPV.m)RPV.m.visible=false;RPV.key=null;return null}
+  if(!RPV.m){const g=new THREE.Group(),bx=new THREE.BoxGeometry(1,1,1),f=new THREE.Mesh(bx,new THREE.MeshBasicMaterial({color:0xff9a1a,transparent:true,opacity:.15,depthWrite:false,fog:false})),
+    e=new THREE.LineSegments(new THREE.EdgesGeometry(bx),new THREE.LineBasicMaterial({color:0xffc24a,transparent:true,opacity:.95,fog:false}));f.renderOrder=e.renderOrder=6;g.add(f,e);scene.add(g);RPV.m=g}
+  const key=WALLS.indexOf(w)+':'+sec[0];if(RPV.key!==key){const cs=w.cells.filter(c=>c.alive&&SOFT(c.type)&&c.i>=sec[0]&&c.i<=sec[1]);if(!cs.length){RPV.m.visible=false;return null}RPV.key=key;
+    const lo=V3(Math.min(...cs.map(c=>c.min.x)),Math.min(...cs.map(c=>c.min.y)),Math.min(...cs.map(c=>c.min.z))),hi=V3(Math.max(...cs.map(c=>c.max.x)),Math.max(...cs.map(c=>c.max.y)),Math.max(...cs.map(c=>c.max.z)));
+    RPV.m.position.copy(lo).add(hi).multiplyScalar(.5);RPV.m.scale.copy(hi.sub(lo)).add(V3(.07,.02,.07))}
+  RPV.m.visible=true;RPV.m.children[0].material.opacity=.12+.06*Math.sin(performance.now()/170);return sec}
 function playerReinforce(){if(PSIDE!=='def'||!P.alive||P.downed)return false;const h=lookHit(2.2);if(!h||h.s.kind!=='cell'||!SOFT(h.s.ref.type))return false;
   if((GAD.rein||0)<=0){tip('No reinforcements left',1);return true}const c=h.s.ref,w=c.w,secs=wallSections(w),sec=secs.find(([a,b])=>c.i>=a&&c.i<=b);
-  if(!sec){tip('This part of the wall cannot be reinforced',1.2);return true}if(RPANELS.some(p=>p.w===w&&p.sec===sec)){tip('Already reinforced',1);return true}
+  if(!sec){tip('This part of the wall cannot be reinforced',1.2);return true}const old=RPANELS.find(p=>p.w===w&&p.sec===sec);if(old&&(old.go||old.done)){tip('Already reinforced',1);return true}if(old)dropPanel(old);
   const pn=makePanel(w,sec,P.pos.clone());if(!pn)return true;NETG.w('rein',{wi:WALLS.indexOf(w),sec,f:[P.pos.x,P.pos.y,P.pos.z]});pn.go=true;pn.k=0;GAD.rein--;updGad();tip('Reinforcing…',2.6);return true}
 
 /* ---------- party: groundwork for online play (works once the game runs from the CROSSWALL server) */
