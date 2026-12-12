@@ -2031,7 +2031,15 @@ let SQUAD_PUSH=false;
 const hm=o=>linM(new THREE.MeshStandardMaterial(o));
 const HGEO={};const hBox=(w,h,d)=>HGEO['b'+w+'_'+h+'_'+d]||(HGEO['b'+w+'_'+h+'_'+d]=new THREE.BoxGeometry(w,h,d));const hSph=(r,a,b,c,d2,e,f)=>{const k='s'+[r,a,b,c,d2,e,f].join('_');return HGEO[k]||(HGEO[k]=new THREE.SphereGeometry(r,a,b,c,d2,e,f))};
 const hMerge=(k,parts)=>HGEO[k]||(HGEO[k]=mergeGeos(parts.map(([g,x,y,z])=>[g,new THREE.Matrix4().makeTranslation(x,y,z)])));
-const TMATS={};function teamMats(team){return TMATS[team]||(TMATS[team]=teamMats0(team))}
+const TMATS={};function teamMats(team){return TMATS[team]||(TMATS[team]=bodyGear(teamMats0(team),team))}
+/* uniforms in camo (attackers multicam, defenders urban), gear in darker solid colours */
+function bodyGear(M,team){const atk=team==='atk';bodyCamo(M.suit,atk?'multicam':'urban',3.2);if(atk)bodyCamo(M.helm,'multicam',4.5);
+  M.vest.color.setHex(atk?0x5e5039:0x1d2024).convertSRGBToLinear();if(!atk)M.helm.color.setHex(0x141619).convertSRGBToLinear();return M}
+/* camo projected on the part's own (bind-pose) surface, so it moves with the limb and never stretches */
+function bodyCamo(mat,kind,sc){mat.userData.camo=kind;mat.userData.camoSc=sc;mat.onBeforeCompile=s=>{s.uniforms.bTex={value:camoTex(kind)};s.uniforms.bSc={value:sc};
+    s.vertexShader='varying vec3 vBP;varying vec3 vBN;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n  vBP=position;vBN=normal;');
+    s.fragmentShader='uniform sampler2D bTex;uniform float bSc;varying vec3 vBP;varying vec3 vBN;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n  {vec3 bw=pow(abs(normalize(vBN)),vec3(4.));bw/=bw.x+bw.y+bw.z+1e-5;vec3 q=vBP*bSc;vec3 cc=texture2D(bTex,q.zy).rgb*bw.x+texture2D(bTex,q.xz).rgb*bw.y+texture2D(bTex,q.xy).rgb*bw.z;diffuseColor.rgb=cc*cc;}')};
+  mat.customProgramCacheKey=()=>'bodycamo';mat.needsUpdate=true}
 function teamMats0(team){return team==='def'?{suit:hm({color:0x1e2530,roughness:.9}),vest:hm({color:0x2b2f35,roughness:.8}),helm:hm({color:0x16181b,roughness:.5,metalness:.3}),
     skin:hm({color:0xb08a6e,roughness:.8}),band:hm({color:0xaa1c1c,emissive:0x550000,roughness:.6}),boot:hm({color:0x111,roughness:.9}),gun:hm({color:0x22252a,metalness:.5,roughness:.5})}
   :{suit:hm({color:0x6b6450,roughness:.9}),vest:hm({color:0x7d6b4f,roughness:.85}),helm:hm({color:0x5a5644,roughness:.6,metalness:.2}),skin:hm({color:0xa27c62,roughness:.8}),
@@ -2063,7 +2071,7 @@ function skinBody(b,team){const root=b.root;root.updateMatrixWorld(true);const m
       geo.addGroup(g0,io-g0,mi)});
     geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));geo.setIndex(new THREE.BufferAttribute(idx,1));
     geo.computeBoundingSphere();geo.boundingSphere.radius+=.6;   // crouch, lean and aim poses stay inside
-    G=SKGEO[key]={geo,mats:mats.map(m=>SKMAT[m.uuid]||(SKMAT[m.uuid]=Object.assign(m.clone(),{skinning:true})))}}
+    G=SKGEO[key]={geo,mats:mats.map(m=>SKMAT[m.uuid]||(SKMAT[m.uuid]=(c=>{if(m.userData.camo)bodyCamo(c,m.userData.camo,m.userData.camoSc);return c})(Object.assign(m.clone(),{skinning:true}))))}}
   const sm=new THREE.SkinnedMesh(G.geo,G.mats);sm.castShadow=true;root.add(sm);sm.bind(new THREE.Skeleton(bones));
   for(const m of meshes)m.visible=false;b.skin=sm}
 function buildHumanoid(team){const M=teamMats(team),root=new THREE.Group(),L=[],atk=team==='atk';
@@ -3004,7 +3012,9 @@ function rngS(s){return()=>(s=(s*16807)%2147483647)/2147483647}
 function camoCanvas(kind){if(CAMOS[kind])return CAMOS[kind].image;const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),r=rngS(kind.length*7919+13);
   const blob=(col,n,rmin,rmax)=>{x.fillStyle=col;for(let i=0;i<n;i++){const cx=r()*256,cy=r()*256,k=3+Math.floor(r()*4);for(let j=0;j<k;j++){const px=cx+(r()-.5)*rmax*1.6,py=cy+(r()-.5)*rmax*1.1,rr=rmin+r()*(rmax-rmin);
     for(const ox of [-256,0,256])for(const oy of [-256,0,256]){x.beginPath();x.ellipse(px+ox,py+oy,rr*1.4,rr,0,0,TAU);x.fill()}}}};
-  if(kind==='woodland'){x.fillStyle='#5b6542';x.fillRect(0,0,256,256);blob('#7a6545',9,10,22);blob('#2f3a24',10,9,20);blob('#1d1e19',12,5,11)}
+  if(kind==='multicam'){x.fillStyle='#8c7f5e';x.fillRect(0,0,256,256);blob('#6c6b47',10,9,20);blob('#5c4834',9,8,17);blob('#b9aa83',8,6,13);blob('#3a3226',10,3,7)}
+  else if(kind==='urban'){x.fillStyle='#3b4047';x.fillRect(0,0,256,256);blob('#24282d',10,9,20);blob('#575d65',8,7,15);blob('#16181b',10,3,7)}
+  else if(kind==='woodland'){x.fillStyle='#5b6542';x.fillRect(0,0,256,256);blob('#7a6545',9,10,22);blob('#2f3a24',10,9,20);blob('#1d1e19',12,5,11)}
   else if(kind==='arctic'){x.fillStyle='#dde2e5';x.fillRect(0,0,256,256);blob('#a9b1b7',10,10,22);blob('#78828a',9,7,16);blob('#4d555c',8,3,8)}
   else if(kind==='digital'){const s=document.createElement('canvas');s.width=s.height=32;const y=s.getContext('2d'),r2=rngS(99);y.fillStyle='#62676e';y.fillRect(0,0,32,32);
     ['#43484f','#8c9198','#2c3036'].forEach(col=>{y.fillStyle=col;for(let i=0;i<26;i++){const px=Math.floor(r2()*32),py=Math.floor(r2()*32),w=1+Math.floor(r2()*3),h=1+Math.floor(r2()*2);for(const ox of [-32,0,32])for(const oy of [-32,0,32])y.fillRect(px+ox,py+oy,w,h)}});
