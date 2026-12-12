@@ -98,7 +98,7 @@ function withId(s, id) { s = s.trimEnd(); const e = s.lastIndexOf('}'); if (e < 
 /* ------------------------------------------------ lobby */
 function pushParty(p) {
   const list = p.members.map(x => ({ id: x.id, name: x.name, team: x.team }));
-  const set = { rounds: p.rounds, prep: p.prep, action: p.action, secure: p.secure, swap: p.swap, ff: p.ff !== false };
+  const set = { rounds: p.rounds, prep: p.prep, action: p.action, secure: p.secure, swap: p.swap, ff: p.ff !== false, night: p.night || 'day', outage: p.outage !== false };
   for (const x of p.members) send(x, { t: 'party', you: x.id, host: p.host.id, members: list, code: p.code, public: p.public, settings: set, playing: !!p.match, waiting: !!(p.match && !x.inMatch) });
 }
 function join(c, code) {
@@ -107,7 +107,7 @@ function join(c, code) {
 
   if (p && p.members.length >= MAXTEAM * 2) { send(c, { t: 'full' }); return; }
   leaveParty(c);
-  if (!p) { p = { code, host: null, members: [], public: true, ff: true, rounds: 5, prep: 45, action: 180, secure: 8, swap: 'round', match: null }; parties.set(code, p); }
+  if (!p) { p = { code, host: null, members: [], public: true, ff: true, rounds: 5, prep: 45, action: 180, secure: 8, swap: 'round', night: 'day', outage: true, match: null }; parties.set(code, p); }
   const a = p.members.filter(x => x.team === 'A').length; c.team = a <= p.members.length - a ? 'A' : 'B';
   p.members.push(c); c.party = p; if (!p.host) p.host = c;
   log(c.name + ' joined lobby ' + code + ' (' + p.members.length + ' in lobby)');
@@ -155,6 +155,8 @@ function onMsg(c, s) {
       v = num(so, 'secure', -1); if (SECURE.includes(v)) p.secure = v;
       const sw = str(so, 'swap'); if (sw === 'round' || sw === 'half') p.swap = sw;
       if (typeof so.ff === 'boolean') p.ff = so.ff;
+      const nt = str(so, 'night'); if (nt === 'day' || nt === 'night' || nt === 'rand') p.night = nt;
+      if (typeof so.outage === 'boolean') p.outage = so.outage;
       pushParty(p); break; }
     case 'public': if (p && p.host === c) { p.public = bool(m, 'v'); pushParty(p); } break;
     case 'start':
@@ -194,6 +196,7 @@ function startMatch(p) {
   const m = { round: 0, scoreA: 0, scoreB: 0, rounds: p.rounds, prep: p.prep, action: p.action, secure: p.secure, swap: p.swap, need: Math.floor(p.rounds / 2) + 1,
     state: null, endWinner: null, left: 0, secureT: 0, wait: 0, secT: 0, overtime: false, players: [] };
   for (const x of p.members) { x.inMatch = true; m.players.push(x); }
+  m.night = p.night === 'night' || (p.night === 'rand' && rnd(2) === 0); m.outage = p.outage !== false;   // night is decided once per match
   p.match = m; log('match started in lobby ' + p.code + ' with ' + m.players.length + ' players');
   nextInter(p);
 }
@@ -215,7 +218,8 @@ function startRound(p) {
   const sd = {}, entries = {}, picks = {};
   for (const x of m.players) { sd[x.id] = side(m, x); if (side(m, x) === 'atk') entries[x.id] = x.entry; if (x.op) picks[x.id] = { op: x.op }; x.alive = true; x.inSite = false; }
   m.state = 'prep'; m.left = m.prep; m.secureT = 0; m.overtime = false; m.plant = null;
-  cast(m, { t: 'round', side: sd, site, entries, picks, prep: m.prep, action: m.action, secure: m.secure });
+  const pw = m.outage && rnd(100) < 15 ? 25 + rnd(Math.max(10, m.action - 85)) : 0;   // rare power outage, seconds into the action phase
+  cast(m, { t: 'round', side: sd, site, entries, picks, prep: m.prep, action: m.action, secure: m.secure, night: m.night ? 1 : 0, pw });
   log('lobby ' + p.code + ': round ' + m.round + ' started');
 }
 function checkElim(p) {
