@@ -55,6 +55,30 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #intro.ready .in-go{animation:inPulse 1.6s ease-in-out infinite}
 @keyframes inSlam{0%{opacity:0;transform:scale(1.7);filter:blur(10px)}60%{opacity:1}100%{opacity:1;transform:none;filter:none}}
 @keyframes inFade{from{opacity:0}to{opacity:1}}
+#vs{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 50%,#121a24 0,#05070a 72%);transition:opacity .5s;cursor:pointer}
+#vs.out{opacity:0;pointer-events:none}
+#vs::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);pointer-events:none}
+.vs-wrap{position:relative;width:min(940px,92vw);text-align:center}
+.vs-top{font:700 14px Rajdhani,'Arial Narrow',sans-serif;letter-spacing:.6em;color:#8d99a8;animation:inFade .5s both}
+.vs-row{display:grid;grid-template-columns:1fr auto 1fr;gap:30px;align-items:start;margin-top:28px}
+.vs-team h4{margin:0 0 6px;font:800 38px/1 Rajdhani,'Arial Narrow',sans-serif;letter-spacing:.08em;color:#eef2f6}
+.vs-team.atk h4{color:var(--atk)}.vs-team.def h4{color:var(--def)}
+.vs-side{font:700 12px Rajdhani,'Arial Narrow',sans-serif;letter-spacing:.42em;color:#8d99a8;margin-bottom:16px}
+.vs-p{font:600 17px Rajdhani,'Arial Narrow',sans-serif;letter-spacing:.06em;padding:8px 14px;margin:7px 0;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:8px;animation:vsInL .45s both}
+#vsB .vs-p{animation-name:vsInR}
+.vs-p.me{border-color:var(--acc);color:var(--acc)}
+#vsA{text-align:right}#vsB{text-align:left}
+.vs-mid{font:800 58px/1 Rajdhani,'Arial Narrow',sans-serif;color:#eef2f6;opacity:.9;align-self:center;animation:inSlam .8s both}
+.vs-info{margin-top:30px;font:700 13px Rajdhani,'Arial Narrow',sans-serif;letter-spacing:.3em;color:#8d99a8;animation:inFade .6s .4s both}
+.vs-wrap .in-bar{margin-top:22px}
+@keyframes vsInL{from{opacity:0;transform:translateX(-46px)}to{opacity:1;transform:none}}
+@keyframes vsInR{from{opacity:0;transform:translateX(46px)}to{opacity:1;transform:none}}
+.icard .ibar{position:sticky;bottom:-18px;z-index:3;display:flex;align-items:center;gap:16px;margin:16px -22px -18px;padding:14px 22px 16px;background:linear-gradient(rgba(11,15,21,.0),rgba(11,15,21,.97) 26%);border-top:1px solid rgba(255,255,255,.06)}
+.icard .ibar .isum{flex:1;font:700 13px Rajdhani,'Arial Narrow',sans-serif;letter-spacing:.16em;color:#8d99a8;text-align:left}
+.icard .ibar .isum b{color:#eef2f6;font-weight:700}
+.icard .ibar .bigb{margin:0;min-width:240px}
+.mpwake{height:3px;margin:-4px 0 14px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--acc),transparent) no-repeat;background-size:38% 100%;animation:mpw 1.15s linear infinite;opacity:.9}
+@keyframes mpw{from{background-position:-40% 0}to{background-position:140% 0}}
 @keyframes inPulse{0%,100%{opacity:.3}50%{opacity:1}}
 .tab[data-tab=mp]{position:relative}.tab[data-tab=mp].online::after{content:'';position:absolute;right:14px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#3ddc84;box-shadow:0 0 8px #3ddc84}
 </style>
@@ -309,6 +333,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <div id="pauseSet"></div>
   <div class="btns"><button class="bigb" id="resume">RESUME</button><button class="bigb alt" id="fsBtn">FULLSCREEN</button><button class="bigb alt" id="quit">QUIT TO MENU</button></div></div></div>
 <div id="inter" class="ov hide"><div class="card icard" id="interBody"></div></div>
+<div id="vs" class="hide"><div class="vs-wrap"><div class="vs-top">MATCH STARTING</div><div class="vs-row"><div class="vs-team" id="vsA"></div><div class="vs-mid">VS</div><div class="vs-team" id="vsB"></div></div><div class="vs-info" id="vsInfo"></div><div class="in-bar"><i id="vsBar"></i></div></div></div>
 <div id="roundEnd" class="ov hide"><div class="card"><div class="banner" id="reBanner">ROUND WON</div><p class="sub" id="reWhy" style="text-align:center;margin:8px 0 0"></p>
   <div class="res" id="reStats"></div><div class="reops" id="reOps"></div><div class="btns"><button class="bigb" id="reNext">NEXT ROUND</button></div></div></div>
 <div id="lockHint" style="display:none;position:fixed;inset:0;align-items:center;justify-content:center;pointer-events:none;z-index:40"><div style="background:rgba(10,14,18,.82);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:14px 22px;font:700 15px var(--hf,Arial);letter-spacing:2px;color:#ffcf5a">CLICK TO AIM WITH THE MOUSE</div></div>
@@ -3773,7 +3798,7 @@ function interReady(){clearInterval(INTER.timer);INTER.timer=null;$('inter').cla
 function renderTeamReady(){const tb=$('iteamBar');if(!tb)return;tb.innerHTML='';
   for(const x of NETG.ready||[]){const me=x.id===NETG.me,op=me?(INTER.side==='atk'?SET.op:SET.dop):x.op,d=el('div','itm'+(x.ready?' rdy':' wait'));d.innerHTML=opIcon(op);
     d.append(el('div','nm',x.name+(me?' (you)':'')));d.append(el('div','ck',x.ready?'✓':'…'));tb.append(d)}}
-function renderInter(){const box=$('interBody');box.innerHTML='';const atk=INTER.side==='atk',n=ROUND+1;
+function renderInter(){const box=$('interBody'),keepY=box.scrollTop;box.innerHTML='';const atk=INTER.side==='atk',n=ROUND+1;
   const head=el('div','ihead');head.innerHTML='';const h=el('div','iside '+(atk?'a':'d'),atk?'ATTACK':'DEFENSE');const sub=el('div','isub',`ROUND ${n} · SCORE ${SCORE.atk} – ${SCORE.def}`);
   const tm=el('div','itimer');tm.id='itT';tm.textContent=INTER.t+'s';head.append(h,sub,tm);box.append(head);
   if(self.NETG&&NETG.active){const tb=el('div','iteam');tb.id='iteamBar';box.append(tb);renderTeamReady()}
@@ -3794,7 +3819,12 @@ function renderInter(){const box=$('interBody');box.innerHTML='';const atk=INTER
   brow(SET.primary,'BARREL · '+GUNS[SET.primary].short);const sk=atk?((OPS[SET.op]||{}).secondary||'pistol'):'pistol';brow(sk,'SIDEARM · '+GUNS[sk].short);
   Rr.append(el('div','label','SECONDARY GADGET  ·  X'));const s2=el('div','ilocs two');SEC2[INTER.side].forEach(([k,nm,d])=>{const on=sec2For(INTER.side)===k,b=el('button','iloc'+(on?' on':''));b.append(el('b',null,nm),el('span',null,d));
     b.onclick=()=>{SFX.ui();if(atk)SET.sec2a=k;else SET.sec2d=k;renderInter()};s2.append(b)});Rr.append(s2);
-  const go=el('button','bigb','READY');go.onclick=()=>{SFX.ui();initAudio();if(self.NETG&&NETG.active)netReady();else interReady()};const bb=el('div','btns');bb.append(go);box.append(bb)}
+  const go=el('button','bigb','READY');go.onclick=()=>{SFX.ui();initAudio();if(self.NETG&&NETG.active)netReady();else interReady()};
+  if(self.NETG&&NETG.active&&NETG.waiting){go.textContent='WAITING FOR EVERYONE…';go.disabled=true}
+  const opn=(atk?OPS[SET.op]:DOPS[SET.dop])||{},where=atk?(ENTRIES[INTER.entry]||ENTRIES[0]).name:(OBJ_SITES[INTER.site]||OBJ_SITES[0]).name,
+    sum=el('div','isum');sum.innerHTML=`<b>${where}</b> · ${(opn.name||'').toUpperCase()} · ${GUNS[SET.primary].short} + ${OPTIC_NAMES[sightFor(SET.primary)]||''} · ${((SEC2[INTER.side].find(x=>x[0]===sec2For(INTER.side))||[0,''])[1])}`;
+  const bb=el('div','btns ibar');bb.append(sum,go);box.append(bb);box.scrollTop=keepY}
+const OPTIC_NAMES={red:'RED DOT',holo:'HOLOGRAPHIC',reflex:'REFLEX',x15a:'1.5X PRISM',x15b:'1.5X TUBE',x25:'2.0X SCOPE',x30:'3.0X COMBAT',x25d:'2.5X MARKSMAN',x40:'4.0X LONG'};
 /* small top-down map of the house showing the choice */
 function mapMini(atk){const W=260,H=150,sx=x=>(x+34)/68*W,sz=z=>(z+26)/52*H;let s=`<svg viewBox="0 0 ${W} ${H}" class="imap"><rect width="${W}" height="${H}" rx="10" fill="#16301f"/><rect x="0" y="${sz(18)}" width="${W}" height="${sz(30)-sz(18)}" fill="#2b2f33"/>`;
   s+=`<rect x="${sx(-10)}" y="${sz(-7)}" width="${sx(10)-sx(-10)}" height="${sz(7)-sz(-7)}" fill="#7a3b2e" stroke="#0c0c0c"/><rect x="${sx(-19)}" y="${sz(-7)}" width="${sx(-10)-sx(-19)}" height="${sz(5)-sz(-7)}" fill="#6b5a4a" stroke="#0c0c0c"/>`;
@@ -3890,18 +3920,18 @@ function mpPane(w){
   const st=PARTY.online?`● ONLINE · ${PARTY.onlineN||1} on the server`:({'needs-server':'Online play needs the CROSSWALL server.',waking:'Waking up the online server… (up to a minute after a quiet spell)',connecting:'Connecting…',down:'Could not reach the online server.'})[PARTY.status]||'Offline';
   const sb=el('span','mpstat'+(PARTY.online?' on':''),st);top.append(el('span','mplab','YOUR NAME'),nm,sb);
   if(!PARTY.online){const go=el('button','mpgo',PARTY.busy?'CONNECTING…':'GO ONLINE');go.disabled=!!PARTY.busy;go.onclick=()=>{SFX.ui();partyConnect()};top.append(go)}
-  w.append(top);if(!PARTY.online)return;
+  w.append(top);if(PARTY.busy)w.append(el('div','mpwake'));if(!PARTY.online)return;
   /* server browser */
   const br=el('div','card');br.style.marginBottom='14px';br.append(el('h3',null,'SERVER BROWSER · OPEN LOBBIES'));
   const others=PARTY.list.filter(x=>x.code!==PARTY.code);
   if(!others.length)br.append(el('p','sub','No other lobbies are open right now. Your own lobby is listed for everyone else, so friends can join you from here.'));
-  others.forEach(x=>{const r=el('div','mprow');r.append(el('span','mpn',x.host+'\'s lobby'),el('span','mpc',`${x.n}/${x.max} players`),el('span','mpc'+(x.playing?' busy':''),x.playing?'IN MATCH':'IN LOBBY'));
+  others.forEach(x=>{const r=el('div','mprow');r.append(el('span','mpn',x.host+'\'s lobby'),el('span','mpc',`BEST OF ${x.rounds||5}${x.night==='night'?' · NIGHT':x.night==='rand'?' · RANDOM':''}`),el('span','mpc',`${x.n}/${x.max} players`),el('span','mpc'+(x.playing?' busy':''),x.playing?'IN MATCH':'IN LOBBY'));
     const j=el('button','on',x.n>=x.max?'FULL':x.playing?'JOIN · NEXT ROUND':'JOIN');j.disabled=x.n>=x.max;j.onclick=()=>{SFX.ui();partyJoin(x.code)};r.append(j);br.append(r)});
   const tools=el('div','seg');tools.style.marginTop='10px';const rf=el('button',null,'REFRESH');rf.onclick=()=>{SFX.ui();PARTY.ws.send(JSON.stringify({t:'list'}))};
   const qp=el('button','on','QUICK PLAY');qp.onclick=()=>{SFX.ui();const best=PARTY.list.filter(x=>x.code!==PARTY.code&&x.n<x.max).sort((a,b)=>(a.playing-b.playing)||(b.n-a.n))[0];
     if(best){partyJoin(best.code);toast('Joining '+best.host+'\'s lobby')}else toast('No other open lobbies right now. Yours is listed, so players can join you')};
   const cr=el('button',null,'NEW LOBBY');cr.onclick=()=>{SFX.ui();PARTY.ws.send(JSON.stringify({t:'create'}))};
-  const inp=document.createElement('input');inp.placeholder='Code (optional)';inp.maxLength=6;inp.className='pin';inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')jb.click()};const jb=el('button',null,'JOIN CODE');jb.onclick=()=>{SFX.ui();partyJoin(inp.value.trim().toUpperCase())};
+  const inp=document.createElement('input');inp.placeholder='CODE';inp.maxLength=6;inp.className='pin';inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')jb.click()};const jb=el('button',null,'JOIN CODE');jb.onclick=()=>{SFX.ui();partyJoin(inp.value.trim().toUpperCase())};
   tools.append(qp,rf,cr,inp,jb);br.append(tools);w.append(br);
   w.append(partyCard());
   if(PARTY.ws&&PARTY.ws.readyState===1&&!PARTY._asked){PARTY._asked=true;PARTY.ws.send(JSON.stringify({t:'list'}))}}
@@ -3962,8 +3992,8 @@ const r3=v=>[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)];
 NET.onMsg=function(m){
   if(m.t==='party'){NET.me=m.you;NET.host=m.host;const me=(m.members||[]).find(x=>x.id===m.you);if(me)NET.myTeam=me.team;return}
   if(m.t==='inter'){NET.ready=[];NET.active=true;NET.sideOf=m.side;NET.side=m.side[NET.me];NET.names=m.names||{};NET.teams=m.teams||{};NET.myTeam=NET.teams[NET.me]||NET.myTeam;
-    MODE='assault';const ot=NET.myTeam==='A'?'B':'A';SCORE={atk:m.score[NET.myTeam]||0,def:m.score[ot]||0};ROUND=m.round-1;NET.rounds=m.rounds;$('roundEnd').classList.add('hide');netInter(m.t2||30);return}
-  if(m.t==='round'){NET.waiting=false;NET.sec=null;clearInterval(INTER.timer);$('inter').classList.add('hide');$('pause').classList.add('hide');$('roundEnd').classList.add('hide');NET.sideOf=m.side||NET.sideOf;NET.side=NET.sideOf[NET.me];INTER.side=NET.side;INTER.site=m.site;INTER.entry=(m.entries||{})[NET.me]||0;
+    MODE='assault';const ot=NET.myTeam==='A'?'B':'A';SCORE={atk:m.score[NET.myTeam]||0,def:m.score[ot]||0};ROUND=m.round-1;NET.rounds=m.rounds;$('roundEnd').classList.add('hide');netInter(m.t2||30);if(m.round===1)showVs(m);return}
+  if(m.t==='round'){hideVs();NET.waiting=false;NET.sec=null;clearInterval(INTER.timer);$('inter').classList.add('hide');$('pause').classList.add('hide');$('roundEnd').classList.add('hide');NET.sideOf=m.side||NET.sideOf;NET.side=NET.sideOf[NET.me];INTER.side=NET.side;INTER.site=m.site;INTER.entry=(m.entries||{})[NET.me]||0;
     NET.night=m.night||0;NET.pw=m.pw||0;NET.entries=m.entries||{};NET.picks=m.picks||{};CFG.prep=m.prep||CFG.prep;CFG.action=m.action||CFG.action;CFG.secure=m.secure||CFG.secure;NET.snaps={};NET.pups={};NET.inSite=false;startRound();play();return}
   if(m.t==='phase'){if(m.phase==='action'&&PHASE==='prep')beginAction();phaseT=m.left;if(m.overtime)tip('OVERTIME',2);return}
   if(m.t==='sec'){NET.sec=m;return}
@@ -3971,7 +4001,7 @@ NET.onMsg=function(m){
   if(m.t==='dfz'){if(DFZ.state==='planted')DFZ.left=m.left;return}
   if(m.t==='readyState'){NET.ready=m.list||[];renderTeamReady();return}
   if(m.t==='roundEnd'){if(/disabled/i.test(m.why||''))dfzDisabled(null);netRoundEnd(m);return}
-  if(m.t==='matchEnd'){NET.active=false;netMatchEnd(m);return}
+  if(m.t==='matchEnd'){hideVs();NET.active=false;netMatchEnd(m);return}
   if(m.t==='sts'){const at=performance.now();for(const x of m.a||[]){const q=NET.snaps[x.id]||(NET.snaps[x.id]=[]);q.push({at,...x});if(q.length>30)q.shift()}return}
   if(m.t==='st'){const q=NET.snaps[m.id]||(NET.snaps[m.id]=[]);q.push({at:performance.now(),...m});if(q.length>30)q.shift();return}
   if(m.t==='shot'){netShotFx(m);return}
@@ -3979,6 +4009,16 @@ NET.onMsg=function(m){
   if(m.t==='dead'){delete DFZ.remote[m.id];const a=NET.pups[m.id];if(a&&a.alive){a.remote=false;const src=m.by===NET.me?PLAYER_REF:(NET.pups[m.by]||null);a.die(V3(...(m.dir||[0,0,1])),a.chestPos(),!!m.head,src);updTeamBars()}return}
   if(m.t==='w'){NET.applying=true;try{netWorld(m)}catch(e){}NET.applying=false;return}
   if(m.t==='left'){const a=NET.pups[m.id];if(a&&a.alive){a.alive=false;a.root&&(a.root.visible=false);updTeamBars()}toast((m.name||'A player')+' left the match');return}};
+/* versus splash at the start of an online match: both teams, who attacks first, the match settings. Click skips it */
+function showVs(m){const v=$('vs');if(!v)return;const ids=Object.keys(m.teams||{}),me=NET.me;
+  const col=(T,box)=>{const mine=ids.filter(i=>m.teams[i]===T),side=mine.length?(m.side||{})[mine[0]]:'';box.className='vs-team '+(side||'');box.innerHTML='';
+    box.append(el('h4',null,'TEAM '+T),el('div','vs-side',side==='atk'?'ATTACK':side==='def'?'DEFENSE':''));
+    mine.forEach((i,k)=>{const p=el('div','vs-p'+(i===me?' me':''),((m.names||{})[i]||'Player')+(i===me?'  (you)':''));p.style.animationDelay=(.25+k*.08)+'s';box.append(p)})};
+  col('A',$('vsA'));col('B',$('vsB'));const S=PARTY.settings||{};
+  $('vsInfo').textContent=['BEST OF '+(m.rounds||S.rounds||5),S.night==='night'?'NIGHT':S.night==='rand'?'RANDOM TIME OF DAY':'DAY',S.ff===false?'FRIENDLY FIRE OFF':'FRIENDLY FIRE ON'].join('  ·  ');
+  v.classList.remove('hide','out');const bar=$('vsBar');bar.style.transition='none';bar.style.width='0';void bar.offsetWidth;bar.style.transition='width 3s linear';bar.style.width='100%';
+  try{SFX.beep()}catch(e){}clearTimeout(showVs.t);showVs.t=setTimeout(hideVs,3200);v.onclick=hideVs}
+function hideVs(){const v=$('vs');clearTimeout(showVs.t);if(!v||v.classList.contains('hide'))return;v.classList.add('out');setTimeout(()=>v.classList.add('hide'),520)}
 /* intermission with the side the server gave us */
 function netInter(sec){INTER.side=NET.side;INTER.t=sec;if(!DOPS[SET.dop])SET.dop='bastion';running=false;document.exitPointerLock&&document.exitPointerLock();
   $('pause').classList.add('hide');$('inter').classList.remove('hide');renderInter();clearInterval(INTER.timer);INTER.timer=setInterval(()=>{INTER.t=Math.max(0,INTER.t-1);
