@@ -637,7 +637,7 @@ class LowPolyMaterial extends THREE.MeshPhongMaterial{constructor(o){super();
       this.setValues(p);if(o.smooth)this.flatShading=false;if(o.roughness!=null)this.roughness=o.roughness;if(o.metalness!=null)this.metalness=o.metalness;this.gloss()}}
   get metalness(){return this._metal||0}
   set metalness(v){this._metal=v;if(this.specular)this.gloss()}   // a skin that turns a part to metal gets its shine (and its shader) with it
-  gloss(){const matte=!(this.metalness>=.5);if(matte){this.shininess=0;this.specular.setRGB(0,0,0)}else{this.shininess=26;this.specular.setScalar(.06+.1*this.metalness)}
+  gloss(){const matte=!(this.metalness>=.5);if(matte){this.shininess=0;this.specular.setRGB(0,0,0)}else{this.shininess=26;this.specular.setScalar(.14)}   /* one shine level for all metal: surfaces that differ only in colour then merge into one draw call */
     if(!!(this.defines&&'LP_MATTE' in this.defines)!==matte){this.defines=matte?{LP_MATTE:''}:{};this.needsUpdate=true}}
   copy(s){super.copy(s);if(s.roughness!=null)this.roughness=s.roughness;if(s.metalness!=null){this.metalness=s.metalness;this.gloss()}return this}}
 THREE.MeshStandardMaterial=LowPolyMaterial;
@@ -1320,6 +1320,15 @@ const VCM=new Map();
 function vcKey(m){if(!m||!(m instanceof LowPolyMaterial)||m.map||m.transparent||m.alphaTest||m.emissiveMap||m.vertexColors||m.skinning||m.polygonOffset||m.depthWrite===false||m.depthTest===false||m.userData.dyn||m.emissive.getHex()!==0||Object.prototype.hasOwnProperty.call(m,'onBeforeCompile'))return null;
   return 'vc'+[m.side,m.shininess,m.specular.getHex(),m.flatShading?1:0,m.fog?1:0,m.toneMapped?1:0].join('_')}
 function vcMat(key,m){let v=VCM.get(key);if(!v){v=m.clone();v.color.setRGB(1,1,1);v.vertexColors=true;v.userData={cast:m.userData.cast,recv:m.userData.recv};v.needsUpdate=true;VCM.set(key,v)}return v}
+/* The parts of a small model that never move against each other become one mesh per kind of surface (matt, metal): a device built
+   from a dozen boxes is then two draw calls and not twelve. Lights, glass and anything listed in keep (or under it) stay as they are. */
+function fuse(g,keep){g.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(g.matrixWorld).invert(),by=new Map(),gone=[];
+  g.traverse(o=>{if(!o.isMesh||o===g||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||!o.geometry.attributes.normal||o.children.length||!o.visible)return;
+    if(keep)for(let q=o;q&&q!==g;q=q.parent)if(keep.includes(q))return;
+    const vk=vcKey(o.material);if(!vk)return;const key=vk+'|'+(o.castShadow?1:0)+(o.receiveShadow?1:0);let e=by.get(key);if(!e)by.set(key,e={mat:vcMat(key,o.material),cast:o.castShadow,recv:o.receiveShadow,list:[]});
+    e.list.push([o.geometry,new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),o.material.color]);gone.push(o)});
+  for(const e of by.values()){const m=new THREE.Mesh(mergeGeos(e.list),e.mat);m.castShadow=e.cast;m.receiveShadow=e.recv;g.add(m)}
+  for(const o of gone)o.parent.remove(o);return g}
 class Kit{constructor(){this.parts=new Map()}
   add(geo,mat,x,y,z,r,sx,sy,sz){const m=new THREE.Matrix4().compose(_bv.set(x,y,z),_bq.setFromEuler(_be.set(r?r[0]:0,r?r[1]:0,r?r[2]:0)),_bs.set(sx,sy,sz));
     let a=this.parts.get(mat);if(!a)this.parts.set(mat,a=[]);a.push([geo,m]);return this}
@@ -1543,8 +1552,7 @@ function whiteboard(x,y,z,n){const k=new Kit();k.box(1.6,1.0,.03,MT.metalDark,0,
 const CLOCKS=[],CLOCKRED=std({color:0xb8241c,roughness:.5});
 function wallClock(x,y,z,n){const k=new Kit();k.cyl(.17,.04,MT.black,0,0,0,[Math.PI/2,0,0],24);k.cyl(.15,.005,MT.white,0,0,.022,[Math.PI/2,0,0],24);
   for(let i=0;i<12;i++){const a=i/12*TAU,l=i%3?.016:.028;k.box(i%3?.005:.008,l,.003,MT.black,Math.sin(a)*(.132-l/2),Math.cos(a)*(.132-l/2),.026,[0,0,-a])}
-  const it=wallPiece(k,x+n.x*.1,y,z+n.z*.1,n,V3(.17,.17,.02),1.5),g=it.obj,hand=(w,l,m,zz)=>{const p=new THREE.Group();p.position.z=zz;const b=new THREE.Mesh(new THREE.BoxGeometry(w,l,.003),m);b.position.y=l/2-.018;p.add(b);g.add(p);return p};
-  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.012,10),MT.black);cap.rotation.x=Math.PI/2;cap.position.z=.034;g.add(cap);
+  k.cyl(.008,.012,MT.black,0,0,.034,[Math.PI/2,0,0],10);k.vc=true;const it=wallPiece(k,x+n.x*.1,y,z+n.z*.1,n,V3(.17,.17,.02),1.5),g=it.obj,hand=(w,l,m,zz)=>{const p=new THREE.Group();p.position.z=zz;const b=new THREE.Mesh(new THREE.BoxGeometry(w,l,.003),m);b.position.y=l/2-.018;p.add(b);g.add(p);return p};
   CLOCKS.push({obj:g,H:hand(.011,.075,MT.black,.027),M:hand(.007,.115,MT.black,.03),S:hand(.003,.13,CLOCKRED,.033)});return it}
 function updClocks(){if(!CLOCKS.length)return;const d=new Date(),ms=d.getMilliseconds()/1000,s=d.getSeconds(),m=d.getMinutes()+(s+ms)/60,h=(d.getHours()%12)+m/60;
   const f=Math.min(1,ms/.16),c1=1.70158,bk=f<1?1+(c1+1)*Math.pow(f-1,3)+c1*Math.pow(f-1,2):1,sa=(s-1+bk)/60*TAU;
@@ -3040,20 +3048,22 @@ function addPart(parent,geo,mat,shadow=true){const m=new THREE.Mesh(geo,mat);m.c
 const SKGEO={},SKMAT={};
 function skinBody(b,team){const root=b.root;root.updateMatrixWorld(true);const meshes=[];root.traverse(o=>{if(o.isMesh)meshes.push(o)});
   const bones=[],bi=new Map();for(const m of meshes){const p=m.parent;if(!bi.has(p)){bi.set(p,bones.length);bones.push(p)}}
-  const mats=[],by=new Map();for(const m of meshes){if(!by.has(m.material)){by.set(m.material,[]);mats.push(m.material)}by.get(m.material).push(m)}
-  const key=team+'|'+meshes.length+'|'+bones.length+'|'+mats.map(m=>m.uuid.slice(0,8)).join('');let G=SKGEO[key];   // the same parts in the same materials share one mesh; a different outfit is its own
+  /* plain-colour materials of one kind (matt, metal) share a draw call: the colour goes into the vertices. Camouflage, glow and the visor keep their own */
+  const mats=[],by=new Map(),um=[];for(const m of meshes){const mt=m.material;if(!um.includes(mt))um.push(mt);const k=(mt.userData.camo?null:vcKey(mt))||mt;if(!by.has(k)){by.set(k,[]);mats.push(k)}by.get(k).push(m)}
+  const key=team+'|'+meshes.length+'|'+bones.length+'|'+um.map(m=>m.uuid.slice(0,8)).join('');let G=SKGEO[key];   // the same parts in the same materials share one mesh; a different outfit is its own
   if(!G){
     let nv=0,ni=0;for(const m of meshes){const g=m.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
-    const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),si=new Uint16Array(nv*4),sw=new Float32Array(nv*4),idx=new (nv>65535?Uint32Array:Uint16Array)(ni),geo=new THREE.BufferGeometry(),Mx=new THREE.Matrix4(),N=new THREE.Matrix3(),v=V3(),rootInv=root.matrixWorld.clone().invert();let vo=0,io=0;
-    mats.forEach((mat,mi)=>{const g0=io;for(const m of by.get(mat)){const g=m.geometry,p=g.attributes.position,n=g.attributes.normal,bn=bi.get(m.parent);Mx.multiplyMatrices(rootInv,m.matrixWorld);N.getNormalMatrix(Mx);
+    const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),col=new Float32Array(nv*3).fill(1),si=new Uint16Array(nv*4),sw=new Float32Array(nv*4),idx=new (nv>65535?Uint32Array:Uint16Array)(ni),geo=new THREE.BufferGeometry(),Mx=new THREE.Matrix4(),N=new THREE.Matrix3(),v=V3(),rootInv=root.matrixWorld.clone().invert();let vo=0,io=0;
+    mats.forEach((mat,mi)=>{const g0=io;for(const m of by.get(mat)){const g=m.geometry,p=g.attributes.position,n=g.attributes.normal,bn=bi.get(m.parent),vcol=typeof mat==='string'?m.material.color:null;Mx.multiplyMatrices(rootInv,m.matrixWorld);N.getNormalMatrix(Mx);
         const su=g.attributes.skinUp,pb=su&&bi.has(m.parent.parent)?bi.get(m.parent.parent):-1;
-        for(let i=0;i<p.count;i++){const k=vo+i;v.fromBufferAttribute(p,i).applyMatrix4(Mx);pos[k*3]=v.x;pos[k*3+1]=v.y;pos[k*3+2]=v.z;if(n){v.fromBufferAttribute(n,i).applyMatrix3(N).normalize();nor[k*3]=v.x;nor[k*3+1]=v.y;nor[k*3+2]=v.z}si[k*4]=bn;sw[k*4]=1;
+        for(let i=0;i<p.count;i++){const k=vo+i;v.fromBufferAttribute(p,i).applyMatrix4(Mx);pos[k*3]=v.x;pos[k*3+1]=v.y;pos[k*3+2]=v.z;if(vcol){col[k*3]=vcol.r;col[k*3+1]=vcol.g;col[k*3+2]=vcol.b}if(n){v.fromBufferAttribute(n,i).applyMatrix3(N).normalize();nor[k*3]=v.x;nor[k*3+1]=v.y;nor[k*3+2]=v.z}si[k*4]=bn;sw[k*4]=1;
           if(pb>=0){const w=su.getX(i);if(w>0){si[k*4+1]=pb;sw[k*4]=1-w;sw[k*4+1]=w}}}
         if(g.index)for(let i=0;i<g.index.count;i++)idx[io++]=g.index.getX(i)+vo;else for(let i=0;i<p.count;i++)idx[io++]=vo+i;vo+=p.count}
       geo.addGroup(g0,io-g0,mi)});
-    geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));geo.setIndex(new THREE.BufferAttribute(idx,1));
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));geo.setIndex(new THREE.BufferAttribute(idx,1));
     geo.computeBoundingSphere();geo.boundingSphere.radius+=.6;   // crouch, lean and aim poses stay inside
-    G=SKGEO[key]={geo,mats:mats.map(m=>SKMAT[m.uuid]||(SKMAT[m.uuid]=(c=>{if(m.userData.camo)bodyCamo(c,m.userData.camo,m.userData.camoSc);return c})(Object.assign(m.clone(),{skinning:true}))))}}
+    G=SKGEO[key]={geo,mats:mats.map(m=>typeof m==='string'?(SKMAT[m]||(SKMAT[m]=(c=>{c.color.setRGB(1,1,1);return c})(Object.assign(by.get(m)[0].material.clone(),{skinning:true,vertexColors:true})))):
+      SKMAT[m.uuid]||(SKMAT[m.uuid]=(c=>{if(m.userData.camo)bodyCamo(c,m.userData.camo,m.userData.camoSc);return c})(Object.assign(m.clone(),{skinning:true}))))}}
   const sm=new THREE.SkinnedMesh(G.geo,G.mats);sm.castShadow=true;root.add(sm);sm.bind(new THREE.Skeleton(bones));
   for(const m of meshes)m.visible=false;b.skin=sm}
 /* ================================================================ SOLDIERS: an original low-poly design, rebuilt from scratch
@@ -3820,7 +3830,7 @@ function useExtra(){if(P.downed)return;if(PHASE!=='action'&&MODE!=='training')re
 const DRONE={active:false,pos:V3(),vel:V3(),yaw:0,pitch:-.05,g:null,onGround:true,dead:false};
 (function(){const g=new THREE.Group(),m=std({color:0x22262b,metalness:.4,roughness:.5});const body=new THREE.Mesh(new THREE.BoxGeometry(.2,.08,.26),m);body.position.y=.1;g.add(body);
   [[-.13,-.1],[.13,-.1],[-.13,.1],[.13,.1]].forEach(([x,z])=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.05,14),std({color:0x111,roughness:.9}));w.rotation.z=Math.PI/2;w.position.set(x,.07,z);g.add(w)});
-  const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),new THREE.MeshBasicMaterial({color:0x66e0ff}));eye.position.set(0,.13,-.13);g.add(eye);g.visible=false;scene.add(g);DRONE.g=g})();
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),new THREE.MeshBasicMaterial({color:0x66e0ff}));eye.position.set(0,.13,-.13);g.add(eye);fuse(g);g.visible=false;scene.add(g);DRONE.g=g})();
 function startDrone(p,yaw){mouseR=false;havePrev=false;DRONE.active=true;DRONE.dead=false;DRONE.pos.copy(p);DRONE.yaw=yaw;DRONE.pitch=-.05;DRONE.vel.set(0,0,0);DRONE.g.visible=false;hud.dronehud.classList.add('on');G.guns.forEach(w=>w.model.visible=false)}
 function endDrone(){if(DRONE.cam){DRONE.cam=null;DRONE.active=false;havePrev=false;hud.dronehud.classList.remove('on','jam','cam','sw');hud.dronehud._jam=false;feedText('DRONE · RECON FEED','WASD drive · Space hop · Click to mark a defender · Enter / E to leave the drone');
     $('specName').style.visibility='';if(P.alive&&G.w){G.w.model.visible=true;equip(G.slot,true)}return}
@@ -4252,7 +4262,9 @@ let DGM=null;
 function dgMats(){if(DGM)return DGM;const em=(r,g,b)=>{const m=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});m.color.setRGB(r,g,b);return m};
   DGM={dark:std({color:0x1c1f23,metalness:.5,roughness:.55}),olive:std({color:0x4b5239,roughness:.7,metalness:.15}),yel:std({color:0xd6a11c,roughness:.55,metalness:.2}),
     teeth:std({color:0xb9bcbf,metalness:.9,roughness:.3}),gel:std({color:0x0f5a48,roughness:.25,metalness:.1}),red:em(3,.2,.1),blue:em(.4,1.4,4),green:em(.5,3,.8)};return DGM}
-function dgModel(kind){const M=dgMats(),g=new THREE.Group(),B=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o},
+const DGK={};
+function dgModel(kind){const p=DGK[kind]||(DGK[kind]=dgBuild(kind)),g=p.clone(true);g.userData={led:null};g.traverse(o=>{if(o.userData.isLed)g.userData.led=o});return g}
+function dgBuild(kind){const M=dgMats(),g=new THREE.Group(),B=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o},
     C=(r,h,m,x,y,z,seg=14)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o};let led=null;
   if(kind==='snare'){C(.21,.022,M.dark,0,.011,0,20);C(.165,.03,M.olive,0,.02,0,20);for(let i=0;i<12;i++){const a=i/12*TAU,t=B(.022,.055,.01,M.teeth,Math.cos(a)*.18,.045,Math.sin(a)*.18);t.rotation.set(0,-a,.35)}led=B(.022,.012,.022,M.red,.08,.04,0)}
   else if(kind==='jammer'){B(.18,.09,.13,M.dark,0,.045,0);B(.17,.012,.12,M.olive,0,.094,0);C(.006,.24,M.dark,.065,.21,-.045,6);C(.006,.17,M.dark,-.065,.175,-.045,6);led=B(.03,.012,.02,M.green,-.03,.102,.04)}
@@ -4266,7 +4278,7 @@ function dgModel(kind){const M=dgMats(),g=new THREE.Group(),B=(w,h,d,m,x,y,z)=>{
   else if(kind==='alarm'){B(.1,.03,.1,M.dark,0,.015,0);C(.04,.05,M.yel,0,.055,0,8);B(.05,.02,.05,M.dark,0,.09,0);led=B(.02,.012,.02,M.red,0,.106,0)}
   else if(kind==='nitro'){B(.15,.05,.1,M.olive,0,0,0);B(.07,.03,.05,M.dark,0,.04,0);B(.012,.07,.012,M.dark,.05,.06,-.03);led=B(.02,.012,.02,M.red,-.04,.032,.03)}
   else if(kind==='ads'){B(.13,.04,.13,M.dark,0,.02,0);C(.035,.08,M.olive,0,.08,0,8);B(.06,.035,.11,M.dark,0,.137,.012);B(.03,.03,.04,M.teeth,0,.137,.08);led=B(.022,.012,.022,M.blue,0,.16,-.02)}
-  g.userData.led=led;return g}
+  if(led)led.userData.isLed=1;return fuse(g)}
 /* AEGIS interceptors: the first two grenades to come within reach of a live one are shot out of the air */
 const ADS_R=4.5;
 function adsAt(bp){for(const g of DG.list)if(g.alive&&g.kind==='ads'&&g.emp<=0){const dx=g.p.x-bp.x,dy=g.p.y-bp.y,dz=g.p.z-bp.z;if(dx*dx+dy*dy+dz*dz<ADS_R*ADS_R)return g}return null}
@@ -5632,7 +5644,7 @@ function buildHatches(){for(const d of HATCH_DEF){const cx=(d.x0+d.x1)/2,cz=(d.z
     const top=new THREE.Mesh(new THREE.BoxGeometry(w-.04,.1,l-.04),hatchMat);top.position.y=-.05;g.add(top);
     for(let i=0;i<4;i++){const b=new THREE.Mesh(new THREE.BoxGeometry(w-.06,.012,.05),hatchFrame);b.position.set(0,.002,-l/2+.14+i*(l-.28)/3);g.add(b)}
     const ring=new THREE.Mesh(new THREE.TorusGeometry(.05,.008,6,14),hatchFrame);ring.rotation.x=Math.PI/2;ring.position.set(w/2-.18,.01,0);g.add(ring);
-    g.position.set(cx,d.y,cz);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);
+    g.position.set(cx,d.y,cz);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});fuse(g);scene.add(g);
     const sol=addSolid(V3(d.x0,d.y-.2,d.z0),V3(d.x1,d.y,d.z1),{mat:'wood',kind:'hatch'});const body=physBox(V3(d.x0,d.y-.2,d.z0),V3(d.x1,d.y,d.z1));
     const h={d,g,sol,body,alive:true,hp:4,c:V3(cx,d.y,cz)};sol.ref=h;HATCHES.push(h)}}
 function destroyHatch(h,from){if(!h.alive)return;hatchBoards(h,from);if(self.NETG&&NETG.active)NETG.w('hatch',{i:HATCHES.indexOf(h)});h.alive=false;h.sol.alive=false;h.g.visible=false;PW.removeBody(h.body);SFX.drywall&&SFX.drywall(h.c);
@@ -5716,7 +5728,7 @@ function buildBrace(p){const s=siteSide(p),K=new Kit(),cs=p.cells,ax=p.axis;
   [u0+.28,u1-.28].forEach(u=>{put(u,p.base+H/2,.045,.07,H-.12,.05,braceMat);put(u,p.base+.05,.16,.12,.1,.3,braceDark);                 // struts and floor feet
     const an=(ax==='x'?-1:1)*s*Math.atan2(.48,.38);K.box(.05,.05,.62,braceMat,ax==='x'?u:face+s*.25,p.base+.32,ax==='x'?face+s*.25:u,ax==='x'?[an,0,0]:[0,Math.PI/2,an])});
   [.3,.62].forEach(f=>put((u0+u1)/2,p.base+H*f,.085,u1-u0-.3,.07,.04,braceMat));put((u0+u1)/2,p.base+H*.46,.1,.22,.2,.05,braceDark);   // cross bars and the lock box
-  const g=K.build();g.visible=false;scene.add(g);return g}
+  K.vc=true;const g=K.build();g.visible=false;scene.add(g);return g}
 function reinStand(p){const s=siteSide(p),pt=p.c.clone();pt.y=p.base;if(p.axis==='x'){pt.z+=s*.8;p.face=Math.atan2(0,-s)}else{pt.x+=s*.8;p.face=Math.atan2(-s,0)}return pt}
 function assignRein(){REIN_ASSIGNED=true;const defs=ACTORS.filter(a=>a.team==='def'&&a.alive),load=new Map(defs.map(d=>[d,0]));let budget=Math.max(0,REIN_LEFT-(PSIDE==='def'?4:0));   // the AI shares the team's ten, and leaves you four of them when you defend
   for(const p of RPANELS.slice()){if(p.go||p.done)continue;if(budget<=0){dropPanel(p);continue}budget--;p.stand=reinStand(p);let best=null,bd=1e9;for(const d of defs){if(load.get(d)>=3)continue;const c=d.pos.distanceTo(p.stand)+load.get(d)*7+(Math.abs(d.pos.y-p.base)>1.5?8:0);if(c<bd){bd=c;best=d}}
@@ -5745,7 +5757,7 @@ function addArmor(w,o,y0){const W=o.w+.06,H=o.h+.04,T=.1,ax=w.axis,K=new Kit(),c
   const B=(x,y,z,sx,sy,sz,m)=>K.box(sx,sy,sz,m,x,y,z);   // one mesh per material (4) instead of 19
   B(0,0,0,W,H,T,armorMat);[-1,1].forEach(sd=>{for(let i=0;i<3;i++)B((i-1)*W*.3,0,sd*(T/2+.012),.07,H-.1,.024,armorRib);B(0,sd>0?H/2-.05:-H/2+.05,0,W+.02,.06,T+.03,armorRib);
     [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>B(a*(W/2-.07),b*(H/2-.1),sd*(T/2+.006),.035,.035,.015,armorBolt));B(0,H/2-.16,sd*(T/2+.005),W*.7,.035,.01,armorTape)});
-  const g=K.build();g.position.copy(c);if(ax!=='x')g.rotation.y=Math.PI/2;scene.add(g);
+  K.vc=true;const g=K.build();g.position.copy(c);if(ax!=='x')g.rotation.y=Math.PI/2;scene.add(g);
   const hw=W/2,ht=T/2+.02,min=ax==='x'?V3(c.x-hw,y0-.02,c.z-ht):V3(c.x-ht,y0-.02,c.z-hw),max=ax==='x'?V3(c.x+hw,y0+o.h+.02,c.z+ht):V3(c.x+ht,y0+o.h+.02,c.z+hw);
   const a={g,c,w,o,alive:true,min,max};a.sol=addSolid(min,max,{mat:'metal',kind:'armor',ref:a});a.body=physBox(min,max);ARMOR.push(a);return a}
 function destroyArmor(a,from){if(!a.alive)return;if(self.NETG&&NETG.active)NETG.w('armor',{i:ARMOR.indexOf(a),f:from?[from.x,from.y,from.z]:null});a.alive=false;a.sol.alive=false;PW.removeBody(a.body);scene.remove(a.g);SFX.metal(a.c);noise(.4,300,1,.6,'lowpass',0,a.c);
