@@ -1379,6 +1379,54 @@ const STATIC=new Kit();STATIC.vc=true;   // world-space decor, merged once at th
 
 /* ---------- physics props: built around their own floor-centre, wrapped so the group sits at the body's centre ---------- */
 const PROPS=[];
+/* ---------- yard toys: a trampoline, a basketball and a hoop, a football and a goal, balloons to pop.
+   None of it matters to the round: it is there to play with (and a popped balloon is heard by the defenders) */
+const TOYS={balls:[],bal:[],balIM:null,strIM:null,tramp:null,hoop:null,goal:null,score:0,goals:0,t:0,fr:0};
+const _tm=new THREE.Matrix4(),_tq=new THREE.Quaternion(),_ts=new THREE.Vector3(),_tp=new THREE.Vector3(),_tu=new THREE.Vector3(0,1,0),_td=new THREE.Vector3();
+function ballSfx(o){noise(.05,o.kind==='basket'?260:340,1.2,.35,'lowpass',0,o.m.position);tone(o.kind==='basket'?150:190,90,.07,.18,'sine',0,o.m.position)}
+function toyCheer(msg){tip(msg,1.8);tone(660,660,.09,.16,'triangle');tone(880,880,.09,.16,'triangle',.1);tone(1320,1320,.16,.16,'triangle',.2)}
+function toyBall(kind,x,y,z){const r=kind==='basket'?.12:.11,m=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),std({color:kind==='basket'?0xd9622b:0xf4f4f0,roughness:.8}));m.position.set(x,y,z);
+  if(kind==='foot')m.add(new THREE.Mesh(new THREE.OctahedronGeometry(r*1.07,0),std({color:0x1d2126,roughness:.8})));scene.add(m);
+  const b=new CANNON.Body({mass:.45,shape:new CANNON.Sphere(r),position:new CANNON.Vec3(x,y,z),linearDamping:.22,angularDamping:.4});b.allowSleep=true;b.sleepSpeedLimit=.22;b.sleepTimeLimit=.6;PW.addBody(b);b.sleep();
+  const o={kind,m,b,r,home:[x,y,z],py:y,pv:[0,0,0],hit:null,back:0,snd:-9};
+  b.addEventListener('collide',e=>{const c=e.contact;if(!c)return;const s=c.bi===b?-1:1;o.hit=[c.ni.x*s,c.ni.y*s,c.ni.z*s]});   // the surface it struck, pointing back at the ball
+  TOYS.balls.push(o);return o}
+function toyHome(o){const b=o.b;b.position.set(o.home[0],o.home[1],o.home[2]);b.velocity.setZero();b.angularVelocity.setZero();b.quaternion.set(0,0,0,1);o.back=0;o.py=o.home[1];o.pv[0]=o.pv[1]=o.pv[2]=0;o.hit=null;b.sleep();o.m.position.set(o.home[0],o.home[1],o.home[2])}
+function balloonPose(t){const im=TOYS.balIM,st=TOYS.strIM;if(!im)return;
+  for(const q of TOYS.bal){if(!q.alive){_tm.makeScale(0,0,0);im.setMatrixAt(q.i,_tm);st.setMatrixAt(q.i,_tm);continue}
+    q.p.set(q.a.x+q.o.x+Math.sin(t*1.3+q.ph)*.04,q.a.y+q.o.y+Math.sin(t*1.7+q.ph*2)*.025,q.a.z+q.o.z+Math.cos(t*1.1+q.ph)*.04);
+    im.setMatrixAt(q.i,_tm.compose(q.p,_tq.set(0,0,0,1),_ts.set(1,1.22,1)));
+    _td.copy(q.p).sub(q.a);const L=Math.max(.05,_td.length()-.18);_td.normalize();_tq.setFromUnitVectors(_tu,_td);_tp.copy(q.a).addScaledVector(_td,L/2);st.setMatrixAt(q.i,_tm.compose(_tp,_tq,_ts.set(1,L,1)))}
+  im.instanceMatrix.needsUpdate=st.instanceMatrix.needsUpdate=true}
+function balloonPop(q){if(!q.alive)return;q.alive=false;const c=TOYS.balIM.instanceColor,col=[c.getX(q.i)*2.2+.2,c.getY(q.i)*2.2+.2,c.getZ(q.i)*2.2+.2];
+  for(let i=0;i<14;i++)particle(q.p,new THREE.Vector3(rand(-1,1),rand(-.2,1.4),rand(-1,1)).multiplyScalar(rand(1,3)),rand(.5,1),col,.035,5,1.5);
+  noise(.045,2600,1,.7,'bandpass',0,q.p);tone(700,180,.05,.25,'square',0,q.p);if(PHASE==='action')alertSound(q.p,14);balloonPose(TOYS.t)}
+function toysBuild(){toyBall('basket',13.6,.12,9.5);toyBall('foot',-7.5,.11,11);
+  const A=[[2.4,1.36,16.2],[9,2.5,-14],[-9,1.5,15.8]],COL=[0xe8413c,0x3c8fe8,0xf2c230,0x46c46a,0xd95fd0];
+  const n=A.length*3,im=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.16,1),std({color:0xffffff,roughness:.35}),n),st=new THREE.InstancedMesh(new THREE.BoxGeometry(.008,1,.008),std({color:0xe8e8e8}),n),c=new THREE.Color();
+  im.frustumCulled=st.frustumCulled=false;im.castShadow=st.castShadow=false;let i=0;
+  for(const a of A)for(let k=0;k<3;k++,i++){const an=k/3*Math.PI*2+i;TOYS.bal.push({i,a:new THREE.Vector3(a[0],a[1],a[2]),o:new THREE.Vector3(Math.cos(an)*.2,.85+k*.16,Math.sin(an)*.2),p:new THREE.Vector3(),alive:true,ph:i*1.7});im.setColorAt(i,c.setHex(COL[i%COL.length]).convertSRGBToLinear())}
+  scene.add(im,st);TOYS.balIM=im;TOYS.strIM=st;balloonPose(0)}
+function toysReset(){if(!TOYS.balIM)return;for(const o of TOYS.balls)toyHome(o);for(const q of TOYS.bal)q.alive=true;balloonPose(TOYS.t)}
+/* bullets: balloons pop, balls get knocked along; either way the bullet carries on */
+function toyHits(o,d,maxT){const out=[],test=(c,r,ref)=>{const ox=o.x-c.x,oy=o.y-c.y,oz=o.z-c.z,b=ox*d.x+oy*d.y+oz*d.z,cc=ox*ox+oy*oy+oz*oz-r*r,disc=b*b-cc;if(disc<0)return;const t=-b-Math.sqrt(disc);if(t>0&&t<maxT)out.push({t,p:o.clone().addScaledVector(d,t),type:'toy',toy:ref})};
+  for(const q of TOYS.bal)if(q.alive)test(q.p,.18,q);for(const b of TOYS.balls)test(b.m.position,b.r+.02,b);return out}
+function toyShot(ref,d,dmg){if(ref.b){const k=Math.min(8,dmg*.09);ref.b.wakeUp();ref.b.velocity.x+=d.x*k;ref.b.velocity.y+=d.y*k+1;ref.b.velocity.z+=d.z*k;ballSfx(ref)}else balloonPop(ref)}
+function toyMelee(o,d){for(const b of TOYS.balls){_td.copy(b.m.position).sub(o);const L=_td.length();if(L<1.9&&_td.dot(d)/L>.75){b.b.wakeUp();b.b.velocity.set(d.x*10.5,d.y*10.5+1.6,d.z*10.5);ballSfx(b)}}
+  for(const q of TOYS.bal)if(q.alive){_td.copy(q.p).sub(o);const L=_td.length();if(L<1.7&&_td.dot(d)/L>.8)balloonPop(q)}}
+function updToys(dt){TOYS.t+=dt;if(!TOYS.balIM)return;if((++TOYS.fr&1)===0)balloonPose(TOYS.t);
+  for(const o of TOYS.balls){const b=o.b,v=b.velocity,bp=b.position;
+    /* a ball keeps most of the speed it hits a surface with (the physics world on its own has no bounce in it) */
+    if(o.hit){const n=o.hit,vn=o.pv[0]*n[0]+o.pv[1]*n[1]+o.pv[2]*n[2];if(vn<-1.2){const out=-vn*.62,cur=v.x*n[0]+v.y*n[1]+v.z*n[2];if(cur<out){v.x+=n[0]*(out-cur);v.y+=n[1]*(out-cur);v.z+=n[2]*(out-cur)}if(vn<-2.5&&TOYS.t-o.snd>.12){o.snd=TOYS.t;ballSfx(o)}}o.hit=null}
+    /* walking or running into it kicks it the way you are going */
+    if(P.alive&&!P.downed){const dx=bp.x-P.pos.x,dz=bp.z-P.pos.z,d=Math.hypot(dx,dz),dy=bp.y-P.pos.y;
+      if(d<P.r+o.r+.1&&dy>-.2&&dy<1.2){const hs=Math.hypot(P.vel.x,P.vel.z),nx=d>.01?dx/d:0,nz=d>.01?dz/d:1;b.wakeUp();
+        if(hs>.6){const k=hs*1.3+1.5,mx=P.vel.x/hs,mz=P.vel.z/hs;v.x=(mx*.7+nx*.3)*k;v.z=(mz*.7+nz*.3)*k;v.y=Math.max(v.y,.6+hs*.45);if(TOYS.t-o.snd>.2){o.snd=TOYS.t;ballSfx(o)}}else{v.x+=nx*1.5;v.z+=nz*1.5}}}
+    if(b.sleepState!==2){o.m.position.set(bp.x,bp.y,bp.z);o.m.quaternion.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w)}
+    const H=TOYS.hoop;if(H&&o.py>H.y&&bp.y<=H.y&&v.y<0&&Math.hypot(bp.x-H.x,bp.z-H.z)<H.r){TOYS.score++;toyCheer('SWISH · '+TOYS.score+(TOYS.score>1?' baskets':' basket'))}
+    const gl=TOYS.goal;if(gl&&!o.back&&bp.x>gl.x0&&bp.x<gl.x1&&bp.z>gl.z0&&bp.z<gl.z1&&bp.y<gl.y1){TOYS.goals++;o.back=1.4;toyCheer('GOAL · '+TOYS.goals)}
+    if(o.back>0&&(o.back-=dt)<=0)toyHome(o);else if(bp.y<-3||Math.abs(bp.x)>60||Math.abs(bp.z)>60)toyHome(o);
+    o.py=bp.y;o.pv[0]=v.x;o.pv[1]=v.y;o.pv[2]=v.z}}
 function prop(group,half,pos,mass,surf='wood',yaw=0){group.position.copy(pos);group.rotation.y=yaw;scene.add(group);
   const b=new CANNON.Body({mass,shape:new CANNON.Box(new CANNON.Vec3(half.x,half.y,half.z)),position:cv(pos),linearDamping:.12,angularDamping:.25});
   b.quaternion.setFromEuler(0,yaw,0);b.sleepSpeedLimit=.15;b.allowSleep=true;b.sleep();PW.addBody(b);const p={g:group,b,half,surf,mass};PROPS.push(p);return p}
@@ -1720,6 +1768,15 @@ function buildMap(){
 
   [9,12].forEach(x=>{S.box(.08,2.6,.08,MT.metalDark,x,1.2,-13.4,[.3,0,0]);S.box(.08,2.6,.08,MT.metalDark,x,1.2,-14.6,[-.3,0,0])});S.cyl(.05,3.0,MT.metalDark,10.5,2.4,-14,[0,0,Math.PI/2],8);
   [9.8,11.2].forEach(x=>{S.box(.01,1.7,.01,MT.metalDark,x-.2,1.5,-14);S.box(.01,1.7,.01,MT.metalDark,x+.2,1.5,-14);S.fbox(.46,.04,.2,MT.plasticR,x,.62,-14)});
+  /* yard toys: a trampoline in the back corner, a hoop beside the driveway, a goal against the back fence */
+  {const tx=15.5,tz=-16.5,pad=std({color:0x2f6fd0,roughness:.6}),matB=std({color:0x15171a,roughness:.9});for(let i=0;i<6;i++){const a=i/6*Math.PI*2;S.fbox(.06,.36,.06,MT.metalDark,tx+Math.cos(a)*1.42,0,tz+Math.sin(a)*1.42)}
+    S.cyl(1.56,.06,pad,tx,.365,tz,null,10);S.cyl(1.2,.064,matB,tx,.368,tz,null,10);sol(V3(tx-1.1,0,tz-1.1),V3(tx+1.1,.4,tz+1.1),'wood','static');TOYS.tramp={x:tx,z:tz,y:.4,r:1.2};
+    const hx=16.9,hz=8,rimM=std({color:0xe8601c,roughness:.5});S.fbox(.7,.12,.9,MT.black,hx,0,hz);S.fbox(.1,2.75,.1,MT.metalDark,hx,0,hz);S.box(.55,.08,.08,MT.metalDark,hx-.25,2.7,hz);S.box(.05,1.0,1.5,MT.white,hx-.5,2.95,hz);
+    S.box(.054,.04,.6,MT.plasticR,hx-.515,3.0,hz);S.box(.054,.04,.6,MT.plasticR,hx-.515,2.62,hz);[-.3,.3].forEach(s=>S.box(.054,.42,.04,MT.plasticR,hx-.515,2.81,hz+s));
+    S.add(new THREE.TorusGeometry(.23,.018,4,10),rimM,hx-.78,2.6,hz,[Math.PI/2,0,0],1,1,1);for(let i=0;i<6;i++){const a=i/6*Math.PI*2;S.box(.012,.3,.012,MT.white,hx-.78+Math.cos(a)*.2,2.44,hz+Math.sin(a)*.2)}
+    sol(V3(hx-.07,0,hz-.07),V3(hx+.07,2.75,hz+.07),'metal','static');sol(V3(hx-.53,2.45,hz-.75),V3(hx-.47,3.45,hz+.75),'wood','static');TOYS.hoop={x:hx-.78,y:2.6,z:hz,r:.2};
+    const gx=-7.5,gz=15.8;[-1.5,1.5].forEach(s=>{S.fbox(.09,1.5,.09,rimM,gx+s,0,gz);S.box(.09,.09,.66,rimM,gx+s,1.5,gz+.33);S.fbox(.09,1.5,.09,rimM,gx+s,0,gz+.62);S.fbox(.02,1.45,.62,MT.mesh,gx+s,0,gz+.33)});S.box(3.09,.09,.09,rimM,gx,1.5,gz);S.box(3.09,.09,.09,rimM,gx,1.5,gz+.62);S.fbox(3,1.45,.02,MT.mesh,gx,0,gz+.64);   // on the front lawn, its back to the picket fence
+    TOYS.goal={x0:gx-1.42,x1:gx+1.42,z0:gz+.08,z1:gz+.62,y1:1.42};toysBuild()}
   // cars
   const TAIL=std({color:0x8a1010});
   const car=(x,z,yaw,col)=>{const k=new Kit(),m=std({color:col,metalness:.6,roughness:.3});k.fbox(4.3,.62,1.84,m,0,.32,0);k.box(4.36,.28,1.86,m,0,.86,0);k.box(2.3,.06,1.7,m,-.25,1.5,0);
@@ -2716,6 +2773,7 @@ function move(dt){
   const was=P.onGround,vy=P.vel.y;P.gnd=was;P.onGround=false;
   P.pos.x+=P.vel.x*dt;collideAxis('x');P.pos.z+=P.vel.z*dt;collideAxis('z');if(propBlock()){collideAxis('x');collideAxis('z')}P.frameY=P.pos.y;P.pos.y+=P.vel.y*dt;collideAxis('y');
   if(!P.onGround&&was&&P.vel.y<=0){const gy=groundBelow(.46);if(gy!==null){P.stepOff+=P.pos.y-gy;P.pos.y=gy;P.vel.y=0;P.onGround=true}}
+  {const T=TOYS.tramp;if(T&&P.onGround&&!P.downed&&P.stance!==2&&Math.abs(P.pos.y-T.y)<.05&&Math.hypot(P.pos.x-T.x,P.pos.z-T.z)<T.r){P.vel.y=clamp(-vy*.9+1.4,7.4,9.6);P.onGround=false;tone(170,80,.16,.22,'sine');noise(.05,420,1,.16,'lowpass')}}   // each bounce a little higher, up to about two and a half metres
   P.stepOff=damp(P.stepOff,0,13,dt);
   if(P.onGround&&fits(P.height()))(P.safe||(P.safe=V3())).copy(P.pos);
   if(P.pos.y<-5){P.pos.copy(P.safe||SPAWN.atk);P.vel.set(0,0,0)}   // fell out of the world: back to the last solid footing, not the spawn
@@ -2750,7 +2808,7 @@ function bullet(o,d,dmg,w,shooter,maxT=160){
   for(const pr of PROPS){const b=pr.b.position,cx=b.x-o.x,cy=b.y-o.y,cz=b.z-o.z,t=cx*d.x+cy*d.y+cz*d.z,rr=pr.rad||(pr.rad=pr.half.length());
     if(t<-rr||t>maxT+rr||cx*cx+cy*cy+cz*cz-t*t>rr*rr)continue;const h=propRay(pr,o,d,maxT);if(h)hits.push({...h,type:'prop',pr})}
   for(const c of CAMS){if(!c.alive)continue;const h=camRay(c,o,d,maxT);if(h)hits.push({...h,type:'cam',c})}
-  hits.push(...wireHits(o,d,maxT));if(DG.list.length)hits.push(...dgHits(o,d,maxT));
+  hits.push(...wireHits(o,d,maxT));if(DG.list.length)hits.push(...dgHits(o,d,maxT));if(TOYS.balIM)hits.push(...toyHits(o,d,maxT));
   hits.sort((a,b)=>a.t-b.t);let end=o.clone().addScaledVector(d,maxT),pen=0,result=null;
   for(const h of hits){
     if(h.type==='solid'){const s=h.s;
@@ -2761,6 +2819,7 @@ function bullet(o,d,dmg,w,shooter,maxT=160){
       if(s.kind==='plank'){impact(h.p,h.n,'wood');PLANK_BY={team:PSIDE,who:'me'};damagePlank(s.ref,dmg*w.wall,d);dmg*=.72;if(++pen>3){end=h.p;break}continue}
       if(s.kind==='hatch'){const hh=s.ref;hh.bhp=(hh.bhp==null?150:hh.bhp)-dmg;impact(h.p,h.n,'wood');decal(h.p,h.n,'wood',.05,s);if(hh.bhp<=0)destroyHatch(hh,o);dmg*=.55;if(++pen>3||dmg<6){end=h.p;break}continue}
       impact(h.p,h.n,s.mat==='wood'?'wood':s.mat==='metal'?'metal':s.mat==='dirt'?'dirt':'concrete');decal(h.p,h.n,s.mat==='dirt'?'dirt':s.mat,.07,s);if(s.mat==='metal')SFX.metal(h.p);end=h.p;break}
+    if(h.type==='toy'){toyShot(h.toy,d,dmg);continue}
     if(h.type==='prop'){impact(h.p,h.n,'wood');const b=h.pr.b;b.wakeUp();const imp=d.clone().multiplyScalar(dmg*.05);b.applyImpulse(cv(imp),cv(h.p));dmg*=.45;if(++pen>1||dmg<6){end=h.p;break}continue}
     if(h.type==='actor'){const fall=clamp((h.t-w.range[0])/Math.max(1,w.range[1]-w.range[0]),0,1);const dd=h.head?999:dmg*lerp(1,.6,fall);
       impact(h.p,d.clone().negate(),'flesh');for(let i=0;i<5;i++)particle(h.p,d.clone().multiplyScalar(rand(.5,2)).add(V3(rand(-.5,.5),rand(-.2,.6),rand(-.5,.5))),rand(.2,.5),[.5,.02,.02],.018);
@@ -2841,7 +2900,7 @@ function melee(){if(G.meleeT>=0||G.equipT>0||P.downed)return;setTimeout(()=>{if(
   if(!did){const bl=barLook(o,d,1.8,hs[0]&&hs[0].s.kind!=='plank'?hs[0].t:9);if(bl&&barPunch(bl.op,d,bl.y)){camShake(.3);did=true}}
   if(!did&&hs[0]){const h=hs[0],s=h.s;if(s.kind==='cell'&&SOFT(s.ref.type)){damageCell(s.ref,s.ref.hp+1,d);const c=s.ref;CELLS.filter(x=>x.alive&&x.w===c.w&&x.type!=='rein'&&Math.abs(x.i-c.i)<=1&&Math.abs(x.r-c.r)<=0&&Math.random()<.5).forEach(x=>damageCell(x,40,d));SFX.drywall(h.p)}
     else if(s.kind==='plank'){PLANK_BY={team:PSIDE,who:'me'};killPlank(s.ref,d,6)}else{impact(h.p,h.n,s.mat);SFX.metal(h.p)}camShake(.25)}
-  for(const pr of PROPS){const h=propRay(pr,o,d,1.6);if(h){pr.b.wakeUp();pr.b.applyImpulse(cv(d.clone().multiplyScalar(9*Math.min(1,pr.mass/10))),cv(h.p))}}
+  for(const pr of PROPS){const h=propRay(pr,o,d,1.6);if(h){pr.b.wakeUp();pr.b.applyImpulse(cv(d.clone().multiplyScalar(9*Math.min(1,pr.mass/10))),cv(h.p))}}toyMelee(o,d);
   noise(.12,500,1,.4)},140)}
 
 /* ---------- player damage ---------- */
@@ -3823,7 +3882,7 @@ function updViewmodel(dt,hs){const w=G.w;if(!w)return;const m=w.model,pp=w.parts
 let PHASE='menu',MODE='assault',phaseT=0,ROUND=0,SCORE={atk:0,def:0},secureT=0,roundOver=false;
 const initState={};
 function snapshotWorld(){initState.props=PROPS.map(p=>({p:p.b.position.clone(),q:p.b.quaternion.clone()}))}
-function resetWorld(){WORLD_EPOCH++;SHB.dirty=true;PW.broadphase.stale=true;clearRein();for(const c of CELLS){if(!c.alive){c.alive=true;c.solid.alive=true;c.body.addShape(c.shape,c.off);c.body.aabbNeedsUpdate=true}c.hp=c.hpMax;const ctr=c.min.clone().add(c.max).multiplyScalar(.5);
+function resetWorld(){toysReset();WORLD_EPOCH++;SHB.dirty=true;PW.broadphase.stale=true;clearRein();for(const c of CELLS){if(!c.alive){c.alive=true;c.solid.alive=true;c.body.addShape(c.shape,c.off);c.body.aabbNeedsUpdate=true}c.hp=c.hpMax;const ctr=c.min.clone().add(c.max).multiplyScalar(.5);
     _m4.compose(ctr,_q.set(0,0,0,1),_sc.copy(c.max).sub(c.min));c.im.setMatrixAt(c.id,_m4);c.im.setColorAt(c.id,c.base)}
   for(const k in cellMeshes){cellMeshes[k].instanceMatrix.needsUpdate=true;cellMeshes[k].instanceColor.needsUpdate=true}
   for(const p of PLANKS){const up=!!p.o.bar;if(up&&!p.alive){p.alive=true;p.solid.alive=true;PW.addBody(p.body)}else if(!up&&p.alive){p.alive=false;p.solid.alive=false;PW.removeBody(p.body)}p.hp=38;p.m.rotation.copy(p.rot0);plankSync(p)}barXSync();
@@ -5046,7 +5105,7 @@ function tick(dt){updListener();sbTick(dt);bloodTrail(dt);WIND.value=time;updFan
   for(let i=GAD.nades.length-1;i>=0;i--){const n=GAD.nades[i];
     if(n.team==='atk'&&n.kind!=='gascan'){const ag=adsAt(n.b.position);if(ag){adsZap(ag,n);GAD.nades.splice(i,1);PW.removeBody(n.b);scene.remove(n.m);continue}}
     n.t-=dt;if(n.t<=0){GAD.nades.splice(i,1);PW.removeBody(n.b);scene.remove(n.m);const np=V3(n.b.position.x,n.b.position.y,n.b.position.z);if(n.kind==='emp')empGo(np);else if(n.kind==='breach'){if(!n.remote)explode(np,null,{wall:1.15,r:2.4,dmg:60,by:{team:PSIDE,who:'me'}})}else if(n.kind==='conc'){if(!n.remote)concArm(np)}else if(n.kind==='impact'){if(!n.remote)explode(np,null,{wall:.7,r:2.2,dmg:95,by:{team:PSIDE,who:'me'}})}else if(n.kind==='frag'){if(!n.remote)explode(np,null,{wall:.3,r:5,dmg:150,by:{team:PSIDE,who:'me'}})}   /* another player's grenade: their game does the damage and sends the blast */else if(n.kind==='zap')zapGo(np,n.remote);else if(n.kind==='smoke')smokeGo(np);else flashGo(np)}}
-  if(physAwake())PW.step(1/60,dt,2);syncPhys();updRagdolls(dt);updRound(dt);updDefuser(dt);updDG(dt);updPower(dt);updFxLights(dt);
+  if(physAwake())PW.step(1/60,dt,2);syncPhys();updToys(dt);updRagdolls(dt);updRound(dt);updDefuser(dt);updDG(dt);updPower(dt);updFxLights(dt);
   // particles / tracers
   updParts(dt);
   updTracers(dt);
@@ -6167,7 +6226,7 @@ function sha256js(str){const K=[],H=[];let n=2,i=0;const prime=q=>{for(let f=2;f
     for(i=0;i<64;i++){const t1=(h+(R(e,6)^R(e,11)^R(e,25))+((e&f)^(~e&g))+K[i]+w[i])|0,t2=((R(a,2)^R(a,13)^R(a,22))+((a&b2)^(a&c)^(b2&c)))|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b2;b2=a;a=(t1+t2)|0}
     H[0]=(H[0]+a)|0;H[1]=(H[1]+b2)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0}
   return H.map(v=>(v>>>0).toString(16).padStart(8,'0')).join('')}
-self.__sha=sha256js;self.__acct=()=>ACCT;self.__dev={SK:{GSKINS,OSKINS,GLOVES,packPool,applySkins},THERM,GFX,setBy(v){PLANK_BY=v},get SPROT(){return SPROT},BAR_OPS,V3,OSKINS,skinLook,DFZ,GUNS};
+self.__sha=sha256js;self.__acct=()=>ACCT;self.__dev={TOYS,SK:{GSKINS,OSKINS,GLOVES,packPool,applySkins},THERM,GFX,setBy(v){PLANK_BY=v},get SPROT(){return SPROT},BAR_OPS,V3,OSKINS,skinLook,DFZ,GUNS};
 async function passHash(pass,salt,alg){const sub=self.crypto&&crypto.subtle;
   if(alg!=='sha'&&sub){try{const enc=new TextEncoder(),key=await sub.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveBits']),bits=await sub.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode(salt),iterations:150000},key,256);
       return {alg:'pbkdf2',hash:[...new Uint8Array(bits)].map(v=>v.toString(16).padStart(2,'0')).join('')}}catch(e){}}
