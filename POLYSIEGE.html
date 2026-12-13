@@ -1862,7 +1862,7 @@ function buildMap(){
   /* ---------- ground, street, lot ---------- */
   const lawn=new THREE.Shape();lawn.moveTo(-210,-210);lawn.lineTo(210,-210);lawn.lineTo(210,210);lawn.lineTo(-210,210);lawn.closePath();const hole=new THREE.Path();hole.moveTo(-19,7);hole.lineTo(-10,7);hole.lineTo(-10,-5);hole.lineTo(-19,-5);hole.closePath();lawn.holes.push(hole);
   const lg=new THREE.ShapeGeometry(lawn);{const pa=lg.attributes.position,uv=lg.attributes.uv;for(let i=0;i<pa.count;i++)uv.setXY(i,(pa.getX(i)+210)/420,(pa.getY(i)+210)/420)}
-  const g=new THREE.Mesh(lg,std({map:TX.grass,roughness:.97}));TX.grass.repeat.set(95,95);TX.grass.anisotropy=8;lg.rotateX(-Math.PI/2);g.position.y=-.03;g.receiveShadow=true;g.renderOrder=50;scene.add(g);   // drawn after the house: indoors the floors have already covered it, so none of it is shaded
+  const g=new THREE.Mesh(lg,std({map:TX.grass,color:0xe2d6e8,roughness:.97}));   /* (tinted a little away from neon green) */TX.grass.repeat.set(95,95);TX.grass.anisotropy=8;lg.rotateX(-Math.PI/2);g.position.y=-.03;g.receiveShadow=true;g.renderOrder=50;scene.add(g);   // drawn after the house: indoors the floors have already covered it, so none of it is shaded
   /* the ground, minus the basement footprint under the west wing */
   [[-80,-80,80,-7],[-80,5,80,80],[-80,-7,-19,5],[-10,-7,80,5]].forEach(([x0,z0,x1,z1])=>addSolid(V3(x0,-1,z0),V3(x1,0,z1),{mat:'dirt'}));
   [[-200,-200,200,-7],[-200,5,200,200],[-200,-7,-19,5],[-10,-7,200,5]].forEach(([x0,z0,x1,z1])=>staticBodies.push(physBox(V3(x0,-1,z0),V3(x1,0,z1))));
@@ -2066,13 +2066,20 @@ function buildMap(){
     TOYS.goal={x0:gx-1.42,x1:gx+1.42,z0:gz+.08,z1:gz+.62,y1:1.42};toysBuild()}
   // cars
   const TAIL=std({color:0x8a1010});
-  const car=(x,z,yaw,col)=>{const k=new Kit(),m=std({color:col,metalness:.6,roughness:.3});k.fbox(4.3,.62,1.84,m,0,.32,0);k.box(4.36,.28,1.86,m,0,.86,0);k.box(2.3,.06,1.7,m,-.25,1.5,0);
-      k.box(2.1,.5,1.66,MT.windowDark,-.25,1.24,0);[[-1.38,-.9],[1.38,-.9],[-1.38,.9],[1.38,.9]].forEach(([a,b])=>{k.cyl(.35,.24,MT.rubber,a,.35,b,[Math.PI/2,0,0],18);k.cyl(.2,.25,MT.chrome,a,.35,b,[Math.PI/2,0,0],12)});
-      [-1,1].forEach(s=>{k.box(.05,.12,.4,MT.bulb,2.16,.82,s*.62);k.box(.05,.12,.32,TAIL,-2.16,.86,s*.66)});k.box(.05,.2,1.4,MT.black,2.16,.56,0);
+  /* a car is its side outline (bonnet, sloping screens, boot, wheel arches) pushed out to its width with rounded edges, under glossy paint */
+  const prof=(pts,w,bev)=>{const g=new THREE.ExtrudeGeometry(shp(pts),{depth:w-2*bev,bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev,bevelSegments:3,curveSegments:1});g.translate(0,0,-(w-2*bev)/2);return bev>0?creaseNormals(g):g};
+  const arch=(cx,n=7)=>{const a=[];for(let i=0;i<=n;i++){const t=Math.PI-i/n*Math.PI;a.push([cx+Math.cos(t)*.44,.35+Math.sin(t)*.44])}return a};
+  const CARG={body:prof([[-2.09,.36],[-1.82,.34],...arch(-1.38),[-.94,.34],[.94,.34],...arch(1.38),[1.82,.34],[2.04,.36],[2.09,.5],[2.07,.68],[1.9,.77],[.95,.86],[-1.6,.88],[-2.02,.83],[-2.09,.68]],1.84,.06),
+    cabin:prof([[1.0,.88],[.42,1.38],[-1.0,1.41],[-1.6,.9]],1.6,.05),roof:prof([[.44,1.4],[.34,1.45],[-.96,1.48],[-1.06,1.42]],1.5,.03)};
+  const car=(x,z,yaw,col)=>{const k=new Kit(),m=std({color:col,metalness:.6,roughness:.3,dk:'none',shine:[48,.26]});k.add(CARG.body,m,0,0,0,null,1,1,1);k.add(CARG.cabin,MT.windowDark,0,0,0,null,1,1,1);k.add(CARG.roof,m,0,0,0,null,1,1,1);
+      k.box(.07,.5,1.64,m,-.3,1.16,0);[-1,1].forEach(s=>k.box(.1,.16,1.72,MT.black,s*2.12,.44,0));
+      [[-1.38,-.9],[1.38,-.9],[-1.38,.9],[1.38,.9]].forEach(([a,b])=>{k.cyl(.35,.24,MT.rubber,a,.35,b,[Math.PI/2,0,0],18);k.cyl(.2,.25,MT.chrome,a,.35,b,[Math.PI/2,0,0],12)});
+      [-1,1].forEach(s=>{k.box(.06,.11,.4,MT.bulb,2.13,.7,s*.62);k.box(.06,.11,.34,TAIL,-2.13,.76,s*.64)});k.box(.06,.14,1.0,MT.black,2.13,.6,0);
       k.mergeInto(STATIC,x,0,z,yaw);const c=Math.abs(Math.cos(yaw)),s2=Math.abs(Math.sin(yaw)),hx=2.15*c+.92*s2,hz=2.15*s2+.92*c;
       sol(V3(x-hx,0,z-hz),V3(x+hx,1.0,z+hz),'metal','static');addSolid(V3(x-hx*.55,1.0,z-hz*.55),V3(x+hx*.55,1.52,z+hz*.55),{mat:'metal',kind:'furn'})};
   car(-14,20.3,0,0x7a2f2f);car(-24.5,-6.5,Math.PI/2,0x4c5340);car(-1.5,-16.8,0,0x5a5f66);car(12,25.7,Math.PI,0xd8d8d8);car(13.4,3.5,Math.PI/2,0x2f4f6f);car(26,20.3,0,0x3b3f45);
-  const van=new Kit();const vm=std({color:0x36414f,roughness:.5,metalness:.12});van.fbox(5.4,2.1,2.2,vm,0,.35,0);van.box(1.2,.7,2.0,MT.windowDark,2.2,1.85,0);
+  const van=new Kit();const vm=std({color:0x36414f,roughness:.5,metalness:.12,dk:'none',shine:[30,.16]});van.add(prof([[-2.62,.43],[2.45,.43],[2.62,.62],[2.62,1.2],[2.3,1.36],[1.88,2.24],[1.6,2.37],[-2.62,2.37]],2.2,.08),vm,0,0,0,null,1,1,1);
+  van.add(prof([[2.47,1.42],[2.03,2.28],[1.95,2.26],[2.39,1.4]],1.9,0),MT.windowDark,0,0,0,null,1,1,1);van.box(.72,.52,2.22,MT.windowDark,1.3,1.82,0);van.box(.1,.2,2.1,MT.black,2.66,.56,0);[-1,1].forEach(s=>van.box(.06,.14,.36,MT.bulb,2.69,1.0,s*.8));
   [[-1.8,-1.05],[1.8,-1.05],[-1.8,1.05],[1.8,1.05]].forEach(([a,b])=>van.cyl(.38,.26,MT.rubber,a,.38,b,[Math.PI/2,0,0],18));van.box(.02,1.6,1.5,MT.black,-2.71,1.3,0);
   van.mergeInto(STATIC,-4,0,26.3,0);sol(V3(-6.7,0,25.2),V3(-1.3,2.45,27.4),'metal','static');
   /* ---------- ATTACHED GARAGE (x 10..17.5, z -7..-1): a car bay with a door into the laundry, and a wrapping
@@ -2138,7 +2145,7 @@ function buildMap(){
   const NT=9000,tIM=a2c(new THREE.InstancedMesh(tuftG,tuftM,NT));tIM.receiveShadow=true;let ti=0;
   const bad=(x,z)=>(x>-10.6&&x<10.6&&z>-10.4&&z<9.6)||(x>-19.6&&x<-9.4&&z>-7.6&&z<5.6)||(x>11.2&&x<15.8&&z>-1.2&&z<17)||(x>9.6&&x<18&&z>-7.6&&z<-.5)||(x>-.4&&x<1.4&&z>9&&z<17)||(x>-19.3&&x<-12.7&&z>-18.7&&z<-13.1)||z>16.4||Math.abs(x)>21.8||z<-19.8;
   for(let n=0;n<NT*3&&ti<NT;n++){const x=(srnd()-.5)*44,z=-20+srnd()*36.6;if(bad(x,z))continue;const s=.6+srnd()*.8;_m4.compose(V3(x,-.03,z),_q.setFromEuler(_be.set(0,srnd()*3,0)),V3(s,s*(.7+srnd()*.6),s));
-    tIM.setMatrixAt(ti,_m4);const tv=srnd(),tl=srnd();cc.setRGB(.85+tv*.25,1.25+tl*.3,.95+tv*.3);tIM.setColorAt(ti++,cc)}
+    tIM.setMatrixAt(ti,_m4);const tv=srnd(),tl=srnd();cc.setRGB(.66+tv*.2,.9+tl*.22,.8+tv*.25);tIM.setColorAt(ti++,cc)}
   tIM.count=ti;tIM.userData.full=ti;scene.add(tIM);window.__tufts=tIM;
   {const pos=[],col=[],r=rngS(991),base=g.material.color,c=new THREE.Color();
     for(let i=0;i<330;i++){const far=i>=190,x=far?(r()-.5)*230:(r()-.5)*46,z=far?(r()-.5)*230:-21+r()*38,R0=far?4+r()*7:1.2+r()*2.6,n=5+Math.floor(r()*3),k=.8+r()*.42;if(!far&&bad(x,z))continue;
