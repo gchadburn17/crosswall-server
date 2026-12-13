@@ -206,6 +206,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .sub{color:var(--dim);margin:0 0 22px;max-width:640px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.optgrid{display:grid;grid-template-columns:repeat(2,max-content);gap:0 34px;align-items:start}
+@media (max-width:980px){.optgrid{grid-template-columns:1fr}}
 .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .armhd{display:flex;gap:22px;align-items:center;margin:4px 0 16px;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
 .armhd .lvl{flex:1}.armhd .lvl b{font:700 20px/1 var(--hf);letter-spacing:2px;color:var(--acc)}
@@ -4957,15 +4959,17 @@ function renderPane(){acctChip();const p=$('pane');p.innerHTML='';const w=el('di
   if(TAB==='play'){w.append(el('h1','h1','Breach the house'),el('p','sub','Your squad attacks a two-floor house held by AI defenders. Scout with a drone, blow through walls, and plant the defuser in the objective room.'));
     const g=el('div','grid2');[['assault','ASSAULT','Attack the house against AI defenders. Drone prep phase, 3-minute rounds.'],['training','TRAINING','Empty house, no time limit, unlimited gadgets. Practise breaching and test the physics.']].forEach(([k,t,d])=>{
       const c=el('button','card sel mode'+(SET.mode===k?' on':''));c.append(el('h3',null,t),el('p',null,d));c.onclick=()=>{SET.mode=k;saveSet();SFX.ui();renderPane()};g.append(c)});w.append(g);
-    if(SET.mode==='assault'){w.append(el('div','label','DIFFICULTY'),seg(DIFF.map((d,i)=>[i,d.n]),SET.diff,v=>{SET.diff=v;saveSet()}));
-      w.append(el('div','label','DEFENDERS'),seg([[3,'3'],[4,'4'],[5,'5'],[6,'6']],SET.defenders,v=>{SET.defenders=v;saveSet()}));
-      w.append(el('div','label','MATCH LENGTH'),seg([[3,'BEST OF 3'],[5,'BEST OF 5'],[7,'BEST OF 7']],SET.rounds,v=>{SET.rounds=v;saveSet()}));
-      w.append(el('div','label','POWER OUTAGES'),seg([[true,'RARE'],[false,'OFF']],SET.outage!==false,v=>{SET.outage=v;saveSet()}))}
-    w.append(el('div','label','TIME OF DAY'),seg([['day','DAY'],['night','NIGHT'],['rand','RANDOM']],SET.tod||'day',v=>{SET.tod=v;saveSet()}));
-    const sq=el('p','note',`Squad: ${OPS[SET.op].name} (you)`+SET.party.filter(Boolean).map(m=>' · '+OPS[m.op].name+' (AI)').join(''));w.append(sq);
+    /* the match options sit two to a row, so START MATCH is on screen without scrolling on a small laptop */
+    const og=el('div','optgrid'),opt=(lab,s)=>{const d=el('div');d.append(el('div','label',lab),s);og.append(d)};w.append(og);
+    if(SET.mode==='assault'){opt('DIFFICULTY',seg(DIFF.map((d,i)=>[i,d.n]),SET.diff,v=>{SET.diff=v;saveSet()}));
+      opt('DEFENDERS',seg([[3,'3'],[4,'4'],[5,'5'],[6,'6']],SET.defenders,v=>{SET.defenders=v;saveSet()}));
+      opt('MATCH LENGTH',seg([[3,'BEST OF 3'],[5,'BEST OF 5'],[7,'BEST OF 7']],SET.rounds,v=>{SET.rounds=v;saveSet()}));
+      opt('POWER OUTAGES',seg([[true,'RARE'],[false,'OFF']],SET.outage!==false,v=>{SET.outage=v;saveSet()}))}
+    opt('TIME OF DAY',seg([['day','DAY'],['night','NIGHT'],['rand','RANDOM']],SET.tod||'day',v=>{SET.tod=v;saveSet()}));
+    const sq=el('p','note',`Squad: ${OPS[SET.op].name} (you)`+partyOps().map(k=>' · '+OPS[k].name+' (AI)').join(''));w.append(sq);
     const st=el('button','start','START MATCH');st.onclick=()=>{SFX.ui();initAudio();startMatch();if(SET.mode!=='assault')play()};w.append(st)}
   else if(TAB==='mp'){mpPane(w)}
-  else if(TAB==='party'){w.append(el('h1','h1','Party'),el('p','sub','A full five-person squad, like the real thing. Empty slots can be filled with AI squadmates who follow your path, fight alongside you and push on if you go down.'));
+  else if(TAB==='party'){partyOps();w.append(el('h1','h1','Party'),el('p','sub','A full five-person squad, like the real thing. Empty slots can be filled with AI squadmates who follow your path, fight alongside you and push on if you go down.'));
     const s=el('div','slots');const me=el('div','card slot');me.append(el('span','tag you','YOU · LEADER'));const nm=el('input');nm.value=SET.name;nm.maxLength=16;nm.setAttribute('aria-label','Your name');nm.oninput=()=>{SET.name=nm.value.trim()||'You';saveSet()};
     const mi=el('div','who');mi.innerHTML=opIcon(SET.op,'pi');mi.append(OPS[SET.op].name);me.append(nm,mi,el('p','note',OPS[SET.op].role));const r0=el('div','row');const rd=el('div','ready','READY');r0.append(rd);me.append(r0);s.append(me);
     SET.party.forEach((m,i)=>{if(!m){const e=el('button','card slot empty','+ ADD AI SQUADMATE');e.onclick=()=>{const free=OP_KEYS.find(k=>k!==SET.op&&!SET.party.some(x=>x&&x.op===k))||'slate';SET.party[i]={bot:true,op:free};saveSet();SFX.ui();renderPane()};s.append(e);return}
@@ -4978,7 +4982,7 @@ function renderPane(){acctChip();const p=$('pane');p.innerHTML='';const w=el('di
     const GN={charge:'BREACH CHARGE',cutter:'THERMAL CUTTER',drone:'SECOND DRONE',flash:'STUN GRENADE',emp:'EMP GRENADE',pulse:'HEARTBEAT TRACKER',impact:'IMPACT GRENADE',call:'SCAM CALL',conc:'CONCUSSION MINE',launch:'BREACHING LAUNCHER',hammer:'SLEDGEHAMMER',smokes:'SMOKE GRENADE',stim:'STIM SHOT',
       snare:'SNARE TRAP',panel:'ARMORED PANEL',silent:'SILENT STEP',eye:'BULLETPROOF CAMERA',shock:'SHOCK BOX',jammer:'SIGNAL JAMMER',gas:'GAS CANISTER',trip:'TRIPWIRE CHARGE',none:'DOUBLE SECONDARY KIT',plates:'ARMOUR PLATES',ads:'INTERCEPTOR',scan:'ELECTRONICS SCAN',zap:'DISRUPTOR DART',rush:'ADRENALINE SHOT',power:'POWER CUT',gel:'SLOWING GEL',alarm:'PROXIMITY ALARM',nitro:'REMOTE CHARGE',motion:'MOTION SWEEP',key:'BREACHING SHOTGUN',cluster:'CLUSTER CHARGE',daze:'STUN MINE',ram:'SHOULDER CHARGE',medbox:'AID STATION'};
     const side=atk=>{const keys=atk?OP_KEYS:DOP_KEYS,T=atk?OPS:DOPS,cur=()=>atk?SET.op:SET.dop,wrap=el('div','opwrap'),det=el('div','opdet'),tiles=el('div','optiles');let shown=null;
-      const show=k=>{if(k===shown||!T[k])return;shown=k;const o=T[k];det.style.setProperty('--oc',o.color);det.innerHTML='';const top=el('div','top'),pt=el('div','pt'),pi=el('div');pt.append(pi);portraitInto(pi,k,atk);
+      const show=k=>{if(k===shown||!T[k])return;shown=k;const o=T[k];det.style.setProperty('--oc',o.color);det.innerHTML='';const top=el('div','top'),pt=el('div','pt'),pi=el('div');pt.append(pi);portraitInto(pi,k,atk,true);   /* the big picture jumps the queue: it is the one being looked at */
         const hd=el('div');hd.append(el('div','role',o.role),el('h2',null,o.name));const pip=(lab,n)=>{const p=el('div','pips');p.append(lab+' ');for(let i=0;i<3;i++)p.append(el('i',i<n?'f':''));hd.append(p)};pip('ARMOUR',o.armor);pip('SPEED',4-o.armor);top.append(pt,hd);
         const kit=el('div','kit'),row=(a,b)=>kit.append(el('span',null,a),el('b',null,b));
         row('GADGET',(GN[o.gadget]||String(o.gadget).toUpperCase())+(o.count>1?' ×'+o.count:''));row('PRIMARY',opGuns(k).map(g=>GUNS[g].short).join(' · '));row('SIDEARM',(GUNS[o.secondary||'pistol']||GUNS.pistol).short);
@@ -5779,7 +5783,7 @@ function interLineup(box,atk,on){const me=on?NETG.me:'me';let list;
   const myLv=lvlOf(SET.xp||0).lvl;
   if(on)list=(NETG.ready||[]).map(x=>{const mine=x.id===me;return {name:x.name,op:mine?(atk?SET.op:SET.dop):x.op,ready:mine?INTER.done:x.ready,badge:mine?SET.badge:x.badge,admin:x.admin||(mine&&SET.admin),me:mine,lvl:mine?myLv:x.lvl}});
   else{list=[{name:SET.name||'You',op:atk?SET.op:SET.dop,ready:true,badge:SET.badge,admin:SET.admin,me:true,lvl:myLv}];
-    if(atk)(SET.party||[]).filter(Boolean).slice(0,4).forEach(m=>{const k=OPS[m.op]?m.op:'slate';list.push({name:'AI SQUAD',op:k,ready:true})});
+    if(atk)partyOps().forEach(k=>list.push({name:'AI SQUAD',op:k,ready:true}));
     else for(let i=0;i<Math.min(4,(SET.defenders||5)-1);i++)list.push({name:'AI DEFENDER',op:null,ready:true})}
   if(!list.some(x=>x.me))list.unshift({name:SET.name||'You',op:atk?SET.op:SET.dop,ready:INTER.done,badge:SET.badge,admin:SET.admin,me:true});
   const row=el('div','lineup');row.style.setProperty('--n',Math.max(5,list.length));
@@ -5969,6 +5973,8 @@ function updReinVM(dt){const R0=REINVM;if(!R0.g)R0.g=reinVMBuild();const g=R0.g,
 
 /* ---------- party: groundwork for online play (works once the game runs from the POLYSIEGE server) */
 const PARTY={code:null,ws:null,online:false,members:[],status:'offline',public:false,list:[],listT:null};
+/* the AI squad's operators with doubles sorted out the way the match does it: nobody shares an operator with you or with each other */
+function partyOps(){const used=new Set([SET.op]);return (SET.party||[]).filter(Boolean).slice(0,4).map(m=>{let op=OPS[m.op]?m.op:'slate';if(used.has(op)){const free=OP_KEYS.find(k=>!used.has(k));if(free)op=free}used.add(op);m.op=op;return op})}
 function partyCode(){if(!SET.partyCode){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';SET.partyCode=Array.from({length:6},()=>a[Math.floor(Math.random()*a.length)]).join('');saveSet()}return SET.partyCode}
 /* where GO ONLINE connects: the server the page was loaded from, or (when the game is opened as a plain file) the cloud server */
 const CW_SERVER='crosswall-server-nn4i.onrender.com';   // the cloud server's address, e.g. 'crosswall.onrender.com'
@@ -6292,7 +6298,7 @@ function gunInto(div,k){const u=SHOTS['gun:'+k];if(u){div.style.backgroundImage=
 function gqNext(){const j=GQ.shift();if(!j){GQrun=false;return}const u=gunShot(j[1]);if(u)j[0].style.backgroundImage='url('+u+')';setTimeout(gqNext,40)}
 /* operator portraits for the team line-up: the soldier of that side with the operator's colour on the shoulder patches and as rim light */
 const PQ=[];let PQrun=false;
-function portraitInto(div,op,atk){const team=op?(DOPS[op]?'def':'atk'):(atk?'atk':'def'),sk=op&&(op===SET.op||op===SET.dop)?mySkin():null,key='p:'+(op||'unk'+team)+(sk?':'+sk:'');if(SHOTS[key]){div.style.backgroundImage='url('+SHOTS[key]+')';return}PQ.push([div,op,team,key,sk]);if(!PQrun){PQrun=true;setTimeout(pqNext,30)}}
+function portraitInto(div,op,atk,first){const team=op?(DOPS[op]?'def':'atk'):(atk?'atk':'def'),sk=op&&(op===SET.op||op===SET.dop)?mySkin():null,key='p:'+(op||'unk'+team)+(sk?':'+sk:'');if(SHOTS[key]){div.style.backgroundImage='url('+SHOTS[key]+')';return}PQ[first?'unshift':'push']([div,op,team,key,sk]);if(!PQrun){PQrun=true;setTimeout(pqNext,30)}}
 function pqNext(){const j=PQ.shift();if(!j){PQrun=false;return}const [div,op,team,key,sk]=j,o=op&&(OPS[op]||DOPS[op]);const u=soldierShot(key,{team,op,skin:sk,w:300,h:400,rim:o?o.color:'#5a6672',rimI:2.6});if(u)div.style.backgroundImage='url('+u+')';setTimeout(pqNext,40)}
 /* ---------- badges: earned with kills in online matches, worn on the team line-up and in lobbies */
 const BADGES=[['bronze','BRONZE',10],['silver','SILVER',50],['gold','GOLD',150],['plat','PLATINUM',300],['diamond','DIAMOND',600],['champ','CHAMPION',1000],['sgt','SERGEANT',2000]];
