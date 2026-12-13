@@ -1625,7 +1625,7 @@ function trunkGeo(limbs){const L=[],seg=limbs?10:6,add=(g,y,q)=>L.push([g,new TH
 const MT={
   wood:tri(std({map:TX.wood,roughness:.62}),.9),woodDark:tri(std({map:TX.wood,color:0x7a5a42,roughness:.55}),.9),woodLight:tri(std({map:TX.wood,color:0xf0dcc0,roughness:.6}),.9),
   white:std({color:0xf1efe9,roughness:.55}),cabinet:std({color:0xe6e1d6,roughness:.45}),sage:std({color:0x7f9481,roughness:.5}),navy:std({color:0x2e3a4c,roughness:.5}),
-  counter:tri(std({map:TX.concrete,color:0x5a5c60,roughness:.28,metalness:.05,dk:'stone'}),1.4),steel:std({color:0xc3c7cb,metalness:.85,roughness:.32}),
+  counter:tri(std({map:TX.concrete,color:0x5a5c60,roughness:.28,metalness:.05,dk:'stone',shine:[60,.25]}),1.4),steel:std({color:0xc3c7cb,metalness:.85,roughness:.32}),
   black:std({color:0x1a1b1d,roughness:.45}),groove:std({color:0x9b968c,roughness:.7}),chrome:std({color:0xdddddd,metalness:1,roughness:.18}),
   fabBlue:tri(std({map:TX.cloth,color:0x5b7189,roughness:1}),3),fabGrey:tri(std({map:TX.cloth,color:0x8b877f,roughness:1}),3),fabGreen:tri(std({map:TX.cloth,color:0x66755a,roughness:1}),3),
   fabRed:tri(std({map:TX.cloth,color:0x8e463a,roughness:1}),3),fabMustard:tri(std({map:TX.cloth,color:0xb88a3a,roughness:1}),3),leather:std({color:0x5c3b27,roughness:.45,dk:'leather'}),
@@ -1638,7 +1638,7 @@ const MT={
   shade:new THREE.MeshStandardMaterial({color:0xf3e8d0,emissive:0xffd59a,emissiveIntensity:.45,roughness:.9,side:THREE.DoubleSide}),
   bulb:new THREE.MeshBasicMaterial({color:0xfff1d6}),
   carpet:tri(std({map:TX.carpet,roughness:1}),.6),rug1:std({map:TX.rug1,roughness:1}),rug2:std({map:TX.rug2,roughness:1}),
-  floor:tri(std({map:TX.floor,roughness:.55}),.28),tile:tri(std({map:TX.tile2,roughness:.3}),.9),btile:tri(std({map:TX.btile,roughness:.25}),.8),
+  floor:tri(std({map:TX.floor,roughness:.55,shine:[30,.12]}),.28),tile:tri(std({map:TX.tile2,roughness:.3,shine:[46,.2]}),.9),btile:tri(std({map:TX.btile,roughness:.25,shine:[46,.2]}),.8),   // (varnished boards and glazed tile catch the lamps)
   ceil:std({color:0xefede8,roughness:.95,dk:'ceil'}),trim:std({color:0xf3f1ec,roughness:.5}),shutter:std({color:0x31463c,roughness:.6,dk:'wood',dr:1}),door:std({color:0x7a2f2a,roughness:.4,dk:'wood',dr:1}),
   siding:worldUV(std({map:TX.siding2,roughness:.8}),.42),sidingY:worldUV(std({map:TX.sidingY,roughness:.8,side:THREE.DoubleSide}),.42),brick:tri(std({map:TX.brick,roughness:.9}),.35),shingle:tri(std({map:TX.shingle,roughness:.85}),.32),
   concrete:tri(std({map:TX.walkway,roughness:.92}),.45),asphalt:tri(std({map:TX.asphalt,color:0x8a8a8a,roughness:.95}),.12),curb:tri(std({map:TX.concrete,color:0xc8c6c0,roughness:.9}),.5),
@@ -4995,7 +4995,7 @@ function updPower(dt){
   const noSh=!gfx().shadow,sunB=NIGHT?SKYC.night.sunI:SKYC.day.sunI;sun.intensity=noSh?damp(sun.intensity,sunB*(ins?.1:1),6,dt):sunB;
   HEMI.intensity=damp(HEMI.intensity,(HEMI.userData.base||.5)*(ins?(NIGHT?.35+.65*POWER.k:.78+.22*POWER.k)*(noSh?2.1:1):1),noSh?6:3,dt);
   {const C=NIGHT?SKYC.night:SKYC.day,inD=ins&&!NIGHT,k=1-Math.exp(-3*dt);HEMI.color.lerp(inD?HIN.hs:C.hs,k);HEMI.groundColor.lerp(inD?HIN.hg:C.hg,k)}
-  const ex=NIGHT?(DRONE.active?1.8:ins?(POWER.state===2?1.05:1.1):1.3):ins?1.2:1.05;EXPO=damp(EXPO,ex,DRONE.active?8:1.6,dt);R.toneMappingExposure=EXPO;
+  const ex=NIGHT?(DRONE.active?1.8:ins?(POWER.state===2?1.05:1.1):1.3):ins?1.12:1.05;EXPO=damp(EXPO,ex,DRONE.active?8:1.6,dt);R.toneMappingExposure=EXPO;
   if(FL){const on=FLon&&P.alive&&!P.downed&&!DRONE.active&&PHASE!=='menu';FL.intensity=damp(FL.intensity,on?1.7:0,16,dt);
     cam.getWorldDirection(_fd);FL.position.copy(cam.position).addScaledVector(_fd,.25);FL.position.y-=.12;FL.target.position.copy(cam.position).addScaledVector(_fd,10)}
   for(const a of ACTORS){const want=NIGHT&&a.alive&&(a.remote?!!a.fl:a.team==='atk'&&PHASE==='action');if(want&&!a.flG)a.flG=mkActorLight(a);if(a.flG){a.flG.visible=want;a.flG.children[1].visible=!(a.stun>0)}}
