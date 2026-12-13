@@ -629,7 +629,7 @@ try{const t=document.createElement('canvas');if(!(t.getContext('webgl2')||t.getC
 
 /* ---------- config ---------- */
 const CFG={
-  walk:2.65,sprint:4.8,crouch:1.35,prone:.55,adsMul:.6,jumpV:4.2,gravity:19,accel:5.2,decel:6.8,airAccel:1.1,
+  walk:2.65,sprint:4.8,crouch:1.35,prone:.55,adsMul:.85,jumpV:4.2,gravity:19,accel:5.2,decel:6.8,airAccel:1.1,
   standH:1.78,crouchH:1.2,proneH:.55,eyeStand:1.64,eyeCrouch:1.08,eyeProne:.4,radius:.32,
   leanAngle:12*Math.PI/180,leanOffset:.35,stepUp:.42,
   prep:45,action:180,secure:10,
@@ -1921,6 +1921,7 @@ function buildMap(){
   const pa=.5,ta=Math.tan(pa),eave=7.75,ridgeY=6.0+eave*ta,sl=eave/Math.cos(pa)+.25;
   [-1,1].forEach(s=>{S.box(21.6,.18,sl,MT.shingle,0,6.0+eave/2*ta+.1,s*eave/2,[s*pa,0,0]);S.box(21.6,.22,.05,MT.trim,0,5.97,s*(eave+.02));S.cyl(.07,21.6,MT.gutter,0,5.9,s*(eave+.09),[0,0,Math.PI/2],8)});
   S.box(21.8,.14,.34,MT.shingle,0,ridgeY+.12,0);
+  [-1,1].forEach(s=>{S.box(20.32,.4,.16,MT.sidingY,0,6.2,s*7.1);S.box(21.6,.04,.6,MT.trim,0,6.0,s*7.47)});   /* the wall runs up into the roof, and a soffit board closes the eave from wall to fascia */
   const gs=new THREE.Shape();gs.moveTo(-7.2,0);gs.lineTo(7.2,0);gs.lineTo(7.2,(eave-7.2)*ta);gs.lineTo(0,eave*ta);gs.lineTo(-7.2,(eave-7.2)*ta);gs.closePath();
   [-1,1].forEach(s=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(gs),MT.sidingY);m.position.set(s*10.08,6.0,0);m.rotation.y=s*Math.PI/2;m.castShadow=true;scene.add(m);
     const m2=m.clone();m2.position.x=s*10.06;m2.rotation.y=-s*Math.PI/2;m2.material=MT.ceil;scene.add(m2)});
@@ -2286,6 +2287,7 @@ function pickSite(i){if(i==null&&window.__siteForce!=null)i=window.__siteForce;c
 function wingRoof(S,x0,x1,z0,z1,gx){const zc=(z0+z1)/2,hw=(z1-z0)/2,e=hw+.4,pa=.5,ta=Math.tan(pa),sl=e/Math.cos(pa)+.25,W=x1-x0,xc=(x0+x1)/2;
   [-1,1].forEach(s=>{S.box(W,.18,sl,MT.shingle,xc,6.0+e/2*ta+.1,zc+s*e/2,[s*pa,0,0]);S.box(W,.22,.05,MT.trim,xc,5.97,zc+s*(e+.02));S.cyl(.07,W,MT.gutter,xc,5.9,zc+s*(e+.09),[0,0,Math.PI/2],8)});
   S.box(W+.2,.14,.34,MT.shingle,xc,6.0+e*ta+.12,zc);
+  [-1,1].forEach(s=>{S.box(W,.4,.16,MT.sidingY,xc,6.2,zc+s*hw);S.box(W,.04,.37,MT.trim,xc,6.0,zc+s*(hw+.245))});
   const gs=new THREE.Shape();gs.moveTo(-hw,0);gs.lineTo(hw,0);gs.lineTo(hw,(e-hw)*ta+.08);gs.lineTo(0,e*ta+.08);gs.lineTo(-hw,(e-hw)*ta+.08);gs.closePath();
   S.add(new THREE.ShapeGeometry(gs),MT.sidingY,gx,6.0,zc,[0,(gx>xc?1:-1)*Math.PI/2,0],1,1,1)}
 function buildWingShell(){const S=STATIC;
@@ -3159,10 +3161,10 @@ function move(dt){
   G.sprintK=damp(G.sprintK,sprint&&P.onGround?1:0,sprint?7.5:11,dt);if(sprint)G.sprintLock=.2;else G.sprintLock=Math.max(0,G.sprintLock-dt);
   const op=myOp(),spdMul=(op.speed||1)*(G.w?G.w.move:1);
   const base=P.stance===2?CFG.prone:P.stance===1?CFG.crouch:sprint?CFG.sprint:CFG.walk;
-  const speed=(P.downed?.42:base*spdMul*(1-hurtSlow()))*(P.inWire?.33:1)*(P.gel>0?.45:1)*(RUSH.t>0?1.2:1)   /* badly hurt: a bit slower */*lerp(1,CFG.adsMul,G.ads)*(f<0?.82:f===0&&s?.9:1);
+  const speed=(P.downed?.42:base*spdMul*(1-hurtSlow()))*(P.inWire?.33:1)*(P.gel>0?.45:1)*(RUSH.t>0?1.2:1)   /* badly hurt: a bit slower */*lerp(1,CFG.adsMul,G.ads)*(f<0?.82:f===0&&s?lerp(.9,1,G.ads):1);   /* aiming: a side-step peek is not slowed any further */
   const sin=Math.sin(P.yaw),cos=Math.cos(P.yaw);let wx=(-sin*f+cos*s),wz=(-cos*f-sin*s);const l=Math.hypot(wx,wz)||1;
   wx=wx/l*speed*(f||s?1:0);wz=wz/l*speed*(f||s?1:0);
-  const acc=P.onGround?((f||s)?(sprint?CFG.accel*1.15:CFG.accel):CFG.decel):CFG.airAccel;P.vel.x=damp(P.vel.x,wx,acc,dt);P.vel.z=damp(P.vel.z,wz,acc,dt);if(RAM.t>0)ramStep(dt);
+  const acc=P.onGround?((f||s)?(sprint?CFG.accel*1.15:CFG.accel*(1+.9*G.ads)):CFG.decel*(1+.6*G.ads)):CFG.airAccel;   /* aiming: snappier starts and stops, so a peek is quick */P.vel.x=damp(P.vel.x,wx,acc,dt);P.vel.z=damp(P.vel.z,wz,acc,dt);if(RAM.t>0)ramStep(dt);
   P.vel.y-=CFG.gravity*dt;
   const was=P.onGround,vy=P.vel.y;P.gnd=was;P.onGround=false;
   P.pos.x+=P.vel.x*dt;collideAxis('x');P.pos.z+=P.vel.z*dt;collideAxis('z');if(propBlock()){collideAxis('x');collideAxis('z')}P.frameY=P.pos.y;P.pos.y+=P.vel.y*dt;collideAxis('y');
@@ -3182,7 +3184,7 @@ function move(dt){
   if(keys.ShiftLeft&&keys.KeyW)P.leanTog=0;
   const want=P.leanTog||0;let room=1;
   if(want!==0){const side=V3(Math.cos(P.yaw)*want,0,-Math.sin(P.yaw)*want),o=V3(P.pos.x,P.pos.y+P.eye(),P.pos.z);const h=rayCast(o,side,CFG.leanOffset+.15,true)[0];if(h)room=clamp((h.t-.15)/CFG.leanOffset,0,1)}
-  P.lean=want;P.leanT=damp(P.leanT,want*room,6,dt);
+  P.lean=want;P.leanT=damp(P.leanT,want*room,13,dt);
   indoorK=damp(indoorK,inHouseP(P.pos)?1:0,3,dt);
   return hs}
 
