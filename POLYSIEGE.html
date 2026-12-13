@@ -1282,19 +1282,25 @@ const CM={sidingY:worldUV(std({map:TX.sidingY,roughness:.8}),.42),drywall:worldU
 /* Every wall cell of the house is an instance of ONE mesh: one draw call for all of them. A cell's colour is its own
    (instanceColor); the cells of an outside wall also carry the colour of their outer face (cwSkin: the colour, and which face). */
 const cellMat=std({color:0xffffff,roughness:.92});
-cellMat.onBeforeCompile=sh=>{sh.vertexShader='attribute vec4 cwSkin;attribute vec2 cwLay;\n'+sh.vertexShader.replace('//LPD_LAYER','dLay=cwOut?cwLay.y:cwLay.x;').replace('#include <color_vertex>',`bool cwOut=cwSkin.w>.5&&((cwSkin.w<1.5&&normal.x>.5)||(cwSkin.w>1.5&&cwSkin.w<2.5&&normal.x<-.5)||(cwSkin.w>2.5&&cwSkin.w<3.5&&normal.z>.5)||(cwSkin.w>3.5&&normal.z<-.5));
+cellMat.onBeforeCompile=sh=>{sh.fragmentShader='varying vec2 cwAO;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n  diffuseColor.rgb*=1.-.22*exp(-cwAO.x*6.)-.15*exp(-cwAO.y*6.);');
+  sh.vertexShader='attribute vec4 cwSkin;attribute vec4 cwLay;varying vec2 cwAO;\n'+sh.vertexShader.replace('//LPD_LAYER','dLay=cwOut?cwLay.y:cwLay.x;').replace('#include <color_vertex>',`bool cwOut=cwSkin.w>.5&&((cwSkin.w<1.5&&normal.x>.5)||(cwSkin.w>1.5&&cwSkin.w<2.5&&normal.x<-.5)||(cwSkin.w>2.5&&cwSkin.w<3.5&&normal.z>.5)||(cwSkin.w>3.5&&normal.z<-.5));
 #include <color_vertex>
 #ifdef USE_INSTANCING_COLOR
   if(cwOut)vColor.xyz=cwSkin.rgb;
+#endif
+#ifdef USE_INSTANCING
+  {float cwY=(instanceMatrix*vec4(position,1.)).y;cwAO=cwOut?vec2(9.):vec2(cwY-cwLay.z,cwLay.z+cwLay.w-cwY);}   /* metres above the wall's foot, and below its top */
+#else
+  cwAO=vec2(9.);
 #endif`).replace('#include <project_vertex>',`#include <project_vertex>
 #ifdef USE_INSTANCING
   /* the faces where two cells meet share an edge with the wall's surface and used to win the odd pixel there (white and dark specks
      along the seams): they sit a hair deeper now, so the surface always wins */
   if(abs(normal.y)>.5||(instanceMatrix[0][0]>instanceMatrix[2][2]?abs(normal.x)>.5:abs(normal.z)>.5))gl_Position.z+=3e-4*gl_Position.w;
-#endif`)};cellMat.customProgramCacheKey=()=>'cwcell4';
+#endif`)};cellMat.customProgramCacheKey=()=>'cwcell5';
 function cellMesh(){if(cellMeshes.all)return cellMeshes.all;const max=6400,geo=new THREE.BoxGeometry(1.003,1.003,1.003);   /* room for every cell: past the end, extra cells would draw from outside the buffer */
   const im=new THREE.InstancedMesh(geo,cellMat,max);im.count=0;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;
-  im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3).fill(1),3);im.skin=new THREE.InstancedBufferAttribute(new Float32Array(max*4),4);geo.setAttribute('cwSkin',im.skin);im.lay=new THREE.InstancedBufferAttribute(new Float32Array(max*2),2);geo.setAttribute('cwLay',im.lay);
+  im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3).fill(1),3);im.skin=new THREE.InstancedBufferAttribute(new Float32Array(max*4),4);geo.setAttribute('cwSkin',im.skin);im.lay=new THREE.InstancedBufferAttribute(new Float32Array(max*4),4);geo.setAttribute('cwLay',im.lay);
   scene.add(im);cellMeshes.all=im;return im}
 const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_sc=V3(),_col=new THREE.Color();
 /* wall spec: line along 'x' at z=c or along 'z' at x=c, from a to b; y0/h; type drywall|ext|rein; outside side for exterior; openings */
@@ -1313,7 +1319,7 @@ function buildWall(w){WALLS.push(w);w.cells=[];w.segs=[];
     if((w.open||[]).some(o=>u0>=o.at-o.w/2-1e-6&&u1<=o.at+o.w/2+1e-6&&y0>=w.y0+(o.sill||0)-1e-6&&y1<=w.y0+(o.sill||0)+o.h+1e-6))continue;
     const min=w.axis==='x'?V3(u0,y0,w.c-CFG.wallT/2):V3(w.c-CFG.wallT/2,y0,u0),max=w.axis==='x'?V3(u1,y1,w.c+CFG.wallT/2):V3(w.c+CFG.wallT/2,y1,u1);
     if(im.count>=im.instanceMatrix.count){console.warn('wall cells full: '+key);continue}
-    const cell={w,i,r,min,max,im,id:im.count,hp:CELLHP[w.type],hpMax:CELLHP[w.type],type:w.type,alive:true,base,attach:[]};im.setColorAt(im.count,base);im.skin.setXYZW(im.count,skC.r,skC.g,skC.b,skF);im.lay.setXY(im.count,inM.userData.dl|0,outer.userData.dl|0);
+    const cell={w,i,r,min,max,im,id:im.count,hp:CELLHP[w.type],hpMax:CELLHP[w.type],type:w.type,alive:true,base,attach:[]};im.setColorAt(im.count,base);im.skin.setXYZW(im.count,skC.r,skC.g,skC.b,skF);im.lay.setXYZW(im.count,inM.userData.dl|0,outer.userData.dl|0,w.y0,w.h);
     const c=min.clone().add(max).multiplyScalar(.5),sz=max.clone().sub(min);
     _m4.compose(c,_q.set(0,0,0,1),_sc.copy(sz));im.setMatrixAt(im.count,_m4);im.count++;
     cell.solid=addSolid(min,max,{kind:'cell',mat:w.type==='rein'?'metal':w.type==='hard'?'concrete':'drywall',ref:cell});
@@ -2394,11 +2400,11 @@ function shp(pts,holes){const s=new THREE.Shape();s.moveTo(pts[0][0],pts[0][1]);
 /* low poly: an outline pushed out to a slab, with at most one flat chamfer round the edge */
 /* rounded edges: a face takes each corner's normal from all the faces meeting there that bend away from it only gently (big
    faces count for more), so a slab's chamfer steps light up as one curve from its side round to its top; sharp corners stay sharp */
-function creaseNormals(g,cosT=.74){const p=g.attributes.position,n=g.attributes.normal,nf=p.count/3,fn=new Float32Array(nf*3),fu=new Float32Array(nf*3),at=new Map(),a=V3(),b=V3(),c=V3();
+function creaseNormals(g,cosT=.74,flatZ=true){const p=g.attributes.position,n=g.attributes.normal,nf=p.count/3,fn=new Float32Array(nf*3),fu=new Float32Array(nf*3),at=new Map(),a=V3(),b=V3(),c=V3();
   for(let f=0;f<nf;f++){a.fromBufferAttribute(p,f*3);b.fromBufferAttribute(p,f*3+1).sub(a);c.fromBufferAttribute(p,f*3+2).sub(a);b.cross(c);const l=b.length()||1;
     fn[f*3]=b.x;fn[f*3+1]=b.y;fn[f*3+2]=b.z;fu[f*3]=b.x/l;fu[f*3+1]=b.y/l;fu[f*3+2]=b.z/l;
     for(let k=0;k<3;k++){const i=f*3+k,key=Math.round(p.getX(i)*2e4)+'_'+Math.round(p.getY(i)*2e4)+'_'+Math.round(p.getZ(i)*2e4);let l2=at.get(key);if(!l2)at.set(key,l2=[]);l2.push(f)}}
-  for(const fs of at.values())for(const f of fs){let x=0,y=0,z=0;const ux=fu[f*3],uy=fu[f*3+1],uz=fu[f*3+2];if(Math.abs(uz)>.999)continue;   // the slab's two flat sides keep their own normal
+  for(const fs of at.values())for(const f of fs){let x=0,y=0,z=0;const ux=fu[f*3],uy=fu[f*3+1],uz=fu[f*3+2];if(flatZ&&Math.abs(uz)>.999)continue;   // the slab's two flat sides keep their own normal
     for(const q of fs)if(ux*fu[q*3]+uy*fu[q*3+1]+uz*fu[q*3+2]>cosT){x+=fn[q*3];y+=fn[q*3+1];z+=fn[q*3+2]}
     const l=Math.hypot(x,y,z)||1;for(let k=0;k<3;k++){const i=f*3+k;if(at.get(Math.round(p.getX(i)*2e4)+'_'+Math.round(p.getY(i)*2e4)+'_'+Math.round(p.getZ(i)*2e4))===fs)n.setXYZ(i,x/l,y/l,z/l)}}
   n.needsUpdate=true;return g}
@@ -3355,10 +3361,10 @@ function thermalPass(showVM){const w=G.w;if(!showVM||!w||!w.thermal||THERM.k<.04
       R.render(r,cam)}}
   finally{for(let i=0;i<sw.length;i+=2)sw[i].material=sw[i+1];for(const o of hid)o.visible=true;R.setScissor(_thS);R.setScissorTest(st)}}
 function teamMats0(team){const F=o=>{const m=hm(o);THERM.mats.push(m);return m};return team==='def'
-  ?{suit:F({color:0x2e3845,roughness:.86}),pant:F({color:0x232b36,roughness:.9}),vest:F({color:0x15181c,roughness:.8}),helm:F({color:0x1b1f24,roughness:.55,metalness:.25,dk:'grain'}),skin:F({color:0xb08a6e,roughness:.8,dk:'none'}),
-    band:F({color:0xaa1c1c,emissive:0x550000,roughness:.6}),boot:F({color:0x0f1113,roughness:.9,dk:'leather'}),gun:F({color:0x202328,metalness:.5,roughness:.5}),visor:F({color:0x2a3038,metalness:.85,roughness:.16,side:THREE.DoubleSide})}
+  ?{suit:F({color:0x2e3845,roughness:.86}),pant:F({color:0x232b36,roughness:.9}),vest:F({color:0x252a31,roughness:.8}),helm:F({color:0x2a3038,roughness:.55,metalness:.25,dk:'grain'}),skin:F({color:0xb08a6e,roughness:.8,dk:'none'}),
+    band:F({color:0xaa1c1c,emissive:0x550000,roughness:.6}),boot:F({color:0x1d1f23,roughness:.9,dk:'leather'}),gun:F({color:0x202328,metalness:.5,roughness:.5}),visor:F({color:0x2a3038,metalness:.85,roughness:.16,side:THREE.DoubleSide})}
   :{suit:F({color:0x7c7556,roughness:.88}),pant:F({color:0x686347,roughness:.9}),vest:F({color:0x4a4531,roughness:.85}),helm:F({color:0x5d5a40,roughness:.6,metalness:.2,dk:'grain'}),skin:F({color:0xa27c62,roughness:.8,dk:'none'}),
-    band:F({color:0x1f6fd6,emissive:0x0a2a66,roughness:.6}),boot:F({color:0x1c1a17,roughness:.9,dk:'leather'}),gun:F({color:0x24262a,metalness:.5,roughness:.5}),visor:F({color:0xd2d7dd,metalness:.9,roughness:.2,side:THREE.DoubleSide})}}
+    band:F({color:0x1f6fd6,emissive:0x0a2a66,roughness:.6}),boot:F({color:0x282521,roughness:.9,dk:'leather'}),gun:F({color:0x24262a,metalness:.5,roughness:.5}),visor:F({color:0xd2d7dd,metalness:.9,roughness:.2,side:THREE.DoubleSide})}}
 /* limbs are pivots at the joint with the mesh hanging off it, so the same pieces can become a ragdoll */
 /* ---------- soldier model: tapered limbs, plate carrier with pouches, helmet with rails, headset and NVG mount,
    gloves, pads and boots. Pieces that share a joint and a material are merged once per team (few draw calls). */
@@ -3421,7 +3427,7 @@ const hSeg=(k,r,ws,hs,p0,pl,t0,tl)=>HGEO['s'+k]||(HGEO['s'+k]=new THREE.SphereGe
 const pLoft=(key,rings,n=8,rot=Math.PI/8)=>{if(HGEO[key])return HGEO[key];const pos=[],up=[],R=rings.map(([y,rx,rz,cx=0,cz=0,w=0])=>{const a=[];for(let i=0;i<n;i++){const t=rot+i/n*TAU;a.push([cx+Math.sin(t)*rx,y,cz+Math.cos(t)*rz,w])}return a});
   const tri=(a,b,c)=>{for(const v of [a,b,c]){pos.push(v[0],v[1],v[2]);up.push(v[3])}},cap=(ring,top)=>{const c=[0,ring[0][1],0,ring[0][3]];for(const v of ring){c[0]+=v[0]/n;c[2]+=v[2]/n}for(let i=0;i<n;i++){const a=ring[i],b=ring[(i+1)%n];top?tri(c,a,b):tri(c,b,a)}};
   for(let k=0;k<R.length-1;k++)for(let i=0;i<n;i++){const a=R[k][i],b=R[k][(i+1)%n],c=R[k+1][i],d=R[k+1][(i+1)%n];tri(a,b,d);tri(a,d,c)}cap(R[0],false);cap(R[R.length-1],true);
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('skinUp',new THREE.Float32BufferAttribute(up,1));g.computeVertexNormals();return HGEO[key]=g};
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('skinUp',new THREE.Float32BufferAttribute(up,1));g.computeVertexNormals();creaseNormals(g,.42,false);return HGEO[key]=g};   /* lit as a round limb: only the end caps keep a hard edge */
 /* a slab that narrows toward its front (+z) face: plates, pouches, pads */
 const pTap=(w,h,d,kx=.82,ky=kx)=>{const key='pt'+[w,h,d,kx,ky].join('_');if(HGEO[key])return HGEO[key];const x=w/2,y=h/2,z=d/2,b=[[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z]],f=[[-x*kx,-y*ky,z],[x*kx,-y*ky,z],[x*kx,y*ky,z],[-x*kx,y*ky,z]],pos=[];
   const q=(a,c,e,h2)=>{for(const v of [a,c,e,a,e,h2])pos.push(v[0],v[1],v[2])};q(f[0],f[1],f[2],f[3]);q(b[1],b[0],b[3],b[2]);q(b[1],b[2],f[2],f[1]);q(b[0],f[0],f[3],b[3]);q(b[3],f[3],f[2],b[2]);q(b[0],b[1],f[1],f[0]);
@@ -4962,6 +4968,9 @@ function mkActorLight(a){if(!_flS){const c=document.createElement('canvas');c.wi
     _flS=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),color:0xfff1d8,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false});
     _flB=new THREE.MeshBasicMaterial({vertexColors:true,color:0x3c3830,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,fog:false})}
   const g=new THREE.Group();g.position.set(0,.03,.34);const s=new THREE.Sprite(_flS);s.scale.set(.45,.45,1);const b=new THREE.Mesh(FLBEAM,_flB);b.frustumCulled=false;g.add(s,b);a.body.gun.add(g);return g}
+const BLOB=(()=>{const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);const m=new THREE.MeshBasicMaterial({map:TX.radial,color:0x000000,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  const im=new THREE.InstancedMesh(g,m,24);im.count=0;im.frustumCulled=false;im.renderOrder=1;scene.add(im);return im})();
+function updBlobs(){let n=0;for(const a of ACTORS){if(!a.alive||!a.root.visible||n>=24)continue;const s=1.05+.3*(a.crouch||0);_m4.compose(_bv.set(a.pos.x,a.pos.y+.015,a.pos.z),_q.set(0,0,0,1),_sc.set(s,1,s));BLOB.setMatrixAt(n++,_m4)}BLOB.count=n;BLOB.instanceMatrix.needsUpdate=true}
 function updPower(dt){
   if(POWER.state===0&&POWER.at>0&&PHASE==='action'&&MODE==='assault'&&!roundOver&&CFG.action-phaseT>=POWER.at)powerOut();
   if(POWER.state===1||POWER.state===3){POWER.t-=dt;POWER.fl-=dt;
@@ -5566,7 +5575,7 @@ function tick(dt){updListener();sbTick(dt);bloodTrail(dt);WIND.value=time;updFan
   for(let i=GAD.nades.length-1;i>=0;i--){const n=GAD.nades[i];
     if(n.team==='atk'&&n.kind!=='gascan'){const ag=adsAt(n.b.position);if(ag){adsZap(ag,n);GAD.nades.splice(i,1);PW.removeBody(n.b);scene.remove(n.m);continue}}
     n.t-=dt;if(n.t<=0){GAD.nades.splice(i,1);PW.removeBody(n.b);scene.remove(n.m);const np=V3(n.b.position.x,n.b.position.y,n.b.position.z);if(n.kind==='emp')empGo(np);else if(n.kind==='breach'){if(!n.remote)explode(np,null,{wall:1.15,r:2.4,dmg:60,by:{team:PSIDE,who:'me'}})}else if(n.kind==='conc'){if(!n.remote)concArm(np)}else if(n.kind==='impact'){if(!n.remote)explode(np,null,{wall:.7,r:2.2,dmg:95,by:{team:PSIDE,who:'me'}})}else if(n.kind==='frag'){if(!n.remote)explode(np,null,{wall:.3,r:5,dmg:150,by:{team:PSIDE,who:'me'}})}   /* another player's grenade: their game does the damage and sends the blast */else if(n.kind==='puck'){if(!n.remote)explode(np,null,{wall:.25,r:3.4,dmg:95,by:{team:PSIDE,who:'me'}})}else if(n.kind==='zap')zapGo(np,n.remote);else if(n.kind==='smoke')smokeGo(np);else flashGo(np)}}
-  if(physAwake())PW.step(1/60,dt,2);syncPhys();updToys(dt);updRagdolls(dt);updRound(dt);updDefuser(dt);updDG(dt);updPower(dt);updFxLights(dt);
+  if(physAwake())PW.step(1/60,dt,2);syncPhys();updToys(dt);updRagdolls(dt);updRound(dt);updDefuser(dt);updDG(dt);updPower(dt);updBlobs();updFxLights(dt);
   // particles / tracers
   updParts(dt);
   updTracers(dt);
