@@ -625,13 +625,18 @@ const _PBR={roughness:1,metalness:1,roughnessMap:1,metalnessMap:1,envMapIntensit
 const TEXAVG=new Map();   // canvas -> the average colour of a surface texture (it is drawn as that one colour)
 function texAvg(img){let a=TEXAVG.get(img);if(a)return a;const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.drawImage(img,0,0,8,8);const d=g.getImageData(0,0,8,8).data;let r=0,gg=0,b=0;
   for(let i=0;i<d.length;i+=4){r+=Math.pow(d[i]/255,2.2);gg+=Math.pow(d[i+1]/255,2.2);b+=Math.pow(d[i+2]/255,2.2)}const n=d.length/4;a=[Math.pow(r/n,1/2.2),Math.pow(gg/n,1/2.2),Math.pow(b/n,1/2.2)];TEXAVG.set(img,a);return a}
+/* matte surfaces (nearly everything) skip the highlight maths altogether: it multiplied out to nothing, but it still ran for every light on every pixel */
+THREE.ShaderChunk.lights_phong_pars_fragment=THREE.ShaderChunk.lights_phong_pars_fragment.replace('reflectedLight.directSpecular +=','\n#ifndef LP_MATTE\n\treflectedLight.directSpecular +=').replace('* material.specularStrength;','* material.specularStrength;\n#endif\n');
 class LowPolyMaterial extends THREE.MeshPhongMaterial{constructor(o){super();
     for(const k of ['roughnessMap','metalnessMap','normalMap','bumpMap','envMap','aoMap'])Object.defineProperty(this,k,{get(){return null},set(){},configurable:true});
     this.flatShading=true;this.shininess=0;this.specular.setRGB(0,0,0);this.roughness=1;this.metalness=0;this.envMapIntensity=1;
     if(o){const p={};for(const k in o)if(!_PBR[k]&&o[k]!==undefined)p[k]=o[k];
       if(p.map&&p.map.image&&p.map.image._flat&&!o.keepMap&&!p.transparent&&!p.alphaTest&&!p.emissiveMap){const a=texAvg(p.map.image),c=new THREE.Color(p.color!==undefined?p.color:0xffffff);c.r*=a[0];c.g*=a[1];c.b*=a[2];p.color=c;delete p.map}
       this.setValues(p);if(o.smooth)this.flatShading=false;if(o.roughness!=null)this.roughness=o.roughness;if(o.metalness!=null)this.metalness=o.metalness;this.gloss()}}
-  gloss(){if(this.metalness>=.5){this.shininess=26;this.specular.setScalar(.06+.1*this.metalness)}else{this.shininess=0;this.specular.setRGB(0,0,0)}}
+  get metalness(){return this._metal||0}
+  set metalness(v){this._metal=v;if(this.specular)this.gloss()}   // a skin that turns a part to metal gets its shine (and its shader) with it
+  gloss(){const matte=!(this.metalness>=.5);if(matte){this.shininess=0;this.specular.setRGB(0,0,0)}else{this.shininess=26;this.specular.setScalar(.06+.1*this.metalness)}
+    if(!!(this.defines&&'LP_MATTE' in this.defines)!==matte){this.defines=matte?{LP_MATTE:''}:{};this.needsUpdate=true}}
   copy(s){super.copy(s);if(s.roughness!=null)this.roughness=s.roughness;if(s.metalness!=null){this.metalness=s.metalness;this.gloss()}return this}}
 THREE.MeshStandardMaterial=LowPolyMaterial;
 const R=new THREE.WebGLRenderer({antialias:false,stencil:false,powerPreference:'high-performance'});
@@ -1575,7 +1580,7 @@ function buildMap(){
   /* ---------- ground, street, lot ---------- */
   const lawn=new THREE.Shape();lawn.moveTo(-210,-210);lawn.lineTo(210,-210);lawn.lineTo(210,210);lawn.lineTo(-210,210);lawn.closePath();const hole=new THREE.Path();hole.moveTo(-19,7);hole.lineTo(-10,7);hole.lineTo(-10,-5);hole.lineTo(-19,-5);hole.closePath();lawn.holes.push(hole);
   const lg=new THREE.ShapeGeometry(lawn);{const pa=lg.attributes.position,uv=lg.attributes.uv;for(let i=0;i<pa.count;i++)uv.setXY(i,(pa.getX(i)+210)/420,(pa.getY(i)+210)/420)}
-  const g=new THREE.Mesh(lg,std({map:TX.grass,roughness:.97}));TX.grass.repeat.set(95,95);TX.grass.anisotropy=8;g.rotation.x=-Math.PI/2;g.position.y=-.03;g.receiveShadow=true;scene.add(g);
+  const g=new THREE.Mesh(lg,std({map:TX.grass,roughness:.97}));TX.grass.repeat.set(95,95);TX.grass.anisotropy=8;g.rotation.x=-Math.PI/2;g.position.y=-.03;g.receiveShadow=true;g.renderOrder=50;scene.add(g);   // drawn after the house: indoors the floors have already covered it, so none of it is shaded
   /* the ground, minus the basement footprint under the west wing */
   [[-80,-80,80,-7],[-80,5,80,80],[-80,-7,-19,5],[-10,-7,80,5]].forEach(([x0,z0,x1,z1])=>addSolid(V3(x0,-1,z0),V3(x1,0,z1),{mat:'dirt'}));
   [[-200,-200,200,-7],[-200,5,200,200],[-200,-7,-19,5],[-10,-7,200,5]].forEach(([x0,z0,x1,z1])=>staticBodies.push(physBox(V3(x0,-1,z0),V3(x1,0,z1))));
@@ -1852,7 +1857,7 @@ function buildMap(){
       c.copy(base).multiplyScalar(k);c.g*=1+(r()-.5)*.08;const a0=r()*TAU,P=[];for(let j=0;j<n;j++){const a=a0+j/n*TAU,rr=R0*(.6+r()*.4);P.push([x+Math.cos(a)*rr,z+Math.sin(a)*rr])}
       for(let j=0;j<n;j++){const A=P[j],B=P[(j+1)%n];pos.push(x,0,z,B[0],0,B[1],A[0],0,A[1]);for(let q=0;q<3;q++)col.push(c.r,c.g,c.b)}}
     const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));pg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));const nn=new Float32Array(pos.length);for(let i=1;i<nn.length;i+=3)nn[i]=1;pg.setAttribute('normal',new THREE.BufferAttribute(nn,3));
-    const pm=new THREE.Mesh(pg,new THREE.MeshStandardMaterial({vertexColors:true,smooth:true,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-8}));pm.position.y=-.02;pm.receiveShadow=true;pm.name='lawnPatches';scene.add(pm)}
+    const pm=new THREE.Mesh(pg,new THREE.MeshStandardMaterial({vertexColors:true,smooth:true,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-8}));pm.position.y=-.02;pm.receiveShadow=true;pm.name='lawnPatches';pm.renderOrder=51;scene.add(pm)}
   buildWingRest();buildFans();
   /* ---------- WEST WING wrapping staircase, in the den: up along the den's west wall to a landing against the back wall, then back
      the other way; it arrives upstairs by the loft office door. 1.3 m of clear floor in front of the bottom step ---------- */
@@ -6110,6 +6115,7 @@ void main(){vec3 n=normalize(vP);float h=max(n.y,0.);vec3 c=mix(hor,top,sqrt(h))
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }`}));
+sky.renderOrder=100;   // last of the solid things: only the sky you can actually see is drawn
 /* chunky low-poly clouds: one mesh, carried with the sky */
 {const parts=[],r=rngS(4242);for(let i=0;i<11;i++){const a=r()*TAU,d=190+r()*150,y=85+r()*60,cx=Math.cos(a)*d,cz=Math.sin(a)*d,n=3+Math.floor(r()*3),s0=13+r()*12;
     for(let k=0;k<n;k++){const s=s0*(.7+r()*.6);parts.push([new THREE.IcosahedronGeometry(1,0),new THREE.Matrix4().compose(V3(cx+Math.sin(a)*(k-n/2)*s0*1.25,y+r()*4,cz-Math.cos(a)*(k-n/2)*s0*1.25),new THREE.Quaternion().setFromEuler(new THREE.Euler(r()*3,r()*3,r()*3)),V3(s*1.25,s*.5,s))])}}
