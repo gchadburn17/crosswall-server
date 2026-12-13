@@ -662,7 +662,7 @@ const DL={};DLAYERS.forEach((l,i)=>DL[l[0]]=i);
 const DDIR={};['wood','planks','metal','shingle'].forEach(k=>DDIR[DL[k]]=1);
 /* the sheet a surface gets from the picture it was first designed with */
 const DKIND={drywall:'paint',paint:'paint',siding:'siding',siding2:'siding',sidingY:'siding',metal:'metal',wood:'wood',floor:'planks',tile:'tile',tile2:'tile',btile:'tile',concrete:'concrete',walkway:'concrete',roof:'shingle',shingle:'shingle',asphalt:'asphalt',grass:'grass',brick:'brick',cloth:'cloth',carpet:'carpet',fence:'wood'};
-const LOOK={on:false,soft:true,tex:null,size:512,ani:4,sc:DLAYERS.map(l=>1/l[1]),mo:new THREE.Vector2(.37,.37)};window.__look=LOOK;
+const LOOK={on:false,soft:true,tex:null,size:512,ani:4,sc:DLAYERS.map(l=>1/l[1]),mo:new THREE.Vector2(.37,.37),mk:DLAYERS.map(l=>+/^(grass|asphalt|concrete|dirt|shingle|siding|brick)$/.test(l[0]))};   /* mk: the sheets that also take the large cloudy shading (ground, roofs, outside walls: never a painted wall or a ceiling) */window.__look=LOOK;
 const TEXAVG=new Map();   // canvas -> the average colour of a surface texture (that colour is the surface's base colour)
 function texAvg(img){let a=TEXAVG.get(img);if(a)return a;const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.drawImage(img,0,0,8,8);const d=g.getImageData(0,0,8,8).data;let r=0,gg=0,b=0;
   for(let i=0;i<d.length;i+=4){r+=Math.pow(d[i]/255,2.2);gg+=Math.pow(d[i+1]/255,2.2);b+=Math.pow(d[i+2]/255,2.2)}const n=d.length/4;a=[Math.pow(r/n,1/2.2),Math.pow(gg/n,1/2.2),Math.pow(b/n,1/2.2)];TEXAVG.set(img,a);return a}
@@ -1135,6 +1135,7 @@ const LOOKGL={
 attribute float dl;
 uniform float dLayer;
 uniform float dSc[${DLAYERS.length}];
+uniform float dMk[${DLAYERS.length}];
 varying vec3 dPos;
 varying vec3 dNrm;
 varying float dLay;
@@ -1151,7 +1152,7 @@ varying float dMac;
   dLay=dLayer+dl;
   //LPD_LAYER
   float dS=dSc[int(mod(dLay+.5,32.))];
-  dPos=dP*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz))*dS;dMac=dSc[${DL.macro}]/dS;
+  dPos=dP*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz))*dS;dMac=dMk[int(mod(dLay+.5,32.))]*dSc[${DL.macro}]/dS;
 #endif
 `,
   fp:`#ifdef LP_DETAIL
@@ -1168,11 +1169,11 @@ varying float dMac;
   vec2 dU=dY?dPos.xz:(dA.x>=dA.z?dPos.zy:dPos.xy);
   if(dY?dD>1.5:(dD>.5&&dD<1.5))dU=dU.yx;
   diffuseColor.rgb*=texture(dTex,vec3(dU,dL)).rgb*2.;
-  if(dL>.5)diffuseColor.rgb*=texture(dTex,vec3(dU*dMac+dMo,${DL.macro}.)).rgb*2.;}
+  if(dMac>0.)diffuseColor.rgb*=texture(dTex,vec3(dU*dMac+dMo,${DL.macro}.)).rgb*2.;}
 #endif
 `};
 function lookPatch(sh,m){if(!LOOK.on)return;
-  sh.uniforms.dTex={value:LOOK.tex||buildDetail()};sh.uniforms.dLayer={value:m.userData.dl||0};sh.uniforms.dSc={value:LOOK.sc};sh.uniforms.dMo={value:LOOK.mo};
+  sh.uniforms.dTex={value:LOOK.tex||buildDetail()};sh.uniforms.dLayer={value:m.userData.dl||0};sh.uniforms.dSc={value:LOOK.sc};sh.uniforms.dMk={value:LOOK.mk};sh.uniforms.dMo={value:LOOK.mo};
   sh.vertexShader=LOOKGL.vp+sh.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\n'+LOOKGL.vm);
   sh.fragmentShader=LOOKGL.fp+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+LOOKGL.fm)}
 if(LOOK.on)try{const t0=performance.now();buildDetail();LOOK.ms=performance.now()-t0}catch(e){window.__detailErr=String(e)}
@@ -4953,7 +4954,7 @@ function updDG(dt){if(MODE!=='assault'||PHASE==='menu')return;
 const POWER={at:0,state:0,t:0,dur:24,k:1,fl:0,ck:0};let NIGHT=false,MATCH_NIGHT=false,FL=null,FLon=true,LAMPK=1,VMENV=1,EXPO=1.05;
 const BULB0=MT.bulb.color.clone(),_fd=V3();
 const HIN={hs:new THREE.Color(0xfff3e4),hg:new THREE.Color(0xb0a493)};   // the all-round light inside the house by day
-const SKYC={day:{top:new THREE.Color(0x3f78b8).convertSRGBToLinear(),hor:HORIZON.clone().convertSRGBToLinear(),sun:new THREE.Color(0xffe8c8),sunI:2.6,hs:new THREE.Color(0xd6e6ff),hg:new THREE.Color(0x7d7668),hI:.5,fn:60,ff:240,vh:new THREE.Color(0xe8f2ff)},
+const SKYC={day:{top:new THREE.Color(0x3f78b8).convertSRGBToLinear(),hor:HORIZON.clone().convertSRGBToLinear(),sun:new THREE.Color(0xffe8c8),sunI:2.5,hs:new THREE.Color(0xd6e6ff),hg:new THREE.Color(0x7d7668),hI:.62,fn:60,ff:240,vh:new THREE.Color(0xe8f2ff)},
   night:{top:new THREE.Color(0x09122a).convertSRGBToLinear(),hor:new THREE.Color(0x243046).convertSRGBToLinear(),sun:new THREE.Color(0x9fb6ff),sunI:.5,hs:new THREE.Color(0x6577a8),hg:new THREE.Color(0x1a1b24),hI:.27,fn:26,ff:150,vh:new THREE.Color(0x9fb2dc)}};
 function applyNight(on){on=!!on;const C=on?SKYC.night:SKYC.day,u=sky.material.uniforms;
   u.top.value.copy(C.top);u.hor.value.copy(C.hor);u.nk.value=on?1:0;scene.fog.color.copy(C.hor);scene.fog.near=C.fn;scene.fog.far=C.ff;
@@ -4992,7 +4993,7 @@ function updPower(dt){
   /* eyes adjust to the dark; drones get a gain boost */
   /* with the power out, the inside of the house loses most of its bounce light too */
   const noSh=!gfx().shadow,sunB=NIGHT?SKYC.night.sunI:SKYC.day.sunI;sun.intensity=noSh?damp(sun.intensity,sunB*(ins?.1:1),6,dt):sunB;
-  HEMI.intensity=damp(HEMI.intensity,(HEMI.userData.base||.5)*(ins?(NIGHT?.35+.65*POWER.k:(.78+.22*POWER.k)*1.22)*(noSh?2.1:1):1),noSh?6:3,dt);
+  HEMI.intensity=damp(HEMI.intensity,(HEMI.userData.base||.5)*(ins?(NIGHT?.35+.65*POWER.k:.78+.22*POWER.k)*(noSh?2.1:1):1),noSh?6:3,dt);
   {const C=NIGHT?SKYC.night:SKYC.day,inD=ins&&!NIGHT,k=1-Math.exp(-3*dt);HEMI.color.lerp(inD?HIN.hs:C.hs,k);HEMI.groundColor.lerp(inD?HIN.hg:C.hg,k)}
   const ex=NIGHT?(DRONE.active?1.8:ins?(POWER.state===2?1.05:1.1):1.3):ins?1.2:1.05;EXPO=damp(EXPO,ex,DRONE.active?8:1.6,dt);R.toneMappingExposure=EXPO;
   if(FL){const on=FLon&&P.alive&&!P.downed&&!DRONE.active&&PHASE!=='menu';FL.intensity=damp(FL.intensity,on?1.7:0,16,dt);
