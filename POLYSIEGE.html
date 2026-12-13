@@ -3008,10 +3008,14 @@ function thermalPass(showVM){const w=G.w;if(!showVM||!w||!w.thermal||THERM.k<.04
   for(let i=0;i<8;i++){_thv.set(i&1?bb.max.x:bb.min.x,i&2?bb.max.y:bb.min.y,i&4?bb.max.z:bb.min.z).applyMatrix4(lens.matrixWorld).project(vmCam);x0=Math.min(x0,_thv.x);y0=Math.min(y0,_thv.y);x1=Math.max(x1,_thv.x);y1=Math.max(y1,_thv.y)}
   x0=clamp(x0-.08,-1,1);y0=clamp(y0-.08,-1,1);x1=clamp(x1+.08,-1,1);y1=clamp(y1+.08,-1,1);if(x1-x0<.01||y1-y0<.01)return;
   const W=THERM.rt.width,H=THERM.rt.height,rt=THERM.rt;rt.scissorTest=true;rt.scissor.set(Math.floor((x0*.5+.5)*W),Math.floor((y0*.5+.5)*H),Math.ceil((x1-x0)*.5*W),Math.ceil((y1-y0)*.5*H));
-  const hid=[];scene.traverse(o=>{if(!o.visible)return;const m=o.material;if(o.isSprite||o.isPoints||o.isLine||(m&&!Array.isArray(m)&&(m.transparent||m.isShaderMaterial||m.isMeshBasicMaterial))){o.visible=false;hid.push(o)}});
-  const fog=scene.fog,keep=new Set(ACTORS.map(a=>a.root)),hid2=[];scene.fog=null;R.setRenderTarget(rt);R.setClearColor(0x0a0d14,1);R.clear();
-  scene.overrideMaterial=THERM.cold;R.render(scene,cam);for(const ch of scene.children){if(ch.visible&&!keep.has(ch)){ch.visible=false;hid2.push(ch)}}scene.overrideMaterial=THERM.hot;R.render(scene,cam);for(const ch of hid2)ch.visible=true;
-  scene.overrideMaterial=null;scene.fog=fog;for(const o of hid)o.visible=true;R.setRenderTarget(null);R.setClearColor(0,1)}
+  /* one plain material stands in for everything, so per-instance colours are taken off for the two draws: a shader built for a mesh
+     that has them crashes on the next instanced mesh that has none. Whatever happens in between, the scene is put back afterwards */
+  const hid=[],ic=[],hid2=[],fog=scene.fog,keep=new Set(ACTORS.map(a=>a.root));
+  scene.traverse(o=>{if(!o.visible)return;const m=o.material;if(o.isSprite||o.isPoints||o.isLine||(m&&!Array.isArray(m)&&(m.transparent||m.isShaderMaterial||m.isMeshBasicMaterial))){o.visible=false;hid.push(o)}
+    else if(o.isInstancedMesh&&o.instanceColor){ic.push(o,o.instanceColor);o.instanceColor=null}});
+  try{scene.fog=null;R.setRenderTarget(rt);R.setClearColor(0x0a0d14,1);R.clear();
+    scene.overrideMaterial=THERM.cold;R.render(scene,cam);for(const ch of scene.children){if(ch.visible&&!keep.has(ch)){ch.visible=false;hid2.push(ch)}}scene.overrideMaterial=THERM.hot;R.render(scene,cam)}
+  finally{for(const ch of hid2)ch.visible=true;scene.overrideMaterial=null;scene.fog=fog;for(const o of hid)o.visible=true;for(let i=0;i<ic.length;i+=2)ic[i].instanceColor=ic[i+1];R.setRenderTarget(null);R.setClearColor(0,1)}}
 function teamMats0(team){const F=o=>{const m=hm(Object.assign({flatShading:true},o));THERM.mats.push(m);return m};return team==='def'
   ?{suit:F({color:0x2e3845,roughness:.86}),pant:F({color:0x232b36,roughness:.9}),vest:F({color:0x15181c,roughness:.8}),helm:F({color:0x1b1f24,roughness:.55,metalness:.25}),skin:F({color:0xb08a6e,roughness:.8}),
     band:F({color:0xaa1c1c,emissive:0x550000,roughness:.6}),boot:F({color:0x0f1113,roughness:.9}),gun:F({color:0x202328,metalness:.5,roughness:.5}),visor:F({color:0x2a3038,metalness:.85,roughness:.16,side:THREE.DoubleSide})}
