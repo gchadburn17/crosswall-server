@@ -3689,7 +3689,7 @@ class Actor{
     if(g==='sonar'&&inHouse(this.pos)){sonarGo(this);this.gadLeft--;this.gadT=18;return}
     if(g==='call'&&!this.target&&inHouse(this.pos)){scamCall(this);this.gadLeft--;this.gadT=26;return}
     if((g==='flash'||g==='impact'||g==='conc')&&this.target&&this.state==='engage'){const tp=this.target.pos,dd=tp.distanceTo(this.pos);if(dd>4&&dd<16&&(g!=='impact'||!P.alive||P.pos.distanceTo(tp)>5)){const o=this.headPos(),d=tp.clone().setY(tp.y+.5).sub(o);d.y+=dd*.18;d.normalize();
-      throwFlash(g,o.addScaledVector(d,.5),d,Math.min(15,7+dd*.5));this.gadLeft--;this.gadT=12;return}}
+      throwFlash(g,o.addScaledVector(d,.5),d,Math.min(15,7+dd*.5));{const nd=GAD.nades[GAD.nades.length-1];if(nd)nd.by=this}this.gadLeft--;this.gadT=12;return}}
     if(g==='emp'&&this.camT&&this.camT.alive&&!(this.camT.emp>0)){const lp=camLensPos(this.camT),o=this.headPos(),dd=lp.distanceTo(o);if(dd<14){const d=lp.clone().sub(o);d.y+=dd*.12;d.normalize();
       throwFlash('emp',o.addScaledVector(d,.5),d,Math.min(15,6+dd*.6));this.gadLeft--;this.gadT=14;this.camT=null}}}
   shootAt(p,err){if(this.reloadT>0)return;const e=this.headPos().add(V3(0,-.12,0)),d=p.clone().sub(e).normalize();d.x+=rand(-err,err);d.y+=rand(-err,err)*.6;d.z+=rand(-err,err);d.normalize();
@@ -4047,6 +4047,8 @@ function placeCharge(){const h=lookHit(2.6);if(!h||!(h.s.kind==='cell'&&breachab
   const pos=h.p.clone().addScaledVector(h.n,.03);if(h.s.kind!=='hatch')pos.y=Math.max(pos.y,(h.p.y>2.9?3.2:h.p.y<-.3?-3.2:0)+.45);g.position.copy(pos);g.lookAt(pos.clone().add(h.n));scene.add(g);g.traverse(o=>o.castShadow=true);
   const wl=h.s.kind==='hatch'?null:h.s.kind==='armor'?null:h.s.ref.w;GAD.placed.push({g,led,p:pos,n:h.n.clone(),t:0,wall:wl,u:wl?(wl.axis==='x'?h.p.x:h.p.z):0});noise(.08,1200,2,.4);SFX.beep(pos);tip('Charge armed. Squeeze the detonator ('+(OPS[SET.op].gadget==='charge'?'G':'H')+'). Shift+G to place another',2);return true}
 function detonate(){const all=GAD.placed.splice(0),jam=all.filter(c=>jamAt(c.p)),list=all.filter(c=>!jam.includes(c)),rid=ROUND;tipT=Math.min(tipT,.1);if(jam.length){GAD.placed.push(...jam);tip('Charge jammed · shoot the signal jammer near it',2.2);SFX.click()}list.forEach((c,i)=>setTimeout(()=>{if(ROUND!==rid||PHASE==='menu')return;SFX.beep(c.p);setTimeout(()=>{scene.remove(c.g);if(ROUND!==rid||PHASE==='menu')return;explode(c.p,c.n,{wall:1.0,r:4.5,dmg:115,cut:c,by:{team:PSIDE,who:'me'}})},300)},i*120))}
+/* who a thrown grenade's blast belongs to: the AI soldier who threw it, or the player */
+function nBy(n){return n.by?{team:n.by.team,who:n.by}:{team:PSIDE,who:'me'}}
 function explode(p,n,{wall=1,r=4,dmg=100,rein=false,cut=null,skip=null,by=null}={}){PLANK_BY=by;if(self.NETG&&NETG.active)NETG.w('boom',{p:[p.x,p.y,p.z]});fortExplode(p,r,cut);const inward=n?n.clone().negate():V3();
   if(cut&&cut.wall&&(SOFT(cut.wall.type)||cut.wall.type==='hard'&&cut.wall.out))cutRect(cut.wall,cut.u,cut.wall.y0,1.5,2.25,true);
   if(wall)blastWall(p.clone().addScaledVector(inward,.1).setY(p.y),wall,inward,{allowRein:rein});
@@ -4055,7 +4057,7 @@ function explode(p,n,{wall=1,r=4,dmg=100,rein=false,cut=null,skip=null,by=null}=
   for(let i=0;i<40;i++)particle(p,V3(rand(-1,1),rand(-.2,1),rand(-1,1)).normalize().multiplyScalar(rand(3,9)),rand(.2,.5),[3,1.8,.6],.03);
   for(let i=0;i<22;i++)particle(p.clone().add(V3(rand(-.4,.4),rand(-.3,.6),rand(-.4,.4))),V3(rand(-1.5,1.5),rand(0,1.2),rand(-1.5,1.5)),rand(2,3.5),[.38,.37,.35],rand(.45,1),-.25,1.1);
   // damage + push everything nearby
-  for(const a of ACTORS){if(!a.alive||a===skip)continue;const d=a.chestPos().distanceTo(p);if(d<r){const cover=blocked(p,a.chestPos())?.35:1;a.damage(dmg*(1-d/r)*cover,a.chestPos().sub(p).normalize(),a.chestPos(),false,PLAYER_REF)}}
+  for(const a of ACTORS){if(!a.alive||a===skip)continue;const d=a.chestPos().distanceTo(p);if(d<r){const cover=blocked(p,a.chestPos())?.35:1;a.damage(dmg*(1-d/r)*cover,a.chestPos().sub(p).normalize(),a.chestPos(),false,by&&by.who&&by.who!=='me'?by.who:PLAYER_REF)}}
   const pd=V3(P.pos.x,P.pos.y+1,P.pos.z).distanceTo(p);if(pd<r*.8)hurtPlayer(dmg*.8*(1-pd/(r*.8))*(blocked(p,cam.position)?.35:1),p);
   const push=(b,los)=>{const bp=V3(b.position.x,b.position.y,b.position.z),d=bp.distanceTo(p);if(d<r*1.4&&Math.abs(bp.y-p.y)<2.6&&(!los||!blocked(p,bp))){b.wakeUp();   /* only what the blast can reach: not things behind a wall or on another floor (shoving those pinned them against walls and kept the physics busy) */const f=bp.sub(p).normalize().multiplyScalar(60*(1-d/(r*1.4))*Math.min(1,b.mass/8+.2));b.applyImpulse(cv(f),b.position)}};
   for(const c of CAMS)if(c.alive&&camLensPos(c).distanceTo(p)<2.8)destroyCam(c,PLAYER_REF);
@@ -5653,7 +5655,7 @@ function tick(dt){updListener();sbTick(dt);bloodTrail(dt);WIND.value=time;updFan
     if(Math.random()<.2)SFX.cutter(c.p);if(c.t>=c.dur){GAD.cutters.splice(i,1);scene.remove(c.g);cutRect(c.w,c.u,c.w.y0,1.25,2.1);SFX.boom(c.p);camShake(.3);alertSound(c.p,30)}}
   for(let i=GAD.nades.length-1;i>=0;i--){const n=GAD.nades[i];
     if(n.team==='atk'&&n.kind!=='gascan'){const ag=adsAt(n.b.position);if(ag){adsZap(ag,n);GAD.nades.splice(i,1);PW.removeBody(n.b);scene.remove(n.m);continue}}
-    n.t-=dt;if(n.t<=0){GAD.nades.splice(i,1);PW.removeBody(n.b);scene.remove(n.m);const np=V3(n.b.position.x,n.b.position.y,n.b.position.z);if(n.kind==='emp')empGo(np);else if(n.kind==='breach'){if(!n.remote)explode(np,null,{wall:1.15,r:2.4,dmg:60,by:{team:PSIDE,who:'me'}})}else if(n.kind==='conc'){if(!n.remote)concArm(np)}else if(n.kind==='impact'){if(!n.remote)explode(np,null,{wall:.7,r:2.2,dmg:95,by:{team:PSIDE,who:'me'}})}else if(n.kind==='frag'){if(!n.remote)explode(np,null,{wall:.3,r:5,dmg:150,by:{team:PSIDE,who:'me'}})}   /* another player's grenade: their game does the damage and sends the blast */else if(n.kind==='puck'){if(!n.remote)explode(np,null,{wall:.25,r:3.4,dmg:190,by:{team:PSIDE,who:'me'}})}else if(n.kind==='zap')zapGo(np,n.remote);else if(n.kind==='smoke')smokeGo(np);else flashGo(np)}}
+    n.t-=dt;if(n.t<=0){GAD.nades.splice(i,1);PW.removeBody(n.b);scene.remove(n.m);const np=V3(n.b.position.x,n.b.position.y,n.b.position.z);if(n.kind==='emp')empGo(np);else if(n.kind==='breach'){if(!n.remote)explode(np,null,{wall:1.15,r:2.4,dmg:60,by:nBy(n)})}else if(n.kind==='conc'){if(!n.remote)concArm(np)}else if(n.kind==='impact'){if(!n.remote)explode(np,null,{wall:.7,r:2.2,dmg:95,by:nBy(n)})}else if(n.kind==='frag'){if(!n.remote)explode(np,null,{wall:.3,r:5,dmg:150,by:nBy(n)})}   /* another player's grenade: their game does the damage and sends the blast */else if(n.kind==='puck'){if(!n.remote)explode(np,null,{wall:.25,r:3.4,dmg:190,by:nBy(n)})}else if(n.kind==='zap')zapGo(np,n.remote);else if(n.kind==='smoke')smokeGo(np);else flashGo(np)}}
   if(physAwake())PW.step(1/60,dt,2);syncPhys();updToys(dt);updRagdolls(dt);updRound(dt);updDefuser(dt);updDG(dt);updPower(dt);updBlobs();updFxLights(dt);
   // particles / tracers
   updParts(dt);
