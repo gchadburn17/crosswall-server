@@ -649,14 +649,14 @@ const GP={ready:false,on:false,pad:null,prev:[],k:{},sprint:false,hx:0,hb:0,xDon
    texture coordinates and merged meshes stay merged. Round things are shaded smooth. Built to run on a school Chromebook. */
 const _PBR={roughness:1,metalness:1,roughnessMap:1,metalnessMap:1,envMapIntensity:1,envMap:1,normalMap:1,normalScale:1,bumpMap:1,bumpScale:1,aoMap:1,aoMapIntensity:1,clearcoat:1,clearcoatRoughness:1,flatShading:1,keepMap:1,smooth:1,flat:1,dk:1,dr:1};
 /* the detail sheets, and how many metres one repeat covers */
-const DLAYERS=[['none',1],['paint',2],['planks',2],['wood',1],['siding',1.2],['brick',.9],['shingle',1],['concrete',2.5],['asphalt',3],['grass',4],['tile',.6],['carpet',.8],['cloth',.2],['metal',.4],['plate',1],['bark',.6],['leaf',1.2],['dirt',1.5],['grain',.25],['stone',1],['leather',.5],['ceil',2]];
+const DLAYERS=[['none',1],['paint',2],['planks',2],['wood',1],['siding',1.2],['brick',.9],['shingle',1],['concrete',2.5],['asphalt',3],['grass',4],['tile',.6],['carpet',.8],['cloth',.2],['metal',.4],['plate',1],['bark',.6],['leaf',1.2],['dirt',1.5],['grain',.25],['stone',1],['leather',.5],['ceil',2],['macro',36]];
 const DL={};DLAYERS.forEach((l,i)=>DL[l[0]]=i);
 /* sheets with a grain: it runs along the longest side of whatever it is on (a surface's number is its sheet, +32 for a grain
    that stands upright, +64 for one that runs along z) */
 const DDIR={};['wood','planks','metal','shingle'].forEach(k=>DDIR[DL[k]]=1);
 /* the sheet a surface gets from the picture it was first designed with */
 const DKIND={drywall:'paint',paint:'paint',siding:'siding',siding2:'siding',sidingY:'siding',metal:'metal',wood:'wood',floor:'planks',tile:'tile',tile2:'tile',btile:'tile',concrete:'concrete',walkway:'concrete',roof:'shingle',shingle:'shingle',asphalt:'asphalt',grass:'grass',brick:'brick',cloth:'cloth',carpet:'carpet',fence:'wood'};
-const LOOK={on:false,soft:true,tex:null,size:512,ani:4,sc:DLAYERS.map(l=>1/l[1])};window.__look=LOOK;
+const LOOK={on:false,soft:true,tex:null,size:512,ani:4,sc:DLAYERS.map(l=>1/l[1]),mo:new THREE.Vector2(.37,.37)};window.__look=LOOK;
 const TEXAVG=new Map();   // canvas -> the average colour of a surface texture (that colour is the surface's base colour)
 function texAvg(img){let a=TEXAVG.get(img);if(a)return a;const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.drawImage(img,0,0,8,8);const d=g.getImageData(0,0,8,8).data;let r=0,gg=0,b=0;
   for(let i=0;i<d.length;i+=4){r+=Math.pow(d[i]/255,2.2);gg+=Math.pow(d[i+1]/255,2.2);b+=Math.pow(d[i+2]/255,2.2)}const n=d.length/4;a=[Math.pow(r/n,1/2.2),Math.pow(gg/n,1/2.2),Math.pow(b/n,1/2.2)];TEXAVG.set(img,a);return a}
@@ -1050,6 +1050,7 @@ function buildDetail(){const S=LOOK.size,N=DLAYERS.length,data=new Uint8Array(S*
   const hline=(y,w,a=1)=>{g.fillStyle=G(.42,a);g.fillRect(0,y,S,w);g.fillStyle=G(1.45,a*.55);g.fillRect(0,y+w,S,Math.max(1,k))};
   const vline=(x,y0,y1,w,a=1)=>{g.fillStyle=G(.45,a);g.fillRect(x,y0,w,y1-y0);g.fillStyle=G(1.4,a*.5);g.fillRect(x+w,y0,Math.max(1,k),y1-y0)};
   const D={
+    macro(){base();noise(1,1,.2);noise(2,2,.1);noise(4,4,.04)},
     paint(){base();noise(1,1,.07);noise(4,4,.06);noise(8,8,.11);streak(2,.04,true)},
     planks(){base();const rows=16,rh=S/rows;
       for(let r=0;r<rows;r++){const y=r*rh,js=[];let x=R()*S*.5;while(x<S){js.push(x);x+=RR(.28,.62)*S}
@@ -1112,7 +1113,9 @@ function buildDetail(){const S=LOOK.size,N=DLAYERS.length,data=new Uint8Array(S*
   const P=window.DPHOTO||{},put=i=>{const px=g.getImageData(0,0,S,S).data,o=i*S*S*4,sm=[0,0,0];for(let q=0;q<px.length;q+=4){sm[0]+=px[q];sm[1]+=px[q+1];sm[2]+=px[q+2]}
       const fk=sm.map(v=>Math.max(.3,Math.min(4,128/Math.max(1,v/(S*S)))));
       for(let y=0;y<S;y++){const a=(S-1-y)*S*4,b=o+y*S*4;for(let x=0;x<S*4;x+=4){data[b+x]=Math.min(255,px[a+x]*fk[0]+.5);data[b+x+1]=Math.min(255,px[a+x+1]*fk[1]+.5);data[b+x+2]=Math.min(255,px[a+x+2]*fk[2]+.5)}}};
-  DLAYERS.forEach((L,i)=>{const f=D[L[0]];if(!f||P[L[0]])return;try{g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';f();put(i)}catch(e){window.__detailErr=String(e)}});
+  DLAYERS.forEach((L,i)=>{const f=D[L[0]];if(!f||P[L[0]])return;try{g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';f();put(i);
+      if(L[0]==='macro'){let best=1e9;const o=i*S*S*4;for(let y=8;y<S-8;y+=4)for(let x=8;x<S-8;x+=4){let e=0;for(const [dx,dy] of [[0,0],[6,0],[-6,0],[0,6],[0,-6]])e+=Math.abs(data[o+((y+dy)*S+x+dx)*4+1]-128);if(e<best){best=e;LOOK.mo.set((x+.5)/S,(y+.5)/S)}}}   /* small things (a gun, a soldier) sit at the sheet's most neutral spot: no tint */
+    }catch(e){window.__detailErr=String(e)}});
   for(let i=3;i<data.length;i+=4)data[i]=255;
   const t=new THREE.DataTexture2DArray(data,S,S,N);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;
   t.anisotropy=Math.min(LOOK.ani,MAXANI);t.needsUpdate=true;LOOK.tex=t;
@@ -1129,6 +1132,7 @@ uniform float dSc[${DLAYERS.length}];
 varying vec3 dPos;
 varying vec3 dNrm;
 varying float dLay;
+varying float dMac;
 #endif
 `,
   /* where on the sheet a point lies comes from the object's own shape, in metres (for instanced walls, the cell's place in the
@@ -1140,25 +1144,29 @@ varying float dLay;
   #endif
   dLay=dLayer+dl;
   //LPD_LAYER
-  dPos=dP*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz))*dSc[int(mod(dLay+.5,32.))];
+  float dS=dSc[int(mod(dLay+.5,32.))];
+  dPos=dP*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz))*dS;dMac=dSc[${DL.macro}]/dS;
 #endif
 `,
   fp:`#ifdef LP_DETAIL
 uniform mediump sampler2DArray dTex;
+uniform vec2 dMo;
 varying vec3 dPos;
 varying vec3 dNrm;
 varying float dLay;
+varying float dMac;
 #endif
 `,
   fm:`#ifdef LP_DETAIL
   {vec3 dA=abs(dNrm);float dD=floor((dLay+.5)/32.),dL=floor(dLay+.5)-dD*32.;bool dY=dA.y>=dA.x&&dA.y>=dA.z;
   vec2 dU=dY?dPos.xz:(dA.x>=dA.z?dPos.zy:dPos.xy);
   if(dY?dD>1.5:(dD>.5&&dD<1.5))dU=dU.yx;
-  diffuseColor.rgb*=texture(dTex,vec3(dU,dL)).rgb*2.;}
+  diffuseColor.rgb*=texture(dTex,vec3(dU,dL)).rgb*2.;
+  if(dL>.5)diffuseColor.rgb*=texture(dTex,vec3(dU*dMac+dMo,${DL.macro}.)).rgb*2.;}
 #endif
 `};
 function lookPatch(sh,m){if(!LOOK.on)return;
-  sh.uniforms.dTex={value:LOOK.tex||buildDetail()};sh.uniforms.dLayer={value:m.userData.dl||0};sh.uniforms.dSc={value:LOOK.sc};
+  sh.uniforms.dTex={value:LOOK.tex||buildDetail()};sh.uniforms.dLayer={value:m.userData.dl||0};sh.uniforms.dSc={value:LOOK.sc};sh.uniforms.dMo={value:LOOK.mo};
   sh.vertexShader=LOOKGL.vp+sh.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\n'+LOOKGL.vm);
   sh.fragmentShader=LOOKGL.fp+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+LOOKGL.fm)}
 if(LOOK.on)try{const t0=performance.now();buildDetail();LOOK.ms=performance.now()-t0}catch(e){window.__detailErr=String(e)}
@@ -6505,20 +6513,24 @@ function netMatchEnd(m){running=false;document.exitPointerLock&&document.exitPoi
 
 /* ================================================================ SKY, LIGHT, BOOT */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(450,16,8),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{top:{value:new THREE.Color(0x3f78b8).convertSRGBToLinear()},hor:{value:HORIZON.clone().convertSRGBToLinear()},sunDir:{value:V3(52,58,34).normalize()},nk:{value:0}},
+  uniforms:{top:{value:new THREE.Color(0x3f78b8).convertSRGBToLinear()},hor:{value:HORIZON.clone().convertSRGBToLinear()},sunDir:{value:V3(52,58,34).normalize()},nk:{value:0},cTex:{value:null},cT:WIND},
   vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`uniform vec3 top,hor,sunDir;uniform float nk;varying vec3 vP;
+  fragmentShader:`uniform vec3 top,hor,sunDir;uniform float nk,cT;uniform sampler2D cTex;varying vec3 vP;
 void main(){vec3 n=normalize(vP);float h=max(n.y,0.);vec3 c=mix(hor,top,sqrt(h));float s=max(dot(n,sunDir),0.),s4=s*s*s*s;
   c+=mix(vec3(1.,.86,.66)*(step(.9988,s)*5.+s4*s4*.14),vec3(.86,.9,1.)*(step(.9993,s)*1.6+s4*s4*.03),nk);
+  if(n.y>0.){vec2 cu=n.xz/(n.y+.1)*.17+cT*vec2(.0011,.0004);float d=texture2D(cTex,cu).r*.62+texture2D(cTex,cu*2.9+.31).r*.38;
+    float cv=smoothstep(.5,.72,d)*smoothstep(.02,.22,n.y);
+    c=mix(c,mix(vec3(.5,.55,.66),vec3(1.,.98,.95),smoothstep(.5,.86,d))*mix(1.,.1,nk)*(1.+s4*.5),cv*.92);}
   if(n.y<0.)c=hor*.85;gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }`}));
 sky.renderOrder=100;   // last of the solid things: only the sky you can actually see is drawn
-/* chunky low-poly clouds: one mesh, carried with the sky */
-{const parts=[],r=rngS(4242);for(let i=0;i<11;i++){const a=r()*TAU,d=190+r()*150,y=85+r()*60,cx=Math.cos(a)*d,cz=Math.sin(a)*d,n=3+Math.floor(r()*3),s0=13+r()*12;
-    for(let k=0;k<n;k++){const s=s0*(.7+r()*.6);parts.push([new THREE.IcosahedronGeometry(1,0),new THREE.Matrix4().compose(V3(cx+Math.sin(a)*(k-n/2)*s0*1.25,y+r()*4,cz-Math.cos(a)*(k-n/2)*s0*1.25),new THREE.Quaternion().setFromEuler(new THREE.Euler(r()*3,r()*3,r()*3)),V3(s*1.25,s*.5,s))])}}
-  const cl=new THREE.Mesh(mergeGeos(parts),linM(new THREE.MeshStandardMaterial({color:0xffffff,fog:false,dk:'none'})));cl.name='clouds';sky.add(cl);sky.userData.clouds=cl}
+/* clouds: a soft cloudy picture that repeats, worked out once (five layers of smooth noise) */
+sky.material.uniforms.cTex.value=(()=>{const S=256,r=rngS(8123),d=new Uint8Array(S*S*4),oct=[[4,.5],[8,.25],[16,.14],[32,.08],[64,.04]],G=oct.map(([n])=>{const a=new Float32Array(n*n);for(let i=0;i<a.length;i++)a[i]=r();return a});
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){let v=0;oct.forEach(([n,w],k)=>{const fx=x/S*n,fy=y/S*n,x0=Math.floor(fx),y0=Math.floor(fy),tx=fx-x0,ty=fy-y0,sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty),g=G[k],a=g[(y0%n)*n+x0%n],b=g[(y0%n)*n+(x0+1)%n],c=g[((y0+1)%n)*n+x0%n],e=g[((y0+1)%n)*n+(x0+1)%n];v+=w*(a+(b-a)*sx+(c-a)*sy+(a-b-c+e)*sx*sy)});
+    const o=(y*S+x)*4;d[o]=d[o+1]=d[o+2]=Math.max(0,Math.min(255,v/1.01*255));d[o+3]=255}
+  const t=new THREE.DataTexture(d,S,S,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t})();
 scene.add(sky);
 const HEMI=new THREE.HemisphereLight(0xd6e6ff,0x6e675c,.5);scene.add(HEMI);   // light from below is a warm grey (floors, paving), not lawn green: ceilings stay white
 const sun=new THREE.DirectionalLight(0xffe8c8,2.6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.autoUpdate=false;sun.position.set(52,58,34);
