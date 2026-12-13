@@ -3267,6 +3267,11 @@ class Actor{
   /* squadmates use their operator gadget: LARK pulses sonar inside, FLINT stuns who they fight, VOLT EMPs cameras */
   squadGadget(dt){if(this.team!=='atk'||PHASE!=='action')return;this.gadT=(this.gadT==null?rand(4,8):this.gadT)-dt;if(this.gadT>0)return;this.gadT=1;
     this.gadLeft=this.gadLeft==null?(OPS[this.op]||{}).count||0:this.gadLeft;if(this.gadLeft<=0)return;const g=(OPS[this.op]||{}).ai||(OPS[this.op]||{}).gadget;
+    const gg=(OPS[this.op]||{}).gadget,calm=!this.target&&this.state!=='engage'&&!(this.stun>0);
+    if(gg==='stim'&&calm){   // the medic patches itself up, or the player standing next to it
+      if(this.hp<this.maxHp*.55){this.hp=Math.min(this.maxHp,this.hp+60);this.gadLeft--;this.gadT=8;noise(.09,2600,2,.3,'bandpass',0,this.pos);return}
+      if(PSIDE==='atk'&&P.alive&&!P.downed&&P.hp<P.maxHp*.5&&STIM.left<=0&&P.pos.distanceTo(this.pos)<3){STIM.left=60;this.gadLeft--;this.gadT=8;noise(.09,2600,2,.3,'bandpass');tone(520,880,.25,.12,'sine');tip((OPS[this.op].name)+' gave you a stim shot: +60 health',1.8);return}}
+    if(gg==='power'&&!POWER.state&&inHouse(this.pos)&&!(self.NETG&&NETG.active)){if(powerCut(true)){this.gadLeft--;this.gadT=30;tip('⚡ '+OPS[this.op].name+' cut the power · cameras, jammers and shock wires are offline',3.4)}return}
     if(g==='sonar'&&inHouse(this.pos)){sonarGo(this);this.gadLeft--;this.gadT=18;return}
     if(g==='call'&&!this.target&&inHouse(this.pos)){scamCall(this);this.gadLeft--;this.gadT=26;return}
     if((g==='flash'||g==='impact'||g==='conc')&&this.target&&this.state==='engage'){const tp=this.target.pos,dd=tp.distanceTo(this.pos);if(dd>4&&dd<16&&(g!=='impact'||!P.alive||P.pos.distanceTo(tp)>5)){const o=this.headPos(),d=tp.clone().setY(tp.y+.5).sub(o);d.y+=dd*.18;d.normalize();
