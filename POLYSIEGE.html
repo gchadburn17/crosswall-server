@@ -1040,9 +1040,17 @@ function worldUV(m,sc){if(!m.map)return m;m.onBeforeCompile=sh=>{sh.vertexShader
 #endif`)};m.customProgramCacheKey=()=>'wuv'+sc;return m}
 const PDRY={};function paintDry(c){return PDRY[c]||(PDRY[c]=worldUV(std({map:TX.paint,color:c,roughness:.9}),.35))}
 const CM={sidingY:worldUV(std({map:TX.sidingY,roughness:.8}),.42),drywall:worldUV(std({map:TX.paint,roughness:.9}),.35),siding:worldUV(std({map:TX.siding2,roughness:.8}),.42),rein:worldUV(std({map:TX.metal,metalness:.55,roughness:.5}),.5),brick:worldUV(std({map:TX.brick,roughness:.9}),.35),conc:worldUV(std({map:TX.concrete,color:0xe2ded6,roughness:.92}),.45)};
-function cellMesh(key,mats,max=3200){if(cellMeshes[key])return cellMeshes[key];   /* room for every cell of one wall type: past the end, the extra cells drew from outside the buffer (holes in walls, black spikes in the sky) */
-  const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1.003,1.003,1.003),mats,max);im.count=0;im.castShadow=true;im.receiveShadow=true;
-  im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3).fill(1),3);scene.add(im);cellMeshes[key]=im;return im}
+/* Every wall cell of the house is an instance of ONE mesh: one draw call for all of them. A cell's colour is its own
+   (instanceColor); the cells of an outside wall also carry the colour of their outer face (cwSkin: the colour, and which face). */
+const cellMat=std({color:0xffffff,roughness:.92});
+cellMat.onBeforeCompile=sh=>{sh.vertexShader='attribute vec4 cwSkin;\n'+sh.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
+#ifdef USE_INSTANCING_COLOR
+  if(cwSkin.w>.5&&((cwSkin.w<1.5&&normal.x>.5)||(cwSkin.w>1.5&&cwSkin.w<2.5&&normal.x<-.5)||(cwSkin.w>2.5&&cwSkin.w<3.5&&normal.z>.5)||(cwSkin.w>3.5&&normal.z<-.5)))vColor.xyz=cwSkin.rgb;
+#endif`)};cellMat.customProgramCacheKey=()=>'cwcell';
+function cellMesh(){if(cellMeshes.all)return cellMeshes.all;const max=6400,geo=new THREE.BoxGeometry(1.003,1.003,1.003);   /* room for every cell: past the end, extra cells would draw from outside the buffer */
+  const im=new THREE.InstancedMesh(geo,cellMat,max);im.count=0;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;
+  im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3).fill(1),3);im.skin=new THREE.InstancedBufferAttribute(new Float32Array(max*4),4);geo.setAttribute('cwSkin',im.skin);
+  scene.add(im);cellMeshes.all=im;return im}
 const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_sc=V3(),_col=new THREE.Color();
 /* wall spec: line along 'x' at z=c or along 'z' at x=c, from a to b; y0/h; type drywall|ext|rein; outside side for exterior; openings */
 const WALLS=[];
@@ -1054,14 +1062,13 @@ function buildWall(w){WALLS.push(w);w.cells=[];w.segs=[];
   const inner=w.type==='hard'&&!w.innerDry?CM.conc:(ext&&w.paint?paintDry(w.paint):CM.drywall),outer=ext?CM.sidingY:w.type==='hard'?CM.brick:CM.siding;
   const mats=w.type==='rein'?CM.rein:(w.type==='drywall'||w.type==='hard'&&!w.out)?inner:(()=>{const a=[inner,inner,inner,inner,inner,inner];
       const face=w.axis==='x'?(w.out>0?4:5):(w.out>0?0:1);a[face]=outer;return a})();
-  const base=new THREE.Color(ext?0xffffff:(w.paint||0xffffff)).convertSRGBToLinear();
-  const key=w.type+(w.innerDry?'d':'')+(ext&&w.paint?'p'+w.paint:'')+(w.out?w.axis+w.out:'');const im=cellMesh(key,mats);
+  const two=Array.isArray(mats),inM=two?inner:mats,base=new THREE.Color(ext?0xffffff:(w.paint||0xffffff)).convertSRGBToLinear().multiply(inM.color),skF=two?(w.axis==='x'?(w.out>0?3:4):(w.out>0?1:2)):0,skC=outer.color;const im=cellMesh();
   for(let i=0;i<n;i++)for(let r=0;r<rows;r++){
     const u0=w.a+i*CFG.cell,u1=u0+CFG.cell,y0=w.y0+r*CFG.cell,y1=Math.min(w.y0+w.h,y0+CFG.cell);
     if((w.open||[]).some(o=>u0>=o.at-o.w/2-1e-6&&u1<=o.at+o.w/2+1e-6&&y0>=w.y0+(o.sill||0)-1e-6&&y1<=w.y0+(o.sill||0)+o.h+1e-6))continue;
     const min=w.axis==='x'?V3(u0,y0,w.c-CFG.wallT/2):V3(w.c-CFG.wallT/2,y0,u0),max=w.axis==='x'?V3(u1,y1,w.c+CFG.wallT/2):V3(w.c+CFG.wallT/2,y1,u1);
     if(im.count>=im.instanceMatrix.count){console.warn('wall cells full: '+key);continue}
-    const cell={w,i,r,min,max,im,id:im.count,hp:CELLHP[w.type],hpMax:CELLHP[w.type],type:w.type,alive:true,base,attach:[]};im.setColorAt(im.count,base);
+    const cell={w,i,r,min,max,im,id:im.count,hp:CELLHP[w.type],hpMax:CELLHP[w.type],type:w.type,alive:true,base,attach:[]};im.setColorAt(im.count,base);im.skin.setXYZW(im.count,skC.r,skC.g,skC.b,skF);
     const c=min.clone().add(max).multiplyScalar(.5),sz=max.clone().sub(min);
     _m4.compose(c,_q.set(0,0,0,1),_sc.copy(sz));im.setMatrixAt(im.count,_m4);im.count++;
     cell.solid=addSolid(min,max,{kind:'cell',mat:w.type==='rein'?'metal':w.type==='hard'?'concrete':'drywall',ref:cell});
@@ -1262,17 +1269,24 @@ const _bq=new THREE.Quaternion(),_be=new THREE.Euler(),_bv=V3(),_bs=V3(),_nm=new
 const GEO={box:new THREE.BoxGeometry(1,1,1)};
 const cylGeo=(seg=14,top=1)=>GEO['c'+seg+'_'+top]||(GEO['c'+seg+'_'+top]=new THREE.CylinderGeometry(top,1,1,seg));
 const sphGeo=(seg=12)=>GEO['s'+seg]||(GEO['s'+seg]=new THREE.SphereGeometry(1,seg,Math.max(6,seg*.7|0)));
-function mergeGeos(list,tri){let nv=0,ni=0;for(const [g] of list){nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
-  const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),uv=new Float32Array(nv*2),idx=new (nv>65535?Uint32Array:Uint16Array)(ni);let vo=0,io=0;
-  for(const [g,m] of list){const p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv;_nm.getNormalMatrix(m);
+function mergeGeos(list,tri){let nv=0,ni=0,hc=false;for(const e of list){const g=e[0];nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count;if(e[2])hc=true}
+  const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),uv=new Float32Array(nv*2),col=hc?new Float32Array(nv*3):null,idx=new (nv>65535?Uint32Array:Uint16Array)(ni);let vo=0,io=0;
+  for(const [g,m,c] of list){const p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv;_nm.getNormalMatrix(m);
     for(let i=0;i<p.count;i++){_tv.fromBufferAttribute(p,i).applyMatrix4(m);_tn.fromBufferAttribute(n,i).applyMatrix3(_nm).normalize();const o=(vo+i)*3;
-      pos[o]=_tv.x;pos[o+1]=_tv.y;pos[o+2]=_tv.z;nor[o]=_tn.x;nor[o+1]=_tn.y;nor[o+2]=_tn.z;
+      pos[o]=_tv.x;pos[o+1]=_tv.y;pos[o+2]=_tv.z;nor[o]=_tn.x;nor[o+1]=_tn.y;nor[o+2]=_tn.z;if(col){col[o]=c?c.r:1;col[o+1]=c?c.g:1;col[o+2]=c?c.b:1}
       if(tri){const ax=Math.abs(_tn.x),ay=Math.abs(_tn.y),az=Math.abs(_tn.z);let a,b;if(ax>=ay&&ax>=az){a=_tv.z;b=_tv.y}else if(ay>=az){a=_tv.x;b=_tv.z}else{a=_tv.x;b=_tv.y}uv[(vo+i)*2]=a*tri;uv[(vo+i)*2+1]=b*tri}
       else if(u){uv[(vo+i)*2]=u.getX(i);uv[(vo+i)*2+1]=u.getY(i)}}
     if(g.index)for(let i=0;i<g.index.count;i++)idx[io+i]=g.index.getX(i)+vo;else for(let i=0;i<p.count;i++)idx[io+i]=i+vo;
     vo+=p.count;io+=g.index?g.index.count:p.count}
   const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.BufferAttribute(pos,3));out.setAttribute('normal',new THREE.BufferAttribute(nor,3));out.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-  out.setIndex(new THREE.BufferAttribute(idx,1));out.computeBoundingSphere();out.computeBoundingBox();return out}
+  if(col)out.setAttribute('color',new THREE.BufferAttribute(col,3));out.setIndex(new THREE.BufferAttribute(idx,1));out.computeBoundingSphere();out.computeBoundingBox();return out}
+/* A material that is nothing but a flat colour can share a draw call with every other one like it: the colour moves into the
+   vertices and one white material draws them all. Anything with a picture, a glow, see-through, its own shader or a colour that
+   changes while the game runs (userData.dyn) keeps its own material. */
+const VCM=new Map();
+function vcKey(m){if(!m||!(m instanceof LowPolyMaterial)||m.map||m.transparent||m.alphaTest||m.emissiveMap||m.vertexColors||m.skinning||m.polygonOffset||m.depthWrite===false||m.depthTest===false||m.userData.dyn||m.emissive.getHex()!==0||Object.prototype.hasOwnProperty.call(m,'onBeforeCompile'))return null;
+  return 'vc'+[m.side,m.shininess,m.specular.getHex(),m.flatShading?1:0,m.fog?1:0,m.toneMapped?1:0].join('_')}
+function vcMat(key,m){let v=VCM.get(key);if(!v){v=m.clone();v.color.setRGB(1,1,1);v.vertexColors=true;v.userData={cast:m.userData.cast,recv:m.userData.recv};v.needsUpdate=true;VCM.set(key,v)}return v}
 class Kit{constructor(){this.parts=new Map()}
   add(geo,mat,x,y,z,r,sx,sy,sz){const m=new THREE.Matrix4().compose(_bv.set(x,y,z),_bq.setFromEuler(_be.set(r?r[0]:0,r?r[1]:0,r?r[2]:0)),_bs.set(sx,sy,sz));
     let a=this.parts.get(mat);if(!a)this.parts.set(mat,a=[]);a.push([geo,m]);return this}
@@ -1281,7 +1295,10 @@ class Kit{constructor(){this.parts=new Map()}
   fbox(w,h,d,mat,x=0,y=0,z=0,r){return this.add(GEO.box,mat,x,y+h/2,z,r,w,h,d)}
   cyl(rad,h,mat,x=0,y=0,z=0,r,seg=14,top=1){return this.add(cylGeo(seg,top),mat,x,y,z,r,rad,h,rad)}
   sph(rad,mat,x=0,y=0,z=0,sy=1,seg=12){return this.add(sphGeo(seg),mat,x,y,z,null,rad,rad*sy,rad)}
-  build(shadow=true){const g=new THREE.Group();for(const [mat,list] of this.parts){const m=new THREE.Mesh(mergeGeos(list,mat.userData.tri),mat);
+  build(shadow=true){const g=new THREE.Group();let parts=this.parts;
+    if(this.vc){parts=new Map();for(const [mat,list] of this.parts){const k=vcKey(mat);if(!k){parts.set(mat,list);continue}const kk=k+'|'+(mat.userData.cast!==false?1:0)+(mat.userData.recv!==false?1:0);
+        let e=parts.get(kk);if(!e){e=[];e.mat=vcMat(kk,mat);parts.set(kk,e)}for(const [geo,m] of list)e.push([geo,m,mat.color])}}
+    for(const [key,list] of parts){const mat=list.mat||key,m=new THREE.Mesh(mergeGeos(list,mat.userData.tri),mat);
       m.castShadow=shadow&&mat.userData.cast!==false;m.receiveShadow=mat.userData.recv!==false;g.add(m)}return g}
   /* merge this kit into another (the static world) at a position and yaw */
   mergeInto(T,x,y,z,yaw=0){const M4=new THREE.Matrix4().compose(_bv.set(x,y,z),_bq.setFromEuler(_be.set(0,yaw,0)),_bs.set(1,1,1));
@@ -1331,7 +1348,8 @@ const ART=TX.art.map(t=>std({map:t,roughness:.6}));
 
 /* ---------- collision helpers ---------- */
 function sol(min,max,surf='wood',kind='furn'){const s=addSolid(min,max,{mat:surf,kind});staticBodies.push(physBox(min,max));return s}
-const STATIC=new Kit();   // world-space decor, merged once at the end of buildMap
+[MT.tvOn,MT.screen,MT.bulb,MT.shade].forEach(m=>{if(m)m.userData.dyn=true});
+const STATIC=new Kit();STATIC.vc=true;   // world-space decor, merged once at the end of buildMap
 
 /* ---------- physics props: built around their own floor-centre, wrapped so the group sits at the body's centre ---------- */
 const PROPS=[];
@@ -5163,9 +5181,9 @@ function buildBatches(){
       else if(o!==c.obj&&!o.isGroup&&o.type!=='Object3D')ok=false});
     if(!ok||!meshes.length)continue;
     c.ranges=[];
-    for(const m of meshes){const key=m.material.uuid+'|'+(m.castShadow?1:0)+(m.receiveShadow?1:0);let g=byKey.get(key);
-      if(!g){g={mat:m.material,cast:m.castShadow,recv:m.receiveShadow,list:[],nv:0,mesh:null,orig:null};byKey.set(key,g);BATCH.groups.push(g)}
-      const n=m.geometry.attributes.position.count;c.ranges.push({g,off:g.nv,n});g.list.push([m.geometry,m.matrixWorld.clone()]);g.nv+=n}
+    for(const m of meshes){const vk=vcKey(m.material),key=(vk||m.material.uuid)+'|'+(m.castShadow?1:0)+(m.receiveShadow?1:0);let g=byKey.get(key);
+      if(!g){g={mat:vk?vcMat(key,m.material):m.material,cast:m.castShadow,recv:m.receiveShadow,list:[],nv:0,mesh:null,orig:null};byKey.set(key,g);BATCH.groups.push(g)}
+      const n=m.geometry.attributes.position.count;c.ranges.push({g,off:g.nv,n});g.list.push([m.geometry,m.matrixWorld.clone(),vk?m.material.color:null]);g.nv+=n}
     if(c.body){c.p0=c.body.position.clone();c.q0=c.body.quaternion.clone()}
     c.in=true;c.obj.visible=false;c.ref.batch=c;BATCH.items.push(c)}
   for(const g of BATCH.groups){const geo=mergeGeos(g.list);g.list=null;
