@@ -3934,8 +3934,8 @@ const OPS={
     desc:'A ground sensor on his phone (G), two uses. After a short warning it listens for four seconds: every defender who moves in that time is marked through walls. Standing still is the only way to hide from it.'},
   latch:{name:'LATCH',role:'BREACHING SHOTGUN',armor:2,speed:1,armorMul:.9,gadget:'key',ai:'none',count:8,color:'#d98a4a',
     desc:'An under-barrel breaching shotgun (G), eight shells. One blast opens a hole in a soft wall, a barricade or a hatch from up to six metres, and hurts anyone standing close in front of it.'},
-  scatter:{name:'SCATTER',role:'CLUSTER CHARGE',armor:3,speed:.93,armorMul:.8,gadget:'cluster',ai:'none',count:2,color:'#e0564a',
-    desc:'Two cluster charges (G) for soft walls. The charge drills through and pushes four small grenades into the room on the far side, one after another. Stand clear, and know who is in there.'},
+  scatter:{name:'SCATTER',role:'CLUSTER CHARGE',armor:3,speed:.93,armorMul:.8,gadget:'cluster',ai:'none',count:3,color:'#e0564a',
+    desc:'Three cluster charges (G) for soft walls. The charge drills through and pushes four small grenades into the room on the far side, one after another. Stand clear, and know who is in there.'},
   brim:{name:'BRIM',role:'FACE SHIELD',armor:3,speed:.93,armorMul:.8,gadget:'visor',ai:'none',count:2,color:'#c8d2dc',
     desc:'A ballistic face shield on his helmet. It stops two headshots outright, shots that would otherwise kill, then it is spent. Nothing to press: it works by itself.'},
   caltrop:{name:'CALTROP',role:'SPIKE MAT',armor:2,speed:1,armorMul:.9,gadget:'spikes',ai:'none',count:2,color:'#b9a05a',
@@ -5636,7 +5636,7 @@ function tick(dt){updListener();sbTick(dt);bloodTrail(dt);WIND.value=time;updFan
     if(Math.random()<.2)SFX.cutter(c.p);if(c.t>=c.dur){GAD.cutters.splice(i,1);scene.remove(c.g);cutRect(c.w,c.u,c.w.y0,1.25,2.1);SFX.boom(c.p);camShake(.3);alertSound(c.p,30)}}
   for(let i=GAD.nades.length-1;i>=0;i--){const n=GAD.nades[i];
     if(n.team==='atk'&&n.kind!=='gascan'){const ag=adsAt(n.b.position);if(ag){adsZap(ag,n);GAD.nades.splice(i,1);PW.removeBody(n.b);scene.remove(n.m);continue}}
-    n.t-=dt;if(n.t<=0){GAD.nades.splice(i,1);PW.removeBody(n.b);scene.remove(n.m);const np=V3(n.b.position.x,n.b.position.y,n.b.position.z);if(n.kind==='emp')empGo(np);else if(n.kind==='breach'){if(!n.remote)explode(np,null,{wall:1.15,r:2.4,dmg:60,by:{team:PSIDE,who:'me'}})}else if(n.kind==='conc'){if(!n.remote)concArm(np)}else if(n.kind==='impact'){if(!n.remote)explode(np,null,{wall:.7,r:2.2,dmg:95,by:{team:PSIDE,who:'me'}})}else if(n.kind==='frag'){if(!n.remote)explode(np,null,{wall:.3,r:5,dmg:150,by:{team:PSIDE,who:'me'}})}   /* another player's grenade: their game does the damage and sends the blast */else if(n.kind==='puck'){if(!n.remote)explode(np,null,{wall:.25,r:3.4,dmg:95,by:{team:PSIDE,who:'me'}})}else if(n.kind==='zap')zapGo(np,n.remote);else if(n.kind==='smoke')smokeGo(np);else flashGo(np)}}
+    n.t-=dt;if(n.t<=0){GAD.nades.splice(i,1);PW.removeBody(n.b);scene.remove(n.m);const np=V3(n.b.position.x,n.b.position.y,n.b.position.z);if(n.kind==='emp')empGo(np);else if(n.kind==='breach'){if(!n.remote)explode(np,null,{wall:1.15,r:2.4,dmg:60,by:{team:PSIDE,who:'me'}})}else if(n.kind==='conc'){if(!n.remote)concArm(np)}else if(n.kind==='impact'){if(!n.remote)explode(np,null,{wall:.7,r:2.2,dmg:95,by:{team:PSIDE,who:'me'}})}else if(n.kind==='frag'){if(!n.remote)explode(np,null,{wall:.3,r:5,dmg:150,by:{team:PSIDE,who:'me'}})}   /* another player's grenade: their game does the damage and sends the blast */else if(n.kind==='puck'){if(!n.remote)explode(np,null,{wall:.25,r:3.4,dmg:190,by:{team:PSIDE,who:'me'}})}else if(n.kind==='zap')zapGo(np,n.remote);else if(n.kind==='smoke')smokeGo(np);else flashGo(np)}}
   if(physAwake())PW.step(1/60,dt,2);syncPhys();updToys(dt);updRagdolls(dt);updRound(dt);updDefuser(dt);updDG(dt);updPower(dt);updBlobs();updFxLights(dt);
   // particles / tracers
   updParts(dt);
