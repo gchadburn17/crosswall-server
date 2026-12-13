@@ -1322,10 +1322,12 @@ function vcKey(m){if(!m||!(m instanceof LowPolyMaterial)||m.map||m.transparent||
 function vcMat(key,m){let v=VCM.get(key);if(!v){v=m.clone();v.color.setRGB(1,1,1);v.vertexColors=true;v.userData={cast:m.userData.cast,recv:m.userData.recv};v.needsUpdate=true;VCM.set(key,v)}return v}
 /* The parts of a small model that never move against each other become one mesh per kind of surface (matt, metal): a device built
    from a dozen boxes is then two draw calls and not twelve. Lights, glass and anything listed in keep (or under it) stay as they are. */
-function fuse(g,keep){g.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(g.matrixWorld).invert(),by=new Map(),gone=[];
+function fuse(g,keep,flat){g.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(g.matrixWorld).invert(),by=new Map(),gone=[];
   g.traverse(o=>{if(!o.isMesh||o===g||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||!o.geometry.attributes.normal||o.children.length||!o.visible)return;
     if(keep)for(let q=o;q&&q!==g;q=q.parent)if(keep.includes(q))return;
-    const vk=vcKey(o.material);if(!vk)return;const key=vk+'|'+(o.castShadow?1:0)+(o.receiveShadow?1:0);let e=by.get(key);if(!e)by.set(key,e={mat:vcMat(key,o.material),cast:o.castShadow,recv:o.receiveShadow,list:[]});
+    const vk=vcKey(o.material);if(!vk)return;const key=(flat?'flat':vk)+'|'+(o.castShadow?1:0)+(o.receiveShadow?1:0);let e=by.get(key);
+    if(!e){let mat;if(flat){mat=VCM.get(key);if(!mat){mat=new LowPolyMaterial({color:0xffffff,roughness:.8,flatShading:o.material.flatShading});mat.vertexColors=true;VCM.set(key,mat)}}else mat=vcMat(key,o.material);   /* flat: a tiny model, matt and metal parts alike, as one mesh */
+      by.set(key,e={mat,cast:o.castShadow,recv:o.receiveShadow,list:[]})}
     e.list.push([o.geometry,new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),o.material.color]);gone.push(o)});
   for(const e of by.values()){const m=new THREE.Mesh(mergeGeos(e.list),e.mat);m.castShadow=e.cast;m.receiveShadow=e.recv;g.add(m)}
   for(const o of gone)o.parent.remove(o);return g}
@@ -3830,7 +3832,7 @@ function useExtra(){if(P.downed)return;if(PHASE!=='action'&&MODE!=='training')re
 const DRONE={active:false,pos:V3(),vel:V3(),yaw:0,pitch:-.05,g:null,onGround:true,dead:false};
 (function(){const g=new THREE.Group(),m=std({color:0x22262b,metalness:.4,roughness:.5});const body=new THREE.Mesh(new THREE.BoxGeometry(.2,.08,.26),m);body.position.y=.1;g.add(body);
   [[-.13,-.1],[.13,-.1],[-.13,.1],[.13,.1]].forEach(([x,z])=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.05,14),std({color:0x111,roughness:.9}));w.rotation.z=Math.PI/2;w.position.set(x,.07,z);g.add(w)});
-  const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),new THREE.MeshBasicMaterial({color:0x66e0ff}));eye.position.set(0,.13,-.13);g.add(eye);fuse(g);g.visible=false;scene.add(g);DRONE.g=g})();
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),new THREE.MeshBasicMaterial({color:0x66e0ff}));eye.position.set(0,.13,-.13);g.add(eye);fuse(g,null,true);g.visible=false;scene.add(g);DRONE.g=g})();
 function startDrone(p,yaw){mouseR=false;havePrev=false;DRONE.active=true;DRONE.dead=false;DRONE.pos.copy(p);DRONE.yaw=yaw;DRONE.pitch=-.05;DRONE.vel.set(0,0,0);DRONE.g.visible=false;hud.dronehud.classList.add('on');G.guns.forEach(w=>w.model.visible=false)}
 function endDrone(){if(DRONE.cam){DRONE.cam=null;DRONE.active=false;havePrev=false;hud.dronehud.classList.remove('on','jam','cam','sw');hud.dronehud._jam=false;feedText('DRONE · RECON FEED','WASD drive · Space hop · Click to mark a defender · Enter / E to leave the drone');
     $('specName').style.visibility='';if(P.alive&&G.w){G.w.model.visible=true;equip(G.slot,true)}return}
@@ -4278,7 +4280,7 @@ function dgBuild(kind){const M=dgMats(),g=new THREE.Group(),B=(w,h,d,m,x,y,z)=>{
   else if(kind==='alarm'){B(.1,.03,.1,M.dark,0,.015,0);C(.04,.05,M.yel,0,.055,0,8);B(.05,.02,.05,M.dark,0,.09,0);led=B(.02,.012,.02,M.red,0,.106,0)}
   else if(kind==='nitro'){B(.15,.05,.1,M.olive,0,0,0);B(.07,.03,.05,M.dark,0,.04,0);B(.012,.07,.012,M.dark,.05,.06,-.03);led=B(.02,.012,.02,M.red,-.04,.032,.03)}
   else if(kind==='ads'){B(.13,.04,.13,M.dark,0,.02,0);C(.035,.08,M.olive,0,.08,0,8);B(.06,.035,.11,M.dark,0,.137,.012);B(.03,.03,.04,M.teeth,0,.137,.08);led=B(.022,.012,.022,M.blue,0,.16,-.02)}
-  if(led)led.userData.isLed=1;return fuse(g)}
+  if(led)led.userData.isLed=1;return fuse(g,null,true)}
 /* AEGIS interceptors: the first two grenades to come within reach of a live one are shot out of the air */
 const ADS_R=4.5;
 function adsAt(bp){for(const g of DG.list)if(g.alive&&g.kind==='ads'&&g.emp<=0){const dx=g.p.x-bp.x,dy=g.p.y-bp.y,dz=g.p.z-bp.z;if(dx*dx+dy*dy+dz*dz<ADS_R*ADS_R)return g}return null}
@@ -5367,7 +5369,7 @@ function addCam(x,y,z,faceX,faceZ,name){const g=new THREE.Group();g.position.set
   head.add(new THREE.Mesh(CG.body,camMats.body));
   const lens=new THREE.Mesh(CG.lens,camMats.dark);lens.position.set(0,0,.16);head.add(lens);
   const led=new THREE.Mesh(CG.led,camLed);led.position.set(.035,.035,.155);head.add(led);
-  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});fuse(head,[led],true);scene.add(g);
   const cam={g,head,led,name,alive:true,base:g.rotation.y,pan:0,tilt:-.22,panT:Math.random()*10,scanT:Math.random()*.2,seeT:0,lastAlert:-9,
     p0:g.position.clone(),q0:g.quaternion.clone(),world:V3(),track:null};
   cam.item=attachWall(g,g.position.clone(),V3(.08,.1,.12),2);cam.id='c'+CAMS.length;CAMS.push(cam);return cam}
