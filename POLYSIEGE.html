@@ -3158,7 +3158,7 @@ function move(dt){
   const stk=DFZ.busy||P.snared>0||REINVM.on,f=stk?0:(keys.KeyW?1:0)-(keys.KeyS?1:0),s=stk?0:(keys.KeyD?1:0)-(keys.KeyA?1:0);
   if(keys.ShiftLeft&&f>0&&P.stance===0&&mouseR&&!G.reloading)mouseR=false;   // sprinting drops aim, like Siege
   const sprint=!P.downed&&keys.ShiftLeft&&f>0&&P.stance===0&&!mouseR&&!G.reloading&&P.lean===0&&G.meleeT<0;
-  G.sprintK=damp(G.sprintK,sprint&&P.onGround?1:0,sprint?7.5:11,dt);if(sprint)G.sprintLock=.2;else G.sprintLock=Math.max(0,G.sprintLock-dt);
+  G.sprintK=damp(G.sprintK,sprint&&P.onGround?1:0,sprint?9:15,dt);if(sprint)G.sprintLock=.12;else G.sprintLock=Math.max(0,G.sprintLock-dt);
   const op=myOp(),spdMul=(op.speed||1)*(G.w?G.w.move:1);
   const base=P.stance===2?CFG.prone:P.stance===1?CFG.crouch:sprint?CFG.sprint:CFG.walk;
   const speed=(P.downed?.42:base*spdMul*(1-hurtSlow()))*(P.inWire?.33:1)*(P.gel>0?.45:1)*(RUSH.t>0?1.2:1)   /* badly hurt: a bit slower */*lerp(1,CFG.adsMul,G.ads)*(f<0?.92:f===0&&s?lerp(.97,1,G.ads):1);   /* aiming: a side-step peek is not slowed any further */
@@ -3244,7 +3244,7 @@ function fire(){const w=G.w;if(DG.hb.on){hbToggle(false);G.triggerUp=false;retur
   const k=lerp(1,.7,G.ads)*(P.stK>1.5?.6:P.stK>.5?.8:1),pat=w.pat(G.shotIdx++);
   const v=pat[0]*k*(w.recV||1)*(G.shotIdx<=3?(w.recFirst||1):1),hz=(pat[1]*.45+(Math.random()-.5)*.0015)*k*(1-G.ads*.5)*(w.recH||1);P.pitch=clamp(P.pitch+v*.6,-1.5,1.5);P.yaw-=hz*.6;G.recPendP=(G.recPendP||0)+v*.4;G.recPendY=(G.recPendY||0)-hz*.4;G.recoilAcc+=v;G.recoilYawAcc-=hz;   // 60% snaps on the shot, 40% settles over the next frames
   G.bloom=Math.min(G.bloom+lerp(.0085,.003,G.ads),.08);
-  const big=w.key==='sg'?2.9:w.key==='pistol'||w.key==='hp45'?1.5:1;
+  const big=(w.key==='sg'?2.9:w.key==='pistol'||w.key==='hp45'?1.5:1)*Math.min(1,750/(w.rpm||600));
   G.kickV.z+=lerp(1.6,.9,G.ads)*big*.6;G.kickV.y+=lerp(.25,.12,G.ads)*big*.6;G.kickRV.x+=lerp(5.5,2.4,G.ads)*big*.6;G.kickRV.y+=(Math.random()-.5)*1.2;G.kickRV.z+=(Math.random()-.5)*1.8;
   {const sn=G.snap||(G.snap={z:0,y:0,rx:0,ry:0,rz:0}),ad=lerp(1,.45,G.ads);sn.z+=.026*big*ad;sn.y+=.0065*big*ad;sn.rx+=.055*big*ad;sn.ry+=(Math.random()-.5)*.034*ad;sn.rz+=(Math.random()-.5)*.055*ad;
     G.punchP=(G.punchP||0)+lerp(.0055,.0035,G.ads)*big;G.punchR=(G.punchR||0)+(Math.random()-.5)*.007*big}
@@ -4313,13 +4313,17 @@ function updViewmodel(dt,hs){const w=G.w;if(!w)return;const m=w.model,pp=w.parts
   const base=vmTmp.copy(w.hip).lerp(w.ads,ads);let x=base.x,y=base.y,z=base.z,rx=0,ry=0,rz=0;
   x+=Math.sin(time*1.3)*.002*(1-ads)+Math.sin(G.bobT)*.012*bobA;y+=Math.sin(time*2.1)*.0025*(1-ads*.7)-Math.abs(Math.cos(G.bobT))*.012*bobA-G.land*.05;rz+=Math.sin(G.bobT)*.03*bobA;
   ry+=G.sway.x*(1-ads*.7);rx+=G.sway.y*(1-ads*.7);x-=G.sway.x*.04*(1-ads);
-  y-=sp*.075;z+=sp*.02;rx-=sp*.42;ry+=sp*.06;rz+=sp*.08;rz+=P.stK*.04*(1-ads)-P.leanT*.25;x+=P.leanT*.01;
+  y-=sp*.075;z+=sp*.02;rx-=sp*.42;ry+=sp*.06;rz+=sp*.08;
+  {const sy=Math.sin(P.yaw),cy=Math.cos(P.yaw),lf=-P.vel.x*sy-P.vel.z*cy,lr=P.vel.x*cy-P.vel.z*sy,I=G.vmI||(G.vmI={f1:0,r1:0,f2:0,r2:0}),hk2=1-ads;
+    I.f1=damp(I.f1,lf,16,dt);I.r1=damp(I.r1,lr,16,dt);I.f2=damp(I.f2,lf,4.5,dt);I.r2=damp(I.r2,lr,4.5,dt);const df=I.f1-I.f2,dr=I.r1-I.r2;
+    x-=dr*.006*hk2;z+=df*.006*hk2;y-=Math.abs(df)*.002*hk2;rz-=(dr*.035+lr*.008)*hk2;ry+=dr*.02*hk2;
+    if(sp>.01){x+=Math.sin(G.bobT)*.018*sp;y-=Math.abs(Math.cos(G.bobT))*.014*sp;rz+=Math.sin(G.bobT)*.05*sp;ry+=Math.cos(G.bobT)*.03*sp}}rz+=P.stK*.04*(1-ads)-P.leanT*.25;x+=P.leanT*.01;
   /* fully aimed: the sight stays locked on the crosshair; only recoil moves it */
   const lk=G.ads*.985;x=lerp(x,base.x,lk);y=lerp(y,base.y,lk);rx*=1-lk;ry*=1-lk;rz*=1-lk;
   /* aimed: the gun only comes straight back on a shot (and rolls a touch). It does not lift or tilt, so the reticle stays exactly on the
      line the bullets take: all the climb you see is the view itself kicking, and the round lands where the mark is */
-  {const hk=1-G.ads,rk=1-G.ads*.8;z+=G.kick.z;y+=G.kick.y*hk;rx+=G.kickR.x*hk;ry+=G.kickR.y*.3*hk;rz+=G.kickR.z*.3*rk;
-  if(G.snap){const sn=G.snap,dc=Math.exp(-dt*24);z+=sn.z;y+=sn.y*hk;rx+=sn.rx*hk;ry+=sn.ry*hk;rz+=sn.rz*rk;sn.z*=dc;sn.y*=dc;sn.rx*=dc;sn.ry*=dc;sn.rz*=dc}}
+  {const hk=1-G.ads,rk=1-G.ads*.8;z+=Math.min(G.kick.z,lerp(.07,.004,G.ads));y+=G.kick.y*hk;rx+=G.kickR.x*hk;ry+=G.kickR.y*.3*hk;rz+=G.kickR.z*.3*rk;
+  if(G.snap){const sn=G.snap,dc=Math.exp(-dt*24);z+=Math.min(sn.z,lerp(.05,.002,G.ads));y+=sn.y*hk;rx+=sn.rx*hk;ry+=sn.ry*hk;rz+=sn.rz*rk;sn.z*=dc;sn.y*=dc;sn.rx*=dc;sn.ry*=dc;sn.rz*=dc}}
   if(G.equipT>0){G.equipT-=dt;const e=Math.pow(clamp(G.equipT/.5,0,1),2);y-=e*.35;rx-=e*1.1;rz+=e*.4}
   if(G.meleeT>=0){G.meleeT+=dt;const k=G.meleeT/.5,e=Math.sin(Math.PI*clamp(k,0,1));z-=e*.18;ry-=e*.5;rz+=e*.6;x-=e*.08;if(k>=1)G.meleeT=-1}
   if(G.inspT>=0){G.inspT+=dt;const k=G.inspT/2.4;if(k>=1||mouseL||mouseR||hs>3)G.inspT=-1;else{const e=Math.sin(Math.PI*clamp(k*1.25,0,1)),e2=Math.sin(Math.PI*clamp((k-.45)*1.8,0,1));ry-=e*1.1;rz+=e*.35;x-=e*.08;z+=e*.06;rx+=e2*.6;ry+=e2*.6}}
