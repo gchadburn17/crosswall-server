@@ -1439,7 +1439,7 @@ function spawnDebris(pos,size,mat,vel,spin=6,life=14){while(DEBRIS.length&&(DEBR
   const b=new CANNON.Body({mass:Math.max(.15,size.x*size.y*size.z*900),shape:new CANNON.Box(new CANNON.Vec3(size.x/2,size.y/2,size.z/2)),position:cv(pos),linearDamping:.05,angularDamping:.1});
   b.velocity.set(vel.x,vel.y,vel.z);b.angularVelocity.set(rand(-spin,spin),rand(-spin,spin),rand(-spin,spin));b.sleepSpeedLimit=.2;b.sleepTimeLimit=.6;b.collisionFilterGroup=4;b.collisionFilterMask=1;PW.addBody(b);   // lands on floors, furniture and bodies, not on other chips
   const o={body:b,i:debFree.pop(),size:size.clone(),pos:pos.clone(),life,die:performance.now()+life*1000};debIM.setColorAt(o.i,mat.color);debIM.instanceColor.needsUpdate=true;debSync(o);debIM.instanceMatrix.needsUpdate=true;DEBRIS.push(o);return o}
-function killCell(c,dir,force=3){if(c.rfI!=null)reinCellKilled(c);if(!c.alive)return;shDirty();if(self.NETG&&NETG.active&&!NETG.applying)NETG.w('cell',{i:CELLS.indexOf(c),d:dir?[dir.x,dir.y,dir.z]:null});c.alive=false;c.solid.alive=false;c.body.removeShape(c.shape);c.body.aabbNeedsUpdate=true;c.body.wakeUp&&c.body.wakeUp();
+function killCell(c,dir,force=3){if(c.rfI!=null)reinCellKilled(c);if(!c.alive)return;shDirty(0,!(c.w&&c.w.out));if(self.NETG&&NETG.active&&!NETG.applying)NETG.w('cell',{i:CELLS.indexOf(c),d:dir?[dir.x,dir.y,dir.z]:null});c.alive=false;c.solid.alive=false;c.body.removeShape(c.shape);c.body.aabbNeedsUpdate=true;c.body.wakeUp&&c.body.wakeUp();
   _m4.makeScale(0,0,0);c.im.setMatrixAt(c.id,_m4);c.im.instanceMatrix.needsUpdate=true;
   const ctr=c.min.clone().add(c.max).multiplyScalar(.5),mat=c.type==='rein'?debMats.metal:c.type==='ext'?debMats.ext:c.type==='hard'&&c.w&&c.w.out?debMats.sidingY:debMats.drywall;
   const k=c.type==='rein'?1:(DEBF.n>16?0:DEBF.n>8?1:2);DEBF.n+=k;for(let i=0;i<k;i++){const s=V3(rand(.12,.26),rand(.1,.22),rand(.03,.1));const v=(dir?dir.clone().multiplyScalar(force*rand(.6,1.2)):V3()).add(V3(rand(-1,1),rand(0,1.6),rand(-1,1)));
@@ -3919,8 +3919,11 @@ class Actor{
 function makeRagdoll(a,dir,hitP,head){const b=a.body;a.root.updateMatrixWorld(true);const bodies={},meshes=[];
   for(const L of b.L){const m=L.m,wp=m.getWorldPosition(V3()),wq=m.getWorldQuaternion(new THREE.Quaternion());
     const g=m.geometry;g.computeBoundingBox();const s=g.boundingBox.getSize(V3()).multiply(m.scale);
-    const rb=new CANNON.Body({mass:L.name==='torso'?18:L.name==='pelvis'?12:L.name==='head'?5:4,shape:L.name==='head'?new CANNON.Sphere(.12):new CANNON.Box(new CANNON.Vec3(s.x/2,s.y/2,s.z/2)),
-      position:cv(wp),linearDamping:.12,angularDamping:.35});rb.quaternion.set(wq.x,wq.y,wq.z,wq.w);rb.allowSleep=true;rb.sleepSpeedLimit=.3;rb.sleepTimeLimit=.45;if(!/torso|pelvis|head/.test(L.name))rb.collisionFilterMask=-1^2;PW.addBody(rb);
+    const limb=!/torso|pelvis|head/.test(L.name),rb=new CANNON.Body({mass:L.name==='torso'?18:L.name==='pelvis'?12:L.name==='head'?5:4,shape:L.name==='head'?new CANNON.Sphere(.12):limb?undefined:new CANNON.Box(new CANNON.Vec3(s.x/2,s.y/2,s.z/2)),
+      position:cv(wp),linearDamping:.12,angularDamping:.35});rb.quaternion.set(wq.x,wq.y,wq.z,wq.w);rb.allowSleep=true;rb.sleepSpeedLimit=.3;rb.sleepTimeLimit=.45;
+    if(limb){const h=[s.x/2,s.y/2,s.z/2],ax=h[0]>=h[1]&&h[0]>=h[2]?0:h[1]>=h[2]?1:2,rad=Math.max(.03,(h[0]+h[1]+h[2]-h[ax])/2),d=h[ax]-rad,o=[0,0,0];
+      if(d>.01){o[ax]=d;rb.addShape(new CANNON.Sphere(rad),new CANNON.Vec3(o[0],o[1],o[2]));rb.addShape(new CANNON.Sphere(rad),new CANNON.Vec3(-o[0],-o[1],-o[2]))}else rb.addShape(new CANNON.Sphere(rad));rb.angularDamping=.5;rb.collisionFilterMask=-1^2}
+    PW.addBody(rb);
     const vis=m.clone();vis.visible=true;vis.position.copy(wp);vis.quaternion.copy(wq);scene.add(vis);
     // carry the small attached pieces (helmet, vest, boots) along with each limb
     const extras=[];L.piv.children.forEach(ch=>{if(ch!==m&&ch.isMesh&&!b.L.some(x=>x.piv===ch)){const c=ch.clone();c.visible=true;c.matrixAutoUpdate=false;extras.push({c,src:ch});scene.add(c)}});
@@ -4380,13 +4383,13 @@ function fxOverlay(){const u=upMat.uniforms,menu=PHASE==='menu';
 const SHB={dirty:true,now:true,since:0,last:0,t:0,n:0,cam:new THREE.PerspectiveCamera(1,1,.01,.02)};SHB.cam.position.set(0,-900,0);   // the bake runs as a normal draw through a camera that sees nothing, so only the shadow map is filled
 /* the building changed. A re-bake costs about as much as a whole extra frame, and a gunfight breaks wall pieces several times a second:
    so it waits until nothing has broken for 0.8 s (or, in a long exchange, 4 s have passed). A new round or a settings change bakes at once */
-function shDirty(now){const t=performance.now();if(!SHB.dirty){SHB.dirty=true;SHB.since=t}SHB.last=t;if(now)SHB.now=true}
+function shDirty(now,soft){const t=performance.now();if(!SHB.dirty){SHB.dirty=true;SHB.since=t;SHB.wait=9e9}SHB.last=t;SHB.wait=Math.min(SHB.wait||9e9,soft?5000:2500);if(now)SHB.now=true}
 function shadowBake(){SHB.dirty=false;SHB.now=false;if(!R.shadowMap.enabled||!sun.castShadow)return;const hid=[];for(const a of ACTORS){const r=a.root;if(r&&r.visible){r.visible=false;hid.push(r)}}if(DRONE.g&&DRONE.g.visible){DRONE.g.visible=false;hid.push(DRONE.g)}
   R.shadowMap.needsUpdate=true;sun.shadow.needsUpdate=true;R.setRenderTarget(null);R.render(scene,SHB.cam);SHB.n++;for(const r of hid)r.visible=true}
 function sizeTargets(){const pr=qualityPR();R.setPixelRatio(pr);R.setSize(innerWidth,innerHeight);
   cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix();pMat.uniforms.scale.value=innerHeight*pr*400/720;thermSize()}
 function renderFrame(dt,showVM){cam.updateMatrixWorld();frameN++;
-  if(SHB.dirty){const t=performance.now();if(SHB.now||t-SHB.last>800||t-SHB.since>4000){SHB.t=t;shadowBake()}}
+  if(SHB.dirty){const t=performance.now();if(SHB.now||t-SHB.since>15000||t-SHB.last>(SHB.wait||2500)&&time-G.lastShot>2.5&&time-(HFX.lastHurt||-9)>2.5){SHB.t=t;shadowBake()}}
   R.setRenderTarget(null);R.clear();R.render(scene,cam);thermalPass(showVM);
   if(showVM){if(G.w&&(CAMO.on.value||CAMO2.on.value||CAMO3.on.value)){G.w.model.updateMatrixWorld(true);CAMO.inv.value.copy(G.w.model.matrixWorld).invert()}R.clearDepth();R.render(vmScene,vmCam)}
   upMat.uniforms.t.value+=dt;fxOverlay()}
@@ -4501,11 +4504,11 @@ function prewarmFx(){const tmp=[];if(!prewarmFx.done){prewarmFx.done=true;try{tm
    is drawn once, hidden things included, into a corner four pixels wide, through a camera that takes in the whole map.
    Lights are left alone (showing a hidden one would rebuild every shader), and so are the props that live inside the merged batches */
 const WARM={cam:new THREE.OrthographicCamera(-320,320,320,-320,1,1400),n:0,ms:0};WARM.cam.up.set(0,0,-1);WARM.cam.position.set(0,700,0);WARM.cam.lookAt(0,0,0);
-function warmDraw(){if(window.__nowarm)return;const t0=performance.now(),hid=[],keep=new Set(BATCH.items.map(c=>c.obj)),dr=pGeo.drawRange.count;
+function warmDraw(){if(window.__nowarm)return;const t0=performance.now(),hid=[],keep=new Set(WARM.props?BATCH.items.map(c=>c.obj):[]),dr=pGeo.drawRange.count;   /* the first time, the furniture inside the merged batches is drawn too: its own shaders and buffers are then ready for the moment a piece is shot loose */
   const open=root=>{root.traverse(o=>{if(o.isLight)for(let p=o;p;p=p.parent)keep.add(p)});root.traverse(o=>{if(!o.visible&&!keep.has(o)){o.visible=true;hid.push(o)}})};
   try{open(scene);open(vmScene);pGeo.setDrawRange(0,1);R.setViewport(0,0,4,4);R.setScissor(0,0,4,4);R.setScissorTest(true);
     WARM.cam.updateMatrixWorld();R.render(scene,WARM.cam);R.render(vmScene,WARM.cam)}catch(e){}
-  for(const o of hid)o.visible=false;pGeo.setDrawRange(0,dr);R.setScissorTest(false);R.setViewport(0,0,innerWidth,innerHeight);WARM.n++;WARM.ms=performance.now()-t0}
+  for(const o of hid)o.visible=false;WARM.props=true;pGeo.setDrawRange(0,dr);R.setScissorTest(false);R.setViewport(0,0,innerWidth,innerHeight);WARM.n++;WARM.ms=performance.now()-t0}
 /* round intro: number, your side and the site, match point when one more round decides it */
 function roundBanner(){const e=$('rban');if(!e)return;if(MODE==='training'){e.className='';return}const need=Math.ceil(((self.NETG&&NETG.active&&NETG.rounds)||SET.rounds)/2),mp=SCORE.atk===need-1||SCORE.def===need-1;
   e.children[0].textContent='ROUND '+ROUND;e.children[1].textContent=(PSIDE==='atk'?'ATTACK':'DEFEND')+(MODE==='assault'?' · '+OBJ.name:'')+(NIGHT?' · NIGHT':'');e.children[2].textContent=mp?(SCORE.atk===need-1&&SCORE.def===need-1?'FINAL ROUND':'MATCH POINT'):'';
@@ -5997,15 +6000,15 @@ function buildBatches(){
   BATCH.on=true}
 /* take one item out of the batch: its triangles collapse to a point (drawn as nothing) and its own mesh shows */
 function unbatch(c){if(!c||!c.in)return;c.in=false;c.obj.visible=true;
-  for(const r of c.ranges){r.g.mesh.geometry.attributes.position.array.fill(0,r.off*3,(r.off+r.n)*3);BATCH.dirty.add(r.g)}}
+  for(const r of c.ranges){const g=r.g;g.mesh.geometry.attributes.position.array.fill(0,r.off*3,(r.off+r.n)*3);g.d0=Math.min(g.d0??1e9,r.off*3);g.d1=Math.max(g.d1??0,(r.off+r.n)*3);BATCH.dirty.add(g)}}
 /* once a frame, after physics: any batched prop whose body has moved leaves the batch */
 function batchTick(){if(!BATCH.on)return;
   for(const p of PROPS){const c=p.batch;if(!c||!c.in)continue;const b=p.b;if(b.sleepState===CANNON.Body.SLEEPING)continue;
     const q=b.quaternion,q0=c.q0,dq=Math.abs(q.x*q0.x+q.y*q0.y+q.z*q0.z+q.w*q0.w);
     if(b.position.distanceTo(c.p0)>2e-3||dq<.99999)unbatch(c)}
-  if(BATCH.dirty.size){for(const g of BATCH.dirty)g.mesh.geometry.attributes.position.needsUpdate=true;BATCH.dirty.clear()}}
+  if(BATCH.dirty.size){for(const g of BATCH.dirty){const a=g.mesh.geometry.attributes.position;if(g.d1>g.d0){a.updateRange.offset=g.d0;a.updateRange.count=g.d1-g.d0}a.needsUpdate=true;g.d0=1e9;g.d1=0}BATCH.dirty.clear()}}
 function rebatchAll(){if(!BATCH.on)return;
-  for(const g of BATCH.groups){const a=g.mesh.geometry.attributes.position;a.array.set(g.orig);a.needsUpdate=true}
+  for(const g of BATCH.groups){const a=g.mesh.geometry.attributes.position;a.array.set(g.orig);a.updateRange.count=-1;a.needsUpdate=true;g.d0=1e9;g.d1=0}
   for(const c of BATCH.items){c.in=true;c.obj.visible=false}BATCH.dirty.clear()}
 
 /* ================================================================ OPERATOR ICONS
