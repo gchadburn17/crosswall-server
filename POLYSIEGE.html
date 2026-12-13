@@ -1734,9 +1734,27 @@ function updToys(dt){TOYS.t+=dt;if(!TOYS.balIM)return;if((++TOYS.fr&1)===0)ballo
     const gl=TOYS.goal;if(gl&&!o.back&&bp.x>gl.x0&&bp.x<gl.x1&&bp.z>gl.z0&&bp.z<gl.z1&&bp.y<gl.y1){TOYS.goals++;o.back=1.4;toyCheer('GOAL · '+TOYS.goals)}
     if(o.back>0&&(o.back-=dt)<=0)toyHome(o);else if(bp.y<-3||Math.abs(bp.x)>60||Math.abs(bp.z)>60)toyHome(o);
     o.py=bp.y;o.pv[0]=v.x;o.pv[1]=v.y;o.pv[2]=v.z}}
+/* contact shade: a soft dark patch on the floor under every piece of furniture. Rooms are lit by lamps that cast no shadows, so
+   without it things look as if they float. One mesh for all of them: 8 corners each, dark inside the footprint and fading out over
+   a hand's width. The patch follows a prop that is pushed, and goes away while the prop is tipped over or in the air. */
+const GSH={n:0,max:320,mesh:null,pos:null,dyn:[]};
+function gshInit(){const N=GSH.max,pos=new Float32Array(N*24),uv=new Float32Array(N*16),idx=new Uint16Array(N*30),Q=[0,1,2,0,2,3, 0,4,5,0,5,1, 1,5,6,1,6,2, 2,6,7,2,7,3, 3,7,4,3,4,0];
+  for(let i=0;i<N;i++){for(let k=0;k<8;k++){uv[i*16+k*2]=.5;uv[i*16+k*2+1]=k<4?.5:0}for(let k=0;k<30;k++)idx[i*30+k]=i*8+Q[k]}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.setDrawRange(0,0);
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:TX.radial,color:0x000000,transparent:true,opacity:.56,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+  m.frustumCulled=false;m.renderOrder=1;m.name='gsh';scene.add(m);GSH.mesh=m;GSH.pos=pos}
+function gshSet(i,x,y,z,hw,hd,yaw){const mg=Math.min(.34,.15+.5*Math.min(hw,hd)),p=GSH.pos,c=Math.cos(yaw),s=Math.sin(yaw),o=i*24;
+  for(let k=0;k<8;k++){const e=k<4?0:mg,q=k&3,lx=(q<2?-1:1)*(hw+e),lz=(q===0||q===3?-1:1)*(hd+e);p[o+k*3]=x+lx*c+lz*s;p[o+k*3+1]=y;p[o+k*3+2]=z-lx*s+lz*c}
+  GSH.mesh.geometry.attributes.position.needsUpdate=true}
+function gshAdd(x,y,z,w,d,yaw=0){if(!GSH.mesh)gshInit();if(GSH.n>=GSH.max)return -1;const i=GSH.n++;gshSet(i,x,y+.022,z,w/2,d/2,yaw);GSH.mesh.geometry.setDrawRange(0,GSH.n*30);return i}
+function gshHide(i){GSH.pos.fill(0,i*24,i*24+24);GSH.mesh.geometry.attributes.position.needsUpdate=true}
+function gshTick(){for(const p of GSH.dyn){const b=p.b,q=b.quaternion,P=b.position;if(P.x===p.gx&&P.y===p.gy&&P.z===p.gz&&q.w===p.gw)continue;p.gx=P.x;p.gy=P.y;p.gz=P.z;p.gw=q.w;
+    if(1-2*(q.x*q.x+q.z*q.z)<.94||Math.abs(b.velocity.y)>.6){gshHide(p.gsh);continue}
+    gshSet(p.gsh,P.x,P.y-p.half.y+.022,P.z,p.half.x,p.half.z,Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z)))}}
 function prop(group,half,pos,mass,surf='wood',yaw=0){group.position.copy(pos);group.rotation.y=yaw;scene.add(group);
   const b=new CANNON.Body({mass,shape:new CANNON.Box(new CANNON.Vec3(half.x,half.y,half.z)),position:cv(pos),linearDamping:.12,angularDamping:.25});
-  b.quaternion.setFromEuler(0,yaw,0);b.sleepSpeedLimit=.15;b.allowSleep=true;b.sleep();PW.addBody(b);const p={g:group,b,half,surf,mass};PROPS.push(p);return p}
+  b.quaternion.setFromEuler(0,yaw,0);b.sleepSpeedLimit=.15;b.allowSleep=true;b.sleep();PW.addBody(b);const p={g:group,b,half,surf,mass};PROPS.push(p);
+  if(Math.max(half.x,half.z)>=.13){p.gsh=gshAdd(pos.x,pos.y-half.y,pos.z,half.x*2,half.z*2,yaw);if(p.gsh>=0){p.gx=pos.x;p.gy=pos.y;p.gz=pos.z;p.gw=b.quaternion.w;GSH.dyn.push(p)}}return p}
 function wrap(k,hy,shadow=true){const inner=k.build(shadow);inner.position.y=-hy;const g=new THREE.Group();g.add(inner);return g}
 /* place a prop whose footprint is w×d and height h, standing on floor height fy */
 function place(k,w,h,d,x,fy,z,mass,yaw=0,surf='wood'){const small=Math.max(w,h,d)<.6&&mass<15;return prop(wrap(k,h/2,!small),V3(w/2,h/2,d/2),V3(x,fy+h/2,z),mass,surf,yaw)}
@@ -1807,13 +1825,13 @@ const SF={
     for(let i=0;i<=n;i++){const u=(along?z0:x0)+i*len/n;if(along)k.fbox(.006,h-.2,.008,MT.groove,fx,.13,u);else k.fbox(.008,h-.2,.006,MT.groove,u,.13,fz)}
     if(along)k.fbox(.006,.004,d,MT.groove,fx,h-.25,cz);else k.fbox(w,.004,.006,MT.groove,cx,h-.25,fz);
     for(let i=0;i<n;i++){const u=(along?z0:x0)+(i+.5)*len/n;if(along)k.fbox(.025,.02,.12,MT.chrome,fx+(opts.face>0?.012:-.012),h-.2,u);else k.fbox(.12,.02,.025,MT.chrome,u,h-.2,fz+(opts.face>0?.012:-.012))}
-    sol(V3(x0,0,z0),V3(x1,h,z1),'wood').thick=true},
+    gshAdd(cx,0,cz,w,d,0);sol(V3(x0,0,z0),V3(x1,h,z1),'wood').thick=true},
   bookshelf(x,z,w,d,h,yaw=0,fy=0){const k=new Kit();k.fbox(w,h,.02,MT.woodDark,0,0,-d/2+.01);[-1,1].forEach(s=>k.fbox(.03,h,d,MT.woodDark,s*(w/2-.015),0,0));k.fbox(w,.03,d,MT.woodDark,0,h-.03,0);
     const rows=Math.floor(h/.42);for(let i=0;i<rows;i++){k.fbox(w-.06,.025,d,MT.woodDark,0,i*.42,0);k.fbox(w-.08,.34,d-.06,MT.books,0,i*.42+.025,.01)}
-    k.mergeInto(STATIC,x,fy,z,yaw);const c=Math.abs(Math.cos(yaw))>.5,hx=c?w/2:d/2,hz=c?d/2:w/2;sol(V3(x-hx,fy,z-hz),V3(x+hx,fy+h,z+hz),'wood').thick=true},
+    if(fy===0||fy===U2)gshAdd(x,fy,z,w,d,yaw);k.mergeInto(STATIC,x,fy,z,yaw);const c=Math.abs(Math.cos(yaw))>.5,hx=c?w/2:d/2,hz=c?d/2:w/2;sol(V3(x-hx,fy,z-hz),V3(x+hx,fy+h,z+hz),'wood').thick=true},
   wardrobe(x,z,w,d,h,yaw=0,fy=0){const k=new Kit();k.fbox(w,h,d,MT.white,0,0,0);k.fbox(.006,h-.12,.01,MT.groove,0,.06,d/2);k.fbox(w,.006,.01,MT.groove,0,.1,d/2);
     [-1,1].forEach(s=>k.fbox(.02,.3,.03,MT.chrome,s*.05,h*.48,d/2+.015));k.fbox(w+.04,.05,d+.04,MT.white,0,h,0);
-    k.mergeInto(STATIC,x,fy,z,yaw);const c=Math.abs(Math.cos(yaw))>.5,hx=c?w/2:d/2,hz=c?d/2:w/2;sol(V3(x-hx,fy,z-hz),V3(x+hx,fy+h,z+hz),'wood').thick=true},
+    if(fy===0||fy===U2)gshAdd(x,fy,z,w,d,yaw);k.mergeInto(STATIC,x,fy,z,yaw);const c=Math.abs(Math.cos(yaw))>.5,hx=c?w/2:d/2,hz=c?d/2:w/2;sol(V3(x-hx,fy,z-hz),V3(x+hx,fy+h,z+hz),'wood').thick=true},
   appliance(x,z,w,d,h,kind,yaw=0,fy=0){const k=new Kit();
     if(kind==='fridge'){k.fbox(w,h,d,MT.steel,0,0,0);k.fbox(w-.02,.006,.01,MT.black,0,h*.62,d/2);[[h*.3,.5],[h*.8,.3]].forEach(([y,l])=>k.fbox(.025,l,.03,MT.chrome,-w/2+.08,y-l/2,d/2+.02))}
     if(kind==='stove'){k.fbox(w,h,d,MT.steel,0,0,0);k.fbox(w-.02,.012,d-.02,MT.black,0,h,0);[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>k.cyl(.08,.012,MT.metalDark,a*w/4,h+.012,b*d/4,null,16));
@@ -1826,7 +1844,7 @@ const SF={
     if(kind==='dresser'){k.fbox(w,h,d,MT.woodDark,0,0,0);for(let i=0;i<3;i++){k.fbox(w-.04,.006,.01,MT.black,0,.08+i*(h-.1)/3,d/2);k.fbox(.16,.02,.02,MT.chrome,0,(i+.55)*(h-.1)/3+.06,d/2+.01)}}
     if(kind==='workbench'){k.fbox(w,.06,d,MT.woodDark,0,h-.06,0);k.fbox(w-.1,.03,d-.1,MT.woodDark,0,.2,0);[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>k.fbox(.07,h-.06,.07,MT.woodDark,a*(w/2-.05),0,b*(d/2-.05)));
       k.fbox(.3,.18,.2,MT.plasticR,-w/4,h,0);k.fbox(.12,.12,.12,MT.card,w/4,h,.05)}
-    k.mergeInto(STATIC,x,fy,z,yaw);const c=Math.abs(Math.cos(yaw))>.5,hx=c?w/2:d/2,hz=c?d/2:w/2;
+    if(fy===0||fy===U2)gshAdd(x,fy,z,w,d,yaw);k.mergeInto(STATIC,x,fy,z,yaw);const c=Math.abs(Math.cos(yaw))>.5,hx=c?w/2:d/2,hz=c?d/2:w/2;
     {const so=sol(V3(x-hx,fy,z-hz),V3(x+hx,fy+h,z+hz),kind==='fridge'||kind==='stove'||kind==='washer'||kind==='filing'||kind==='shelving'||kind==='heater'?'metal':'wood');if(kind==='dresser')so.thick=true}}
 };
 /* wall-hung pieces: built at a wall face (n = direction pointing into the room) and registered to fall with the wall */
@@ -5639,7 +5657,7 @@ const syncOne=(o,b)=>{o.position.copy(b.interpolatedPosition);o.quaternion.copy(
 /* anti-tunnelling: finer physics steps plus a speed cap, so props, debris and bodies can't skip through thin walls or furniture */
 PW.addEventListener('preStep',()=>{const nb=GAD.nades.length?new Set(GAD.nades.map(n=>n.b)):null;for(const b of PW.bodies){if(b.mass<=0||b.sleepState===2||nb&&nb.has(b))continue;
   const v=b.velocity,sq=v.x*v.x+v.y*v.y+v.z*v.z;if(sq>121){const k=11/Math.sqrt(sq);v.x*=k;v.y*=k;v.z*=k}}});
-function syncPhys(){if(DEBRIS.length&&DEBRIS[0].die<performance.now())debDrop(DEBRIS.shift());DEBF.n=0;for(const p of PROPS)syncOne(p.g,p.b);
+function syncPhys(){if(DEBRIS.length&&DEBRIS[0].die<performance.now())debDrop(DEBRIS.shift());DEBF.n=0;for(const p of PROPS)syncOne(p.g,p.b);gshTick();
   /* a chip that has come to rest leaves the physics world (it stays where it lies); a blast nearby wakes it again */
   let mv=false;for(const o of DEBRIS){if(o.fz)continue;if(o.i!=null){debSync(o);mv=true}else syncOne(o.mesh,o.body);if(o.body.sleepState===2){o.sl=(o.sl||0)+1;if(o.sl>45){PW.removeBody(o.body);o.fz=1}}else o.sl=0}
   if(mv)debIM.instanceMatrix.needsUpdate=true;for(const n of GAD.nades)syncOne(n.m,n.b);batchTick()}
