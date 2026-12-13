@@ -3348,7 +3348,7 @@ const ACTORS=[],RAGDOLLS=[];
 const DIFF=[{n:'RECRUIT',react:.75,acc:.35,burst:[2,4],hp:90,headP:.04},{n:'REGULAR',react:.5,acc:.5,burst:[3,5],hp:100,headP:.07},{n:'VETERAN',react:.34,acc:.64,burst:[3,6],hp:110,headP:.1},{n:'ELITE',react:.22,acc:.78,burst:[4,7],hp:120,headP:.14}];
 let SQUAD_PUSH=false;
 const hm=o=>linM(new THREE.MeshStandardMaterial(o.dk||o.metalness>=.5||o.transparent?o:Object.assign({dk:'cloth'},o)));   // what a soldier wears is cloth unless it says otherwise
-const HGEO={};const hBox=(w,h,d)=>HGEO['b'+w+'_'+h+'_'+d]||(HGEO['b'+w+'_'+h+'_'+d]=new THREE.BoxGeometry(w,h,d));const hSph=(r,a,b,c,d2,e,f)=>{const k='s'+[r,a,b,c,d2,e,f].join('_');return HGEO[k]||(HGEO[k]=new THREE.SphereGeometry(r,a,b,c,d2,e,f))};
+const HGEO={};const hBox=(w,h,d)=>HGEO['b'+w+'_'+h+'_'+d]||(HGEO['b'+w+'_'+h+'_'+d]=Math.min(w,h,d)>=.02?rboxGeo(w,h,d,Math.min(.006,Math.min(w,h,d)*.22)):new THREE.BoxGeometry(w,h,d));const hSph=(r,a,b,c,d2,e,f)=>{const k='s'+[r,a,b,c,d2,e,f].join('_');return HGEO[k]||(HGEO[k]=new THREE.SphereGeometry(r,a,b,c,d2,e,f))};
 const hMerge=(k,parts)=>HGEO[k]||(HGEO[k]=mergeGeos(parts.map(([g,x,y,z])=>[g,new THREE.Matrix4().makeTranslation(x,y,z)])));
 const TMATS={};function teamMats(team){return TMATS[team]||(TMATS[team]=bodyGear(teamMats0(team),team))}
 /* uniforms in camo (attackers multicam, defenders urban), gear in darker solid colours */
@@ -3450,14 +3450,25 @@ const hRBox=(w,h,d,r=.012)=>{const k='rb'+[w,h,d,r].join('_');if(HGEO[k])return 
 const hSeg=(k,r,ws,hs,p0,pl,t0,tl)=>HGEO['s'+k]||(HGEO['s'+k]=new THREE.SphereGeometry(r,ws,hs,p0,pl,t0,tl));
 /* a faceted tube: rings (lowest first) of n points on an ellipse, joined and capped. A ring is [y, rx, rz, cx, cz, w]; w says how
    much that ring follows the PARENT joint (0 = this bone only, 1 = the parent only): that is what makes a joint bend smoothly */
-const pLoft=(key,rings,n=8,rot=Math.PI/8)=>{if(HGEO[key])return HGEO[key];const pos=[],up=[],R=rings.map(([y,rx,rz,cx=0,cz=0,w=0])=>{const a=[];for(let i=0;i<n;i++){const t=rot+i/n*TAU;a.push([cx+Math.sin(t)*rx,y,cz+Math.cos(t)*rz,w])}return a});
+const pLoft=(key,rings,n=12,rot=Math.PI/12)=>{if(HGEO[key])return HGEO[key];const pos=[],up=[],R=rings.map(([y,rx,rz,cx=0,cz=0,w=0])=>{const a=[];for(let i=0;i<n;i++){const t=rot+i/n*TAU;a.push([cx+Math.sin(t)*rx,y,cz+Math.cos(t)*rz,w])}return a});
   const tri=(a,b,c)=>{for(const v of [a,b,c]){pos.push(v[0],v[1],v[2]);up.push(v[3])}},cap=(ring,top)=>{const c=[0,ring[0][1],0,ring[0][3]];for(const v of ring){c[0]+=v[0]/n;c[2]+=v[2]/n}for(let i=0;i<n;i++){const a=ring[i],b=ring[(i+1)%n];top?tri(c,a,b):tri(c,b,a)}};
   for(let k=0;k<R.length-1;k++)for(let i=0;i<n;i++){const a=R[k][i],b=R[k][(i+1)%n],c=R[k+1][i],d=R[k+1][(i+1)%n];tri(a,b,d);tri(a,d,c)}cap(R[0],false);cap(R[R.length-1],true);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('skinUp',new THREE.Float32BufferAttribute(up,1));g.computeVertexNormals();creaseNormals(g,.42,false);return HGEO[key]=g};   /* lit as a round limb: only the end caps keep a hard edge */
 /* a slab that narrows toward its front (+z) face: plates, pouches, pads */
-const pTap=(w,h,d,kx=.82,ky=kx)=>{const key='pt'+[w,h,d,kx,ky].join('_');if(HGEO[key])return HGEO[key];const x=w/2,y=h/2,z=d/2,b=[[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z]],f=[[-x*kx,-y*ky,z],[x*kx,-y*ky,z],[x*kx,y*ky,z],[-x*kx,y*ky,z]],pos=[];
-  const q=(a,c,e,h2)=>{for(const v of [a,c,e,a,e,h2])pos.push(v[0],v[1],v[2])};q(f[0],f[1],f[2],f[3]);q(b[1],b[0],b[3],b[2]);q(b[1],b[2],f[2],f[1]);q(b[0],f[0],f[3],b[3]);q(b[3],f[3],f[2],b[2]);q(b[0],b[1],f[1],f[0]);
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return HGEO[key]=g};
+/* any six-sided block from its 8 corners (back 0-3, front 4-7), its edges eased like rboxGeo: every side keeps its own normal on
+   corners pulled in by c, and narrow strips bridge the sides, so the block shades with soft edges */
+const hexEase=(C,c)=>{const F=[[4,5,6,7],[1,0,3,2],[1,2,6,5],[0,4,7,3],[3,7,6,2],[0,1,5,4]],pos=[],nor=[],FN=[],FV=[];
+  F.forEach(f=>{const a=C[f[0]],b=C[f[1]],e=C[f[2]],ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=e[0]-a[0],vy=e[1]-a[1],vz=e[2]-a[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;FN.push([nx/l,ny/l,nz/l]);
+    FV.push(f.map((id,i)=>{const p=C[id],q=C[f[(i+1)%4]],r=C[f[(i+3)%4]],l1=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2])||1,l2=Math.hypot(r[0]-p[0],r[1]-p[1],r[2]-p[2])||1;return [0,1,2].map(j=>p[j]+(q[j]-p[j])/l1*c+(r[j]-p[j])/l2*c)}))});
+  const T=(a,na,b,nb,e,ne,o)=>{const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=e[0]-a[0],vy=e[1]-a[1],vz=e[2]-a[2],s=(uy*vz-uz*vy)*o[0]+(uz*vx-ux*vz)*o[1]+(ux*vy-uy*vx)*o[2];
+    for(const [p,n] of s>=0?[[a,na],[b,nb],[e,ne]]:[[a,na],[e,ne],[b,nb]]){pos.push(p[0],p[1],p[2]);nor.push(n[0],n[1],n[2])}};
+  for(let fi=0;fi<6;fi++){const v=FV[fi],n=FN[fi];T(v[0],n,v[1],n,v[2],n,n);T(v[0],n,v[2],n,v[3],n,n);
+    for(let i=0;i<4;i++){const k1=F[fi][i],k2=F[fi][(i+1)%4];for(let gi=fi+1;gi<6;gi++){const i1=F[gi].indexOf(k1),i2=F[gi].indexOf(k2);if(i1<0||i2<0)continue;
+      const m=FN[gi],o=[n[0]+m[0],n[1]+m[1],n[2]+m[2]],A1=v[i],A2=v[(i+1)%4],B1=FV[gi][i1],B2=FV[gi][i2];T(A1,n,A2,n,B2,m,o);T(A1,n,B2,m,B1,m,o)}}}
+  for(let id=0;id<8;id++){const fs=[];for(let fi=0;fi<6;fi++){const i=F[fi].indexOf(id);if(i>=0)fs.push([FV[fi][i],FN[fi]])}if(fs.length===3)T(fs[0][0],fs[0][1],fs[1][0],fs[1][1],fs[2][0],fs[2][1],[fs[0][1][0]+fs[1][1][0]+fs[2][1][0],fs[0][1][1]+fs[1][1][1]+fs[2][1][1],fs[0][1][2]+fs[1][1][2]+fs[2][1][2]])}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));return g};
+const pTap=(w,h,d,kx=.82,ky=kx)=>{const key='pt'+[w,h,d,kx,ky].join('_');if(HGEO[key])return HGEO[key];const x=w/2,y=h/2,z=d/2;
+  return HGEO[key]=hexEase([[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z],[-x*kx,-y*ky,z],[x*kx,-y*ky,z],[x*kx,y*ky,z],[-x*kx,y*ky,z]],Math.min(.009,Math.min(w,h,d)*.22))};
 const pIco=r=>HGEO['ico'+r]||(HGEO['ico'+r]=new THREE.IcosahedronGeometry(r,0));
 const pTapUp=(w,h,d,k)=>{const key='ptu'+[w,h,d,k].join('_');return HGEO[key]||(HGEO[key]=pTap(w,h,d,k).clone().rotateX(-Math.PI/2))};   // the same slab lying flat, its narrow face up
 /* outfits: earth tones for the attackers, dark and cold ones for the defenders; each operator a different print (blotch, digital,
