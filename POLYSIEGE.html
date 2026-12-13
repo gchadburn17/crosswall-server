@@ -1161,19 +1161,25 @@ function buildBarX(){const L=[];for(const o of BAR_OPS)for(const p of o.planks)L
 function barXSync(){if(!XB.geo)buildBarX();if(!XB.geo)return;const pos=XB.geo.attributes.position.array,B=XB.base;XB.list.forEach((p,k)=>{const on=p.alive;for(let i=k*24;i<k*24+24;i++)pos[i]=on?B[i]:0});XB.geo.attributes.position.needsUpdate=true}
 /* put a stowed barricade up, board by board with hammer knocks */
 function barricadeUp(o,anim){if(!o.planks||o.planks.some(p=>p.alive))return false;const ep=WORLD_EPOCH;
-  o.planks.forEach((p,k)=>{const go=()=>{if(ep!==WORLD_EPOCH||p.alive)return;p.alive=true;p.solid.alive=true;p.hp=38;p.m.rotation.copy(p.rot0);PW.addBody(p.body);plankSync(p);barXSync();const c=p.m.position;
+  o.planks.forEach((p,k)=>{const go=()=>{if(ep!==WORLD_EPOCH||p.alive)return;p.alive=true;p.solid.alive=true;p.hp=38;p.m.rotation.copy(p.rot0);PW.addBody(p.body);plankSync(p);barXSync();shDirty();const c=p.m.position;
     noise(.06,330,1.4,.5,'lowpass',0,c);noise(.03,700,1.5,.25,'bandpass',0,c);if(anim){nailSfx(c,.09);nailSfx(c,.2)}};anim?setTimeout(go,k*290):go()});return true}
 
 /* ---------- damage + debris ---------- */
 const DEBRIS=[],MAXDEB=70,DEBF={n:0};
 const debGeo=new THREE.BoxGeometry(1,1,1);
 const debMats={sidingY:std({map:TX.wood,color:0xf0cf70,roughness:.85}),drywall:std({color:0xd9d4c8,roughness:.95}),ext:std({color:0x9aa3a6,roughness:.9}),wood:std({map:TX.wood,color:0xd6c2a4,roughness:.78}),woodG:std({map:TX.wood,color:0x6f9a5a,roughness:.8}),metal:std({color:0x6b7178,metalness:.6,roughness:.5}),plaster:std({color:0xcfc9bd,roughness:1})};
-function spawnDebris(pos,size,mat,vel,spin=6,life=14){if(DEBRIS.length>=MAXDEB){const o=DEBRIS.shift();PW.removeBody(o.body);scene.remove(o.mesh)}
-  const m=new THREE.Mesh(debGeo,mat);m.scale.copy(size);m.castShadow=mat===debMats.wood;m.position.copy(pos);scene.add(m);   // only wood casts shadows: chips don't need their own (halves their draw calls)
+/* every chip is one instance of a single mesh, tinted per chip: seventy chips are one draw call, not seventy */
+const _dbz=new THREE.Matrix4().makeScale(0,0,0),_dbm=new THREE.Matrix4(),_dbq=new THREE.Quaternion(),_dbp=new THREE.Vector3();
+const debIM=new THREE.InstancedMesh(debGeo,std({color:0xffffff,roughness:.9}),MAXDEB),debFree=[];debIM.frustumCulled=false;debIM.receiveShadow=true;debIM.name='debris';
+for(let i=MAXDEB-1;i>=0;i--){debIM.setMatrixAt(i,_dbz);debIM.setColorAt(i,debMats.drywall.color);debFree.push(i)}scene.add(debIM);
+function debSync(o){const p=o.body.interpolatedPosition,q=o.body.interpolatedQuaternion;_dbp.set(p.x,p.y,p.z);_dbq.set(q.x,q.y,q.z,q.w);debIM.setMatrixAt(o.i,_dbm.compose(_dbp,_dbq,o.size));o.pos.copy(_dbp)}
+/* a chip (an instance) or a fallen wall item (its own mesh) leaves the world */
+function debDrop(o){if(!o)return;PW.removeBody(o.body);if(o.i!=null){debIM.setMatrixAt(o.i,_dbz);debIM.instanceMatrix.needsUpdate=true;debFree.push(o.i)}else scene.remove(o.mesh)}
+function spawnDebris(pos,size,mat,vel,spin=6,life=14){while(DEBRIS.length&&(DEBRIS.length>=MAXDEB||!debFree.length))debDrop(DEBRIS.shift());
   const b=new CANNON.Body({mass:Math.max(.15,size.x*size.y*size.z*900),shape:new CANNON.Box(new CANNON.Vec3(size.x/2,size.y/2,size.z/2)),position:cv(pos),linearDamping:.05,angularDamping:.1});
   b.velocity.set(vel.x,vel.y,vel.z);b.angularVelocity.set(rand(-spin,spin),rand(-spin,spin),rand(-spin,spin));b.sleepSpeedLimit=.2;b.sleepTimeLimit=.6;b.collisionFilterGroup=4;b.collisionFilterMask=1;PW.addBody(b);   // lands on floors, furniture and bodies, not on other chips
-  const o={body:b,mesh:m,life,die:performance.now()+life*1000};DEBRIS.push(o);return o}
-function killCell(c,dir,force=3){if(c.rfI!=null)reinCellKilled(c);if(!c.alive)return;SHB.dirty=true;if(self.NETG&&NETG.active&&!NETG.applying)NETG.w('cell',{i:CELLS.indexOf(c),d:dir?[dir.x,dir.y,dir.z]:null});c.alive=false;c.solid.alive=false;c.body.removeShape(c.shape);c.body.aabbNeedsUpdate=true;c.body.wakeUp&&c.body.wakeUp();
+  const o={body:b,i:debFree.pop(),size:size.clone(),pos:pos.clone(),life,die:performance.now()+life*1000};debIM.setColorAt(o.i,mat.color);debIM.instanceColor.needsUpdate=true;debSync(o);debIM.instanceMatrix.needsUpdate=true;DEBRIS.push(o);return o}
+function killCell(c,dir,force=3){if(c.rfI!=null)reinCellKilled(c);if(!c.alive)return;shDirty();if(self.NETG&&NETG.active&&!NETG.applying)NETG.w('cell',{i:CELLS.indexOf(c),d:dir?[dir.x,dir.y,dir.z]:null});c.alive=false;c.solid.alive=false;c.body.removeShape(c.shape);c.body.aabbNeedsUpdate=true;c.body.wakeUp&&c.body.wakeUp();
   _m4.makeScale(0,0,0);c.im.setMatrixAt(c.id,_m4);c.im.instanceMatrix.needsUpdate=true;
   const ctr=c.min.clone().add(c.max).multiplyScalar(.5),mat=c.type==='rein'?debMats.metal:c.type==='ext'?debMats.ext:c.type==='hard'&&c.w&&c.w.out?debMats.sidingY:debMats.drywall;
   const k=c.type==='rein'?1:(DEBF.n>16?0:DEBF.n>8?1:2);DEBF.n+=k;for(let i=0;i<k;i++){const s=V3(rand(.12,.26),rand(.1,.22),rand(.03,.1));const v=(dir?dir.clone().multiplyScalar(force*rand(.6,1.2)):V3()).add(V3(rand(-1,1),rand(0,1.6),rand(-1,1)));
@@ -1185,7 +1191,7 @@ function killCell(c,dir,force=3){if(c.rfI!=null)reinCellKilled(c);if(!c.alive)re
 function damageCell(c,amt,dir,pt){if(!c.alive||c.hp===Infinity)return false;c.hp-=amt;
   const k=clamp(c.hp/c.hpMax,0,1);_col.setRGB(c.base.r*lerp(.55,1,k),c.base.g*lerp(.52,1,k),c.base.b*lerp(.48,1,k));c.im.setColorAt(c.id,_col);c.im.instanceColor.needsUpdate=true;
   if(c.hp<=0){killCell(c,dir,amt>40?5:2.5);return true}return false}
-function killPlank(p,dir,force=4){if(!p.alive)return;SHB.dirty=true;
+function killPlank(p,dir,force=4){if(!p.alive)return;shDirty();
   const by=PLANK_BY;if(by&&(PHASE==='prep'||PHASE==='action')){
     if(by.team==='atk'&&!SPROT.off){SPROT.off=true;if(self.NETG&&NETG.active&&!NETG.applying)NETG.w('sprot',{})}
     if(by.team==='def'&&p.w&&p.w.out&&PHASE==='action'&&p.o&&p.o._mk!==ROUND){p.o._mk=ROUND;defMarked(by.who)}}   // once per barricade per round
@@ -1289,7 +1295,7 @@ const WALL_ITEMS=[];
 function attachWall(obj,center,half,mass=4){const it={obj,half:half.clone(),mass,dropped:false,p0:obj.position.clone(),q0:obj.quaternion.clone()};WALL_ITEMS.push(it);
   const mn=center.clone().sub(half).subScalar(.12),mx=center.clone().add(half).addScalar(.12);
   for(const c of CELLS)if(!(c.max.x<mn.x||c.min.x>mx.x||c.max.y<mn.y||c.min.y>mx.y||c.max.z<mn.z||c.min.z>mx.z))c.attach.push(it);return it}
-function dropWallItem(it){if(it.dropped)return;it.dropped=true;if(it.batch)unbatch(it.batch);if(DEBRIS.length>=MAXDEB){const o=DEBRIS.shift();PW.removeBody(o.body);scene.remove(o.mesh)}
+function dropWallItem(it){if(it.dropped)return;it.dropped=true;if(it.batch)unbatch(it.batch);if(DEBRIS.length>=MAXDEB)debDrop(DEBRIS.shift());
   const b=new CANNON.Body({mass:it.mass,shape:new CANNON.Box(new CANNON.Vec3(it.half.x,it.half.y,it.half.z)),position:cv(it.obj.position),linearDamping:.05,angularDamping:.1});
   b.quaternion.set(it.obj.quaternion.x,it.obj.quaternion.y,it.obj.quaternion.z,it.obj.quaternion.w);b.angularVelocity.set(rand(-2,2),rand(-1,1),rand(-2,2));b.velocity.set(rand(-.5,.5),.3,rand(-.5,.5));
   b.sleepSpeedLimit=.2;PW.addBody(b);DEBRIS.push({body:b,mesh:it.obj,life:60,item:it})}
@@ -3704,7 +3710,7 @@ function explode(p,n,{wall=1,r=4,dmg=100,rein=false,cut=null,skip=null,by=null}=
   const pd=V3(P.pos.x,P.pos.y+1,P.pos.z).distanceTo(p);if(pd<r*.8)hurtPlayer(dmg*.8*(1-pd/(r*.8))*(blocked(p,cam.position)?.35:1),p);
   const push=b=>{const bp=V3(b.position.x,b.position.y,b.position.z),d=bp.distanceTo(p);if(d<r*1.4){b.wakeUp();const f=bp.sub(p).normalize().multiplyScalar(60*(1-d/(r*1.4))*Math.min(1,b.mass/8+.2));b.applyImpulse(cv(f),b.position)}};
   for(const c of CAMS)if(c.alive&&camLensPos(c).distanceTo(p)<2.8)destroyCam(c,PLAYER_REF);
-  PROPS.forEach(x=>push(x.b));DEBRIS.forEach(x=>{if(x.fz&&x.mesh.position.distanceTo(p)<r*1.4){PW.addBody(x.body);x.fz=0;x.sl=0}if(!x.fz)push(x.body)});RAGDOLLS.forEach(r=>Object.values(r.bodies).forEach(x=>{if(x.rb.mass>0)push(x.rb)}))}
+  PROPS.forEach(x=>push(x.b));DEBRIS.forEach(x=>{if(x.fz&&(x.pos||x.mesh.position).distanceTo(p)<r*1.4){PW.addBody(x.body);x.fz=0;x.sl=0}if(!x.fz)push(x.body)});RAGDOLLS.forEach(r=>Object.values(r.bodies).forEach(x=>{if(x.rb.mass>0)push(x.rb)}))}
 const BFX=[];let BFXG=null,WAVEM=null;
 function waveInit(){if(!BFXG){BFXG=new THREE.SphereGeometry(1,24,16);WAVEM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{o:{value:1}},
   vertexShader:'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
@@ -3910,7 +3916,7 @@ function droneMark(){const o=V3(DRONE.pos.x,DRONE.pos.y+.13,DRONE.pos.z),d=cam.g
    (hurt edges, blood, the drone feed tint, concussion blur) are plain page elements above the picture, shown only while active. */
 const upMat={uniforms:{sm:{value:[0,1,2,3,4,5].map(()=>new THREE.Vector4(0,0,0,0))},blood:{value:0},downed:{value:0},t:{value:0}}};   // state only: the overlay below draws it
 let havePrev=false,frameN=0;
-const FXO=(()=>{const st=document.createElement('style');st.textContent='#fxo{position:fixed;inset:0;pointer-events:none;overflow:hidden}#fxo>div{position:absolute;display:none;opacity:0}'+
+const FXO=(()=>{const st=document.createElement('style');st.textContent='#fxo{position:fixed;inset:0;pointer-events:none;overflow:hidden}#fxo>div{position:absolute;display:none;opacity:0;will-change:opacity}'+
     '#fxHurt{inset:0;background:radial-gradient(ellipse at center,rgba(120,0,0,0) 36%,rgba(125,6,6,.5) 76%,rgba(70,0,0,.92) 100%)}'+
     '#fxDown{inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.2) 15%,rgba(0,0,0,.82) 100%)}'+
     '#fxDrone{inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,rgba(0,0,0,0) 1px 3px),rgba(40,120,150,.16)}'+
@@ -3924,13 +3930,16 @@ function fxOverlay(){const u=upMat.uniforms,menu=PHASE==='menu';
   const cz=!menu&&P.conc>0?Math.min(1,P.conc/2.2):0,b=cz>.05?Math.round(cz*4):0;if(FXO.blur!==b){FXO.blur=b;R.domElement.style.filter=b?'blur('+b+'px)':''}}
 /* sun shadows are baked: the sun never moves, so its shadow map is drawn once and again only when the building changes
    (a wall breached, a barricade broken). Soldiers and the drone are left out of it, so no frame ever pays for a shadow pass. */
-const SHB={dirty:true,t:0,n:0,cam:new THREE.PerspectiveCamera(1,1,.01,.02)};SHB.cam.position.set(0,-900,0);   // the bake runs as a normal draw through a camera that sees nothing, so only the shadow map is filled
-function shadowBake(){SHB.dirty=false;if(!R.shadowMap.enabled||!sun.castShadow)return;const hid=[];for(const a of ACTORS){const r=a.root;if(r&&r.visible){r.visible=false;hid.push(r)}}if(DRONE.g&&DRONE.g.visible){DRONE.g.visible=false;hid.push(DRONE.g)}
+const SHB={dirty:true,now:true,since:0,last:0,t:0,n:0,cam:new THREE.PerspectiveCamera(1,1,.01,.02)};SHB.cam.position.set(0,-900,0);   // the bake runs as a normal draw through a camera that sees nothing, so only the shadow map is filled
+/* the building changed. A re-bake costs about as much as a whole extra frame, and a gunfight breaks wall pieces several times a second:
+   so it waits until nothing has broken for 0.8 s (or, in a long exchange, 4 s have passed). A new round or a settings change bakes at once */
+function shDirty(now){const t=performance.now();if(!SHB.dirty){SHB.dirty=true;SHB.since=t}SHB.last=t;if(now)SHB.now=true}
+function shadowBake(){SHB.dirty=false;SHB.now=false;if(!R.shadowMap.enabled||!sun.castShadow)return;const hid=[];for(const a of ACTORS){const r=a.root;if(r&&r.visible){r.visible=false;hid.push(r)}}if(DRONE.g&&DRONE.g.visible){DRONE.g.visible=false;hid.push(DRONE.g)}
   R.shadowMap.needsUpdate=true;sun.shadow.needsUpdate=true;R.setRenderTarget(null);R.render(scene,SHB.cam);SHB.n++;for(const r of hid)r.visible=true}
 function sizeTargets(){const pr=qualityPR();R.setPixelRatio(pr);R.setSize(innerWidth,innerHeight);
   cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix();pMat.uniforms.scale.value=innerHeight*pr*400/720;thermSize()}
 function renderFrame(dt,showVM){cam.updateMatrixWorld();frameN++;
-  if(SHB.dirty&&performance.now()-SHB.t>400){SHB.t=performance.now();shadowBake()}
+  if(SHB.dirty){const t=performance.now();if(SHB.now||t-SHB.last>800||t-SHB.since>4000){SHB.t=t;shadowBake()}}
   R.setRenderTarget(null);R.clear();R.render(scene,cam);thermalPass(showVM);
   if(showVM){if(G.w&&(CAMO.on.value||CAMO2.on.value||CAMO3.on.value)){G.w.model.updateMatrixWorld(true);CAMO.inv.value.copy(G.w.model.matrixWorld).invert()}R.clearDepth();R.render(vmScene,vmCam)}
   upMat.uniforms.t.value+=dt;fxOverlay()}
@@ -3995,12 +4004,12 @@ function updViewmodel(dt,hs){const w=G.w;if(!w)return;const m=w.model,pp=w.parts
 let PHASE='menu',MODE='assault',phaseT=0,ROUND=0,SCORE={atk:0,def:0},secureT=0,roundOver=false;
 const initState={};
 function snapshotWorld(){initState.props=PROPS.map(p=>({p:p.b.position.clone(),q:p.b.quaternion.clone()}))}
-function resetWorld(){toysReset();WORLD_EPOCH++;SHB.dirty=true;PW.broadphase.stale=true;clearRein();for(const c of CELLS){if(!c.alive){c.alive=true;c.solid.alive=true;c.body.addShape(c.shape,c.off);c.body.aabbNeedsUpdate=true}c.hp=c.hpMax;const ctr=c.min.clone().add(c.max).multiplyScalar(.5);
+function resetWorld(){toysReset();WORLD_EPOCH++;shDirty(1);PW.broadphase.stale=true;clearRein();for(const c of CELLS){if(!c.alive){c.alive=true;c.solid.alive=true;c.body.addShape(c.shape,c.off);c.body.aabbNeedsUpdate=true}c.hp=c.hpMax;const ctr=c.min.clone().add(c.max).multiplyScalar(.5);
     _m4.compose(ctr,_q.set(0,0,0,1),_sc.copy(c.max).sub(c.min));c.im.setMatrixAt(c.id,_m4);c.im.setColorAt(c.id,c.base)}
   for(const k in cellMeshes){cellMeshes[k].instanceMatrix.needsUpdate=true;cellMeshes[k].instanceColor.needsUpdate=true}
   for(const p of PLANKS){const up=!!p.o.bar;if(up&&!p.alive){p.alive=true;p.solid.alive=true;PW.addBody(p.body)}else if(!up&&p.alive){p.alive=false;p.solid.alive=false;PW.removeBody(p.body)}p.hp=38;p.m.rotation.copy(p.rot0);plankSync(p)}barXSync();
   PROPS.forEach((p,i)=>{const s=initState.props[i];p.b.position.copy(s.p);p.b.quaternion.copy(s.q);p.b.velocity.set(0,0,0);p.b.angularVelocity.set(0,0,0);p.b.sleep()});
-  DEBRIS.splice(0).forEach(o=>{PW.removeBody(o.body);scene.remove(o.mesh)});restoreWallItems();resetCams();DECALS.splice(0).forEach(m=>scene.remove(m));PARTS.length=0;
+  DEBRIS.splice(0).forEach(debDrop);restoreWallItems();resetCams();DECALS.splice(0).forEach(m=>scene.remove(m));PARTS.length=0;
   GAD.placed.splice(0).forEach(c=>scene.remove(c.g));GAD.cutters.splice(0).forEach(c=>scene.remove(c.g));GAD.nades.splice(0).forEach(n=>{PW.removeBody(n.b);scene.remove(n.m)});
   TRACERS.splice(0);bloodClear();clearActors();CRUMBS.length=0;rebatchAll();clearFort();dgClear();resetHatches();DRONE.g.visible=false}
 function startMatch(){mstReset();MODE=SET.mode;ROUND=0;SCORE={atk:0,def:0};MATCH_NIGHT=SET.tod==='night'||(SET.tod==='rand'&&Math.random()<.5);if(MODE==='assault'){showInter();return}PSIDE='atk';startRound()}
@@ -4033,8 +4042,18 @@ function startRound(){if(DRONE.active)endDrone();ROUND++;SPROT.off=false;SPROT.i
   else if(PSIDE==='def'){PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · FORTIFY THE '+OBJ.name;setPrepWall(true);tip('Prep: reinforce walls (F, ten for the team) · barricade doors and windows (F, no limit) · cameras (5) · '+((DOPS[SET.dop]||{}).name||'')+' gadget (G) · '+((SEC2.def.find(x=>x[0]===sec2For('def'))||[0,''])[1]).toLowerCase()+' (X)'+(NIGHT?' · NIGHT: weapon light (L)':''),4.5)}
   else{PHASE='prep';phaseT=CFG.prep;hud.obj._k=null;hud.obj.textContent='PREP PHASE · SCOUT WITH YOUR DRONE';setPrepWall(true);startDrone(SPAWN_NOW.drone.clone(),SPAWN_NOW.yaw);tip('Prep phase: scout with your drone. Click to mark defenders'+(NIGHT?' · NIGHT ROUND: weapon light on L':''),3.4)}
   hud.feed.innerHTML='';showHUD();roundBanner();prewarmFx()}
-function prewarmFx(){if(prewarmFx.done)return;prewarmFx.done=true;const tmp=Object.values(debMats).map(m=>{const x=new THREE.Mesh(debGeo,m);x.position.set(0,-50,0);x.scale.setScalar(.01);scene.add(x);return x});try{tmp.push(...fxWarm())}catch(e){}
-  try{R.compile(scene,cam)}catch(e){}tmp.forEach(x=>scene.remove(x))}
+function prewarmFx(){const tmp=[];if(!prewarmFx.done){prewarmFx.done=true;try{tmp.push(...fxWarm())}catch(e){}try{R.compile(scene,cam)}catch(e){}}
+  warmDraw();tmp.forEach(x=>scene.remove(x))}
+/* A graphics driver often finishes building a shader only when something is first drawn with it, and stops the game while it does:
+   the first shot, the first chips off a wall, the first look into a new room. So when a round starts (the banner is up) everything
+   is drawn once, hidden things included, into a corner four pixels wide, through a camera that takes in the whole map.
+   Lights are left alone (showing a hidden one would rebuild every shader), and so are the props that live inside the merged batches */
+const WARM={cam:new THREE.OrthographicCamera(-320,320,320,-320,1,1400),n:0,ms:0};WARM.cam.up.set(0,0,-1);WARM.cam.position.set(0,700,0);WARM.cam.lookAt(0,0,0);
+function warmDraw(){if(window.__nowarm)return;const t0=performance.now(),hid=[],keep=new Set(BATCH.items.map(c=>c.obj)),dr=pGeo.drawRange.count;
+  const open=root=>{root.traverse(o=>{if(o.isLight)for(let p=o;p;p=p.parent)keep.add(p)});root.traverse(o=>{if(!o.visible&&!keep.has(o)){o.visible=true;hid.push(o)}})};
+  try{open(scene);open(vmScene);pGeo.setDrawRange(0,1);R.setViewport(0,0,4,4);R.setScissor(0,0,4,4);R.setScissorTest(true);
+    WARM.cam.updateMatrixWorld();R.render(scene,WARM.cam);R.render(vmScene,WARM.cam)}catch(e){}
+  for(const o of hid)o.visible=false;pGeo.setDrawRange(0,dr);R.setScissorTest(false);R.setViewport(0,0,innerWidth,innerHeight);WARM.n++;WARM.ms=performance.now()-t0}
 /* round intro: number, your side and the site, match point when one more round decides it */
 function roundBanner(){const e=$('rban');if(!e)return;if(MODE==='training'){e.className='';return}const need=Math.ceil(((self.NETG&&NETG.active&&NETG.rounds)||SET.rounds)/2),mp=SCORE.atk===need-1||SCORE.def===need-1;
   e.children[0].textContent='ROUND '+ROUND;e.children[1].textContent=(PSIDE==='atk'?'ATTACK':'DEFEND')+(MODE==='assault'?' · '+OBJ.name:'')+(NIGHT?' · NIGHT':'');e.children[2].textContent=mp?(SCORE.atk===need-1&&SCORE.def===need-1?'FINAL ROUND':'MATCH POINT'):'';
@@ -5106,7 +5125,7 @@ const row=(label,key,min,max,step,fmt,apply)=>{const r=el('label','srow');r.appe
 function shadowQ(){return SET.shadowQ!=null?SET.shadowQ:(SET.shadows===false?0:2)}function grassQ(){return SET.grassQ!=null?SET.grassQ:(SET.grass===false?0:2)}
 function applyQuality(){const q=gfx(),sh=!!q.shadow;SET.perf=perfLvl()===2;
   if(R.shadowMap.enabled!==sh||sun.castShadow!==sh){R.shadowMap.enabled=sh;sun.castShadow=sh;scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)})}
-  SHB.dirty=true;if(window.__tufts)window.__tufts.count=Math.round(window.__tufts.userData.full*q.tuft);
+  shDirty(1);if(window.__tufts)window.__tufts.count=Math.round(window.__tufts.userData.full*q.tuft);
   lightsInside.forEach((l,i)=>{l.visible=i<q.lamps});FXL.forEach((f,i)=>{f.l.visible=i<q.fxl;if(!f.l.visible){f.t=0;f.l.intensity=0}});
   sizeTargets()}
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{TAB=t.dataset.tab;SFX.ui();renderPane();const p=$('pane');p.classList.remove('tabin');void p.offsetWidth;p.classList.add('tabin');clearTimeout(p._ti);p._ti=setTimeout(()=>p.classList.remove('tabin'),700)});
@@ -5286,9 +5305,10 @@ const syncOne=(o,b)=>{o.position.copy(b.interpolatedPosition);o.quaternion.copy(
 /* anti-tunnelling: finer physics steps plus a speed cap, so props, debris and bodies can't skip through thin walls or furniture */
 PW.addEventListener('preStep',()=>{const nb=GAD.nades.length?new Set(GAD.nades.map(n=>n.b)):null;for(const b of PW.bodies){if(b.mass<=0||b.sleepState===2||nb&&nb.has(b))continue;
   const v=b.velocity,sq=v.x*v.x+v.y*v.y+v.z*v.z;if(sq>121){const k=11/Math.sqrt(sq);v.x*=k;v.y*=k;v.z*=k}}});
-function syncPhys(){if(DEBRIS.length&&DEBRIS[0].die<performance.now()){const o=DEBRIS.shift();PW.removeBody(o.body);scene.remove(o.mesh)}DEBF.n=0;for(const p of PROPS)syncOne(p.g,p.b);
+function syncPhys(){if(DEBRIS.length&&DEBRIS[0].die<performance.now())debDrop(DEBRIS.shift());DEBF.n=0;for(const p of PROPS)syncOne(p.g,p.b);
   /* a chip that has come to rest leaves the physics world (it stays where it lies); a blast nearby wakes it again */
-  for(const o of DEBRIS){if(o.fz)continue;syncOne(o.mesh,o.body);if(o.body.sleepState===2){o.sl=(o.sl||0)+1;if(o.sl>45){PW.removeBody(o.body);o.fz=1}}else o.sl=0}for(const n of GAD.nades)syncOne(n.m,n.b);batchTick()}
+  let mv=false;for(const o of DEBRIS){if(o.fz)continue;if(o.i!=null){debSync(o);mv=true}else syncOne(o.mesh,o.body);if(o.body.sleepState===2){o.sl=(o.sl||0)+1;if(o.sl>45){PW.removeBody(o.body);o.fz=1}}else o.sl=0}
+  if(mv)debIM.instanceMatrix.needsUpdate=true;for(const n of GAD.nades)syncOne(n.m,n.b);batchTick()}
 
 /* ================================================================ GADGET VIEWMODELS + ANIMATIONS */
 /* Gadgets are used through first-person animations: the action (placing, throwing) happens at a set moment of the motion. */
@@ -5717,7 +5737,7 @@ function buildHatches(){for(const d of HATCH_DEF){const cx=(d.x0+d.x1)/2,cz=(d.z
     g.position.set(cx,d.y,cz);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});fuse(g);scene.add(g);
     const sol=addSolid(V3(d.x0,d.y-.2,d.z0),V3(d.x1,d.y,d.z1),{mat:'wood',kind:'hatch'});const body=physBox(V3(d.x0,d.y-.2,d.z0),V3(d.x1,d.y,d.z1));
     const h={d,g,sol,body,alive:true,hp:4,c:V3(cx,d.y,cz)};sol.ref=h;HATCHES.push(h)}}
-function destroyHatch(h,from){if(!h.alive)return;hatchBoards(h,from);if(self.NETG&&NETG.active)NETG.w('hatch',{i:HATCHES.indexOf(h)});h.alive=false;h.sol.alive=false;h.g.visible=false;PW.removeBody(h.body);SFX.drywall&&SFX.drywall(h.c);
+function destroyHatch(h,from){if(!h.alive)return;shDirty();hatchBoards(h,from);if(self.NETG&&NETG.active)NETG.w('hatch',{i:HATCHES.indexOf(h)});h.alive=false;h.sol.alive=false;h.g.visible=false;PW.removeBody(h.body);SFX.drywall&&SFX.drywall(h.c);
   for(let i=0;i<22;i++)particle(h.c.clone().add(V3(rand(-.4,.4),-.1,rand(-.4,.4))),V3(rand(-1.5,1.5),rand(-3,1),rand(-1.5,1.5)),rand(.4,.9),[.35,.27,.18],.03);
   tip(h.d.name+' opened',1.2)}
 function hatchBoards(h,from){const dW=h.d.x1-h.d.x0,dL=h.d.z1-h.d.z0,alongZ=dL>=dW,n=7;
