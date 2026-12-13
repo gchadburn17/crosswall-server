@@ -766,7 +766,7 @@ function initAudio(){if(AC){if(AC.state==='suspended')AC.resume();return}try{AC=
   /* the game's voice: deeper and darker overall, nothing piercing on top (a gentle bass shelf, a treble shelf down 6 dB, a soft roll-off past 8.5 kHz) */
   const eqLo=AC.createBiquadFilter();eqLo.type='lowshelf';eqLo.frequency.value=150;eqLo.gain.value=3.5;const eqHi=AC.createBiquadFilter();eqHi.type='highshelf';eqHi.frequency.value=3200;eqHi.gain.value=-6;
   const eqLp=AC.createBiquadFilter();eqLp.type='lowpass';eqLp.frequency.value=8500;eqLp.Q.value=.5;master.connect(hurtLP);hurtLP.connect(eqLo);eqLo.connect(eqHi);eqHi.connect(eqLp);eqLp.connect(comp);comp.connect(AC.destination);compNode=comp;
-  noiseBuf=AC.createBuffer(1,AC.sampleRate*1.2,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;buildShots();buildSteps();buildFx();buildHeart();try{const wp=AC.createPanner();wp.panningModel='HRTF';const wg=AC.createGain();wg.gain.value=0;wg.connect(wp);wp.connect(master)}catch(e){}}catch(e){AC=null}}
+  noiseBuf=AC.createBuffer(1,AC.sampleRate*1.2,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;buildShots();buildSteps();buildFx();buildHeart();setTimeout(buildBooms,300);try{const wp=AC.createPanner();wp.panningModel='HRTF';const wg=AC.createGain();wg.gain.value=0;wg.connect(wp);wp.connect(master)}catch(e){}}catch(e){AC=null}}
 /* true 3D sound: every world sound goes through an HRTF panner, and the listener follows the camera each frame,
    so you can tell left/right, front/behind and above/below (footsteps upstairs, a shot from the basement) */
 function outNode(pos,muffle,mf=700,hq=false){if(!AC)return null;if(!pos)return master;
@@ -827,21 +827,53 @@ function buildShots(){if(!AC||shotsBuilt)return;shotsBuilt=true;const sr=AC.samp
     const fadeN=Math.ceil(sr*.05);for(const ch of [L,Rc])for(let i=0;i<n;i++){ch[i]*=.9/pk;if(i>n-fadeN)ch[i]*=(n-i)/fadeN}
     const b=AC.createBuffer(2,n,sr);b.copyToChannel?(b.copyToChannel(L,0),b.copyToChannel(Rc,1)):(b.getChannelData(0).set(L),b.getChannelData(1).set(Rc));SHOT[name+(indoor?'I':'O')]=b};
   for(const k in SHOTP){make(k,SHOTP[k],false);make(k,SHOTP[k],true)}}
-/* heartbeat: a real lub-dub (two chest thumps, no droning tone), rendered once */
-function buildHeart(){if(!AC||HEART)return;const sr=AC.sampleRate,n=Math.ceil(sr*.5),d=new Float32Array(n);
-  const beat=(t0,f,g,tau)=>{let y=0,y2=0;const a=Math.exp(-2*Math.PI*140/sr);for(let i=Math.floor(t0*sr);i<n;i++){const t=i/sr-t0;if(t>.25)break;
-    const env=(t<.004?t/.004:1)*Math.exp(-t/tau),x=(Math.random()*2-1)*env;y=(1-a)*x+a*y;y2=(1-a)*y+a*y2;d[i]+=g*(Math.sin(2*Math.PI*f*t)*Math.exp(-t/(tau*.8))*1.3+y2*9)}};
-  beat(0,48,1,.055);beat(.19,58,.7,.045);let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));for(let i=0;i<n;i++)d[i]=Math.tanh(1.4*d[i]/pk)/Math.tanh(1.4)*.95;
-  HEART=AC.createBuffer(1,n,sr);HEART.getChannelData(0).set(d)}
-function playHeart(g){if(!AC||!HEART||!compNode)return;const s=AC.createBufferSource();s.buffer=HEART;const gn=AC.createGain();gn.gain.value=g*SET.vol;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=180;s.connect(lp);lp.connect(gn);gn.connect(compNode);s.start()}
+/* heartbeat, as you hear it inside your own chest: a deep, soft "lub" (two valves closing a few hundredths of a second apart, the pitch
+   sagging) and a shorter, slightly higher "dub", both muffled by the body. Four takes, and each beat is played a little differently
+   (pitch, level, how muffled), so it never repeats exactly */
+let HEARTS=[];
+function buildHeart(){if(!AC||HEART)return;const sr=AC.sampleRate;HEARTS=[];
+  for(let v=0;v<4;v++){const n=Math.ceil(sr*.62),d=new Float32Array(n);
+    const beat=(t0,f,g,tau,drop)=>{let y=0,y2=0,ph=0;const a=Math.exp(-2*Math.PI*110/sr);for(let i=Math.floor(t0*sr);i<n;i++){const t=i/sr-t0;if(t>.32)break;
+      const env=(t<.012?Math.sin(t/.012*Math.PI/2):1)*Math.exp(-t/tau),x=(Math.random()*2-1)*env;y=(1-a)*x+a*y;y2=(1-a)*y+a*y2;ph+=2*Math.PI*f*(1-drop*Math.min(1,t/.08))/sr;
+      d[i]+=g*(Math.sin(ph)*env*1.2+Math.sin(ph*2.03)*env*.25+y2*10)}};
+    const j=()=>1+(Math.random()-.5)*.12;
+    beat(0,40*j(),.85*j(),.05*j(),.25);beat(.022+Math.random()*.012,52*j(),.6*j(),.045*j(),.3);   // lub
+    beat(.2+Math.random()*.05,62*j(),.65*j(),.034*j(),.2);                                         // dub
+    let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));for(let i=0;i<n;i++)d[i]=Math.tanh(1.3*d[i]/pk)/Math.tanh(1.3)*.95;
+    const b=AC.createBuffer(1,n,sr);b.getChannelData(0).set(d);HEARTS.push(b)}
+  HEART=HEARTS[0]}
+function playHeart(g){if(!AC||!HEART||!compNode)return;const s=AC.createBufferSource();s.buffer=HEARTS[Math.floor(Math.random()*HEARTS.length)]||HEART;s.playbackRate.value=.95+Math.random()*.08;
+  const gn=AC.createGain();gn.gain.value=g*SET.vol*(.88+Math.random()*.22);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=150+Math.random()*60;lp.Q.value=.7;
+  const pkf=AC.createBiquadFilter();pkf.type='peaking';pkf.frequency.value=75;pkf.Q.value=1;pkf.gain.value=4;   // the chest resonating
+  s.connect(lp);lp.connect(pkf);pkf.connect(gn);gn.connect(compNode);s.start()}
+/* explosions, built sample by sample like the gunshots: a pressure slam, one deep swing falling in pitch, a long low rumble, a hard
+   body, and a rough raspy crackle (burning, debris) that thins out; the whole thing driven hard so it is loud and gritty. Three takes. */
+const BOOMB=[];
+function buildBooms(){if(!AC||BOOMB.length)return;const sr=AC.sampleRate,rnd=()=>Math.random()*2-1,n=Math.ceil(sr*2.6);
+  const lp=(x,fc,k=1)=>{const a=Math.exp(-2*Math.PI*fc/sr);for(let r=0;r<k;r++){let y=0;for(let i=0;i<x.length;i++){y=(1-a)*x[i]+a*y;x[i]=y}}return x};
+  const hp=(x,fc)=>{const a=Math.exp(-2*Math.PI*fc/sr);let y=0,px=0;for(let i=0;i<x.length;i++){y=a*(y+x[i]-px);px=x[i];x[i]=y}return x};
+  const norm=x=>{let m=0;for(let i=0;i<x.length;i++)m=Math.max(m,Math.abs(x[i]));if(m>0)for(let i=0;i<x.length;i++)x[i]/=m;return x};
+  const burst=(att,tau)=>{const x=new Float32Array(n);for(let i=0;i<n;i++){const t=i/sr;x[i]=rnd()*(t<att?t/att:Math.exp(-(t-att)/tau))}return x};
+  for(let v=0;v<3;v++){const rum=norm(lp(burst(.012,.55+v*.12),70+v*12,3)),body=norm(lp(burst(.003,.09),520,2)),f0=52+v*6,ch=[];
+    for(let c=0;c<2;c++){const cr=new Float32Array(n);let gate=1;
+      for(let i=0;i<n;i++){const t=i/sr,den=.9*Math.exp(-t/.35)+.04*Math.exp(-t/1.2);if(Math.random()<den*.02)cr[i]=rnd()*(1-t/2.6);if(i%240===0)gate=Math.random()<.65?Math.random():0;cr[i]+=rnd()*gate*.35*Math.exp(-t/.4)}
+      hp(cr,500);lp(cr,3800,1);norm(cr);const L=new Float32Array(n);let ph=0;
+      for(let i=0;i<n;i++){const t=i/sr,f=f0*(.45+.55*Math.exp(-t/.25));ph+=2*Math.PI*f/sr;let s=Math.sin(ph)*Math.exp(-t/.5)*1.1+rum[i]*1.25+body[i]*.85+cr[i]*.5;
+        if(t<.0004)s+=1.4;else if(t<.0012)s-=1;L[i]=s}
+      ch.push(L)}
+    let pk=0;const drv=2.4,td=Math.tanh(drv);for(const L of ch)for(let i=0;i<n;i++){L[i]=Math.tanh(drv*L[i]/1.6)/td;pk=Math.max(pk,Math.abs(L[i]))}
+    const fadeN=Math.ceil(sr*.15);for(const L of ch)for(let i=0;i<n;i++){L[i]*=.97/pk;if(i>n-fadeN)L[i]*=(n-i)/fadeN}
+    const b=AC.createBuffer(2,n,sr);b.getChannelData(0).set(ch[0]);b.getChannelData(1).set(ch[1]);BOOMB.push(b)}}
 /* ear ringing after big hits / when downed: two close high sines beating slowly plus a faint airy band, very smooth fades */
 /* ringing after a big hit: a lower whine (about 2.6 kHz) whose pitch drifts and whose level flutters at random, plus a faint airy hiss; never one steady tone */
-let RINGO=[],ringFl=null;
+let RINGO=[],ringFl=null,ringNext=0,ringDS=0;
 function ringOn(){if(!AC||ringG||!compNode)return;ringG=AC.createGain();ringG.gain.value=0;ringFl=AC.createGain();ringFl.gain.value=1;ringFl.connect(ringG);ringG.connect(compNode);
   RINGO=[[1080,.38],[1091,.28],[1620,.04]].map(([f,a])=>{const o=AC.createOscillator();o.type='sine';o.frequency.value=f;const g=AC.createGain();g.gain.value=a;o.connect(g);g.connect(ringFl);o.start();return {o,f}});
   const ns=AC.createBufferSource();ns.buffer=noiseBuf;ns.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1150;bp.Q.value=4;const ng=AC.createGain();ng.gain.value=.045;ns.connect(bp);bp.connect(ng);ng.connect(ringG);ns.start()}
 function setHurtAudio(lpHz,ring){if(!AC)return;const t=AC.currentTime;if(hurtLP)hurtLP.frequency.setTargetAtTime(lpHz,t,.12);if(ring>0.0005&&!ringG)ringOn();if(ringG)ringG.gain.setTargetAtTime(ring*SET.vol,t,ring>ringG.gain.value?.05:.35);
-  if(ringG&&ring>.0005&&Math.random()<.05){for(const r of RINGO)r.o.frequency.setTargetAtTime(r.f*(1+(Math.random()-.5)*.045),t,.25+Math.random()*.5);ringFl.gain.setTargetAtTime(.45+Math.random()*.55,t,.08+Math.random()*.25)}}
+  /* the pitch never sits still: it wanders at random moments by small random amounts (all the tones together, plus each on its own) */
+  if(ringG&&ring>.0005&&t>=ringNext){ringNext=t+.07+Math.random()*.45;ringDS=clamp(ringDS+(Math.random()-.5)*.014,-.03,.03);
+    for(const r of RINGO){r.j=clamp((r.j||0)+(Math.random()-.5)*.005,-.008,.008);r.o.frequency.setTargetAtTime(r.f*(1+ringDS+r.j),t,.1+Math.random()*.35)}ringFl.gain.setTargetAtTime(.5+Math.random()*.5,t,.08+Math.random()*.25)}}
 /* a bullet passing close: a high, fast zip falling in pitch (about 7 kHz down to 2.6), a thin whistle under it, and a sharp
    supersonic crack when it was really close; panned to where it went past */
 function whiz(p,k,when=0){if(!AC)return;const out=outNode(p,false),t=AC.currentTime+when,s=AC.createBufferSource();s.buffer=noiseBuf;
@@ -859,15 +891,21 @@ function playShot(name,p,m){if(!AC)return false;const inside=p?inHouseP(p):indoo
   /* far shots lose their top end in the air; shots through walls are muffled */
   const far=p&&!m?p.distanceTo(cam.position):0,out=outNode(p,m||far>22,m?700:Math.max(2600,9500-far*110),true);if(!out)return false;
   const s=AC.createBufferSource();s.buffer=buf;s.playbackRate.value=.96+Math.random()*.07;s.connect(out);s.start();return true}
-/* sheet steel being forced up a wall: three narrow bands of noise that slide in pitch, chopped by a rough tremolo (the grind),
-   over a low groan from the sheet itself. No steady tone anywhere in it. */
-function metalScreech(p,dur=2.6){if(!AC||!noiseBuf)return;const muf=p?blocked(cam.position,p):false,out=outNode(p,muf,900,true);if(!out)return;const t=AC.currentTime,pk=(muf?.2:.3),g=AC.createGain();
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(pk,t+.09);g.gain.setValueAtTime(pk,t+dur*.82);g.gain.exponentialRampToValueAtTime(.0001,t+dur);g.connect(out);
-  const trem=AC.createGain();trem.gain.value=.6;const lfo=AC.createOscillator(),lg=AC.createGain();lfo.type='sawtooth';lfo.frequency.setValueAtTime(31+Math.random()*6,t);lfo.frequency.linearRampToValueAtTime(48+Math.random()*10,t+dur);lg.gain.value=.4;lfo.connect(lg);lg.connect(trem.gain);lfo.start(t);lfo.stop(t+dur);trem.connect(g);
-  for(const [f0,f1,q,gn] of [[520,790,9,1],[880,1210,12,.7],[1420,1010,14,.42]]){const s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.Q.value=q;const j=.93+Math.random()*.14;
-    bp.frequency.setValueAtTime(f0*j,t);bp.frequency.exponentialRampToValueAtTime(f1*j,t+dur*.7);bp.frequency.exponentialRampToValueAtTime(f1*j*.9,t+dur);const gg=AC.createGain();gg.gain.value=gn*2.4;s.connect(bp);bp.connect(gg);gg.connect(trem);s.start(t,Math.random()*.5);s.stop(t+dur)}
-  const o=AC.createOscillator(),og=AC.createGain(),lp=AC.createBiquadFilter();o.type='sawtooth';o.frequency.setValueAtTime(88,t);o.frequency.linearRampToValueAtTime(126,t+dur);lp.type='lowpass';lp.frequency.value=400;og.gain.value=.55;o.connect(lp);lp.connect(og);og.connect(g);o.start(t);o.stop(t+dur)}
-function metalClank(p,when=0){const m=p?blocked(cam.position,p):false;noise(.24,170,1,.65,'lowpass',when,p,m);noise(.05,1100,1.4,.4,'bandpass',when,p,m);[[392,.1],[587,.075],[911,.05],[1244,.03]].forEach(([f,g],i)=>tone(f,f*.992,.42-i*.06,g,'sine',when+.004*i,p,m))}
+/* a steel sheet being driven up the wall: deep and rumbly. Low noise layers (a sub rumble, a heavy grind, a duller scrape) that swell
+   and drop at random moments, a very low hum from the sheet that wanders a little, and dull knocks as it catches on its guides.
+   Nothing in it rises in pitch (that is what made the old one sound like an engine revving). */
+function metalScreech(p,dur=2.6){if(!AC||!noiseBuf)return;const muf=p?blocked(cam.position,p):false,out=outNode(p,muf,600,true);if(!out)return;const t=AC.currentTime,pk=muf?.5:.75,end=t+dur+.35,g=AC.createGain();
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(pk,t+.2);g.gain.setValueAtTime(pk,t+dur*.8);g.gain.exponentialRampToValueAtTime(.0001,end);g.connect(out);
+  const lay=(f,q,gn,type)=>{const s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;const a=AC.createBiquadFilter();a.type=type;a.frequency.value=f;a.Q.value=q;const b=AC.createBiquadFilter();b.type='lowpass';b.frequency.value=f*1.6;b.Q.value=.5;
+    const gg=AC.createGain();gg.gain.value=gn;s.connect(a);a.connect(b);b.connect(gg);gg.connect(g);s.start(t,Math.random()*.6);s.stop(end);return gg};
+  lay(55,.8,7,'lowpass');const gr=lay(120,1.1,4,'bandpass'),sc=lay(260,1.6,1.4,'bandpass');
+  for(let x=.05;x<dur;x+=.05+Math.random()*.2){gr.gain.setTargetAtTime(4*(.45+Math.random()*.8),t+x,.025+Math.random()*.04);sc.gain.setTargetAtTime(1.4*(.2+Math.random()*1.1),t+x,.02)}
+  const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.setValueAtTime(40,t);for(let x=.15;x<dur;x+=.2+Math.random()*.4)o.frequency.setTargetAtTime(34+Math.random()*10,t+x,.18);
+  og.gain.value=.55;o.connect(og);og.connect(g);o.start(t);o.stop(end);
+  for(let x=.25+Math.random()*.3;x<dur-.15;x+=.4+Math.random()*.7){noise(.16,90+Math.random()*50,.8,muf?.35:.55,'lowpass',x,p,muf);tone(70+Math.random()*15,38,.2,muf?.15:.25,'sine',x,p,muf)}}
+/* the braces locking: a heavy, low thud with a dull ring, not a bell */
+function metalClank(p,when=0){const m=p?blocked(cam.position,p):false;noise(.45,95,.9,.9,'lowpass',when,p,m);tone(62,34,.5,.6,'sine',when,p,m);noise(.08,420,1.2,.35,'bandpass',when,p,m);
+  [[147,.09],[221,.06],[338,.035]].forEach(([f,g],i)=>tone(f,f*.985,.55-i*.1,g,'sine',when+.006*i,p,m))}
 /* wood giving way: no single pitch in it. Several boards breaking in the same instant are one sound, a little bigger */
 function woodBreak(p,k=1){if(time-(woodBreak.t||-9)<.035){woodBreak.n=(woodBreak.n||1)+1;if(woodBreak.n>2)return;k*=.55}else woodBreak.n=1;woodBreak.t=time;const m=p?blocked(cam.position,p):false;
   noise(.12,145,1,.8*k,'lowpass',0,p,m);tone(116,60,.15,.3*k,'sine',0,p,m);noise(.075,320,1.3,.42*k,'bandpass',.004,p,m);
@@ -949,7 +987,10 @@ const SFX={
   wood(p){woodBreak(p)},
   drywall(p){noise(.14,500,.8,.5,'lowpass',0,p);noise(.25,1500,.6,.2,'bandpass',.03,p)},
   metal(p){tone(880,740,.22,.14,'sine',0,p);noise(.05,1600,1.5,.24,'bandpass',0,p);noise(.08,380,1,.24,'lowpass',0,p)},
-  boom(p){noise(1.7,110,.4,2.3,'lowpass',0,p);noise(.5,800,.5,1.05,'bandpass',0,p);tone(66,24,1,1.7,'sine',0,p);tone(44,20,1.3,1,'sine',.02,p);noise(1.2,1300,.6,.22,'bandpass',.15,p)},
+  boom(p){const d=p?cam.position.distanceTo(p):0,m=p?blocked(cam.position,p):false;let ok=false;
+    if(BOOMB.length){const out=outNode(p,m||d>30,m?520:Math.max(1600,9000-d*120),true);if(out){const s=AC.createBufferSource(),g=AC.createGain();s.buffer=BOOMB[Math.floor(Math.random()*BOOMB.length)];s.playbackRate.value=.88+Math.random()*.12;g.gain.value=2;s.connect(g);g.connect(out);s.start();ok=true}}
+    if(!ok){noise(1.7,110,.4,2.3,'lowpass',0,p);noise(.5,800,.5,1.05,'bandpass',0,p);tone(66,24,1,1.7,'sine',0,p);tone(44,20,1.3,1,'sine',.02,p);noise(1.2,1300,.6,.22,'bandpass',.15,p)}
+    blastEars(p,d,m)},
   beep(p){tone(1000,1000,.07,.15,'sine',0,p);tone(500,500,.07,.07,'triangle',0,p)},
   cutter(p){noise(.25,1300,1.1,.14,'bandpass',0,p);noise(.25,280,1,.1,'lowpass',0,p)},
   flash(p){noise(.45,1300,.5,1.25,'bandpass',0,p);noise(.7,200,.6,1.2,'lowpass',0,p);tone(82,32,.55,1.1,'sine',0,p)},
@@ -1484,22 +1525,50 @@ function decal(p,n,surf,s=.07,ref=null){if(surf==='flesh')return;const D2=DEC[su
   _do.position.copy(p).addScaledVector(n,.006);_do.lookAt(_do.position.clone().add(n));_do.rotateZ(Math.random()*TAU);_do.scale.set(s,s,1);_do.updateMatrix();
   D2.im.setMatrixAt(i,_do.matrix);D2.im.instanceMatrix.needsUpdate=true;D2.pos[i*3]=_do.position.x;D2.pos[i*3+1]=_do.position.y;D2.pos[i*3+2]=_do.position.z}
 const _zm=new THREE.Matrix4().makeScale(0,0,0);
-const BLOODN=150,bloodIM=(()=>{const tex=canvasTex(128,(g,S)=>{g.clearRect(0,0,S,S);for(let i=0;i<26;i++){const x=S*(.12+Math.random()*.76),y=S*(.5+(Math.random()-.5)*.36*(1-Math.abs(x/S-.5))),r=S*(.03+Math.random()*.08);
-    const gr=g.createRadialGradient(x,y,0,x,y,r*1.6);gr.addColorStop(0,'rgba(96,7,5,.95)');gr.addColorStop(.6,'rgba(72,5,3,.72)');gr.addColorStop(1,'rgba(60,3,2,0)');g.fillStyle=gr;g.beginPath();g.ellipse(x,y,r*1.6,r,0,0,TAU);g.fill()}
-    g.strokeStyle='rgba(82,5,3,.5)';g.lineCap='round';for(let i=0;i<7;i++){g.lineWidth=1+Math.random()*3;const y=S*(.4+Math.random()*.2);g.beginPath();g.moveTo(S*.1,y);g.bezierCurveTo(S*.4,y+(Math.random()-.5)*12,S*.6,y+(Math.random()-.5)*12,S*.92,y+(Math.random()-.5)*8);g.stroke()}});
-  tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
-  const m=new THREE.MeshStandardMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,roughness:.28,metalness:0});
-  const im=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),m,BLOODN);im.frustumCulled=false;im.count=BLOODN;for(let i=0;i<BLOODN;i++)im.setMatrixAt(i,_zm);im.renderOrder=1;scene.add(im);return im})();
-const BLOOD={i:0,last:null,t:0};
-function bloodSmear(x,y,z,yaw,len,wid){_do.position.set(x,y+.012,z);_do.rotation.set(0,yaw,0);_do.scale.set(len,1,wid);_do.updateMatrix();bloodIM.setMatrixAt(BLOOD.i++%BLOODN,_do.matrix);bloodIM.instanceMatrix.needsUpdate=true}
-function bloodClear(){for(let i=0;i<BLOODN;i++)bloodIM.setMatrixAt(i,_zm);bloodIM.instanceMatrix.needsUpdate=true;BLOOD.last=null}
-function bloodTrail(dt){const f=P.maxHp?P.hp/P.maxHp:1;if(!P.alive||!(f<.4||P.downed)||!P.onGround||P.rap||P.vault||PHASE==='menu'){BLOOD.last=null;return}
-  const hx=P.pos.x,hy=P.pos.y,hz=P.pos.z;if(!BLOOD.last){BLOOD.last=[hx,hy,hz];BLOOD.t=0;return}const L=BLOOD.last,dx=hx-L[0],dz=hz-L[2],d=Math.hypot(dx,dz);BLOOD.t+=dt;
-  if(Math.abs(hy-L[1])>.5){BLOOD.last=[hx,hy,hz];return}
-  const gap=lerp(.45,.85,clamp(f/.4,0,1));   // the lower you are, the closer together the smears
-  if(d>gap){bloodSmear((hx+L[0])/2,Math.min(hy,L[1]),(hz+L[2])/2,Math.atan2(-dz,dx),Math.min(1.1,d*rand(.85,1.15)),rand(.16,.3)*(P.downed?1.5:1));BLOOD.last=[hx,hy,hz];BLOOD.t=0}
-  else if(BLOOD.t>2.2){bloodSmear(hx,hy,hz,rand(0,TAU),rand(.2,.32),rand(.16,.26));BLOOD.t=0}}
-function hideDecalsIn(mn,mx){for(const k in DEC){const D2=DEC[k];let ch=false;for(let i=0;i<DECN;i++){const x=D2.pos[i*3],y=D2.pos[i*3+1],z=D2.pos[i*3+2];
+/* the blood you leave when badly hurt: painted shapes (dragged streaks, dropped spatter, pools), two takes of each, every one laid turned
+   and sized at random and at random spacing, so the trail never repeats. Standing still you drip, then a pool forms under you and keeps
+   spreading the longer you stay (fast at first, slower as it gets wide). */
+const BLOODN=60,BLK=(()=>{const R=Math.random,col=a=>'rgba('+(70+R()*36|0)+','+(3+R()*6|0)+','+(2+R()*4|0)+','+a.toFixed(2)+')';
+  const blob=(g,x,y,r,a,ex=1,ey=1)=>{const k=9+(R()*7|0),p=[];for(let i=0;i<k;i++){const an=i/k*TAU,rr=r*(.72+R()*.5);p.push([x+Math.cos(an)*rr*ex,y+Math.sin(an)*rr*ey])}
+    const m=i=>{const q=p[i%k],w=p[(i+1)%k];return [(q[0]+w[0])/2,(q[1]+w[1])/2]};g.fillStyle=col(a);g.beginPath();let s=m(k-1);g.moveTo(s[0],s[1]);for(let i=0;i<k;i++){s=m(i);g.quadraticCurveTo(p[i][0],p[i][1],s[0],s[1])}g.fill()};
+  const over=(g,S,x,y,r,c0,c1)=>{g.globalCompositeOperation='source-atop';const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,c0);gr.addColorStop(1,c1);g.fillStyle=gr;g.fillRect(0,0,S,S);g.globalCompositeOperation='source-over'};
+  const draw={
+    streak:(g,S)=>{g.clearRect(0,0,S,S);g.lineCap=g.lineJoin='round';
+      for(let i=0,n=2+(R()*4|0);i<n;i++){let y=S*(.4+R()*.2),x=S*(.03+R()*.15);const w=S*(.008+R()*.045),x1=S*(.85+R()*.12);g.strokeStyle=col(.4+R()*.45);g.lineWidth=w;g.beginPath();g.moveTo(x,y);
+        while(x<x1){x+=S*(.05+R()*.08);y+=(R()-.5)*S*.035;g.lineTo(Math.min(x,x1),y)}g.stroke();if(R()<.6)blob(g,x1,y,w*(.8+R()),.8,1.6,1)}
+      for(let i=0,n=4+R()*7;i<n;i++)blob(g,S*(.08+R()*.84),S*(.44+R()*.12),S*(.015+R()*.045),.55+R()*.35,1.6+R()*1.6,1);
+      for(let i=0,n=14+R()*16;i<n;i++)blob(g,S*(.05+R()*.9),S*(.5+(R()-.5)*.42),S*(.004+Math.pow(R(),2)*.014),.8);over(g,S,S/2,S/2,S*.35,'rgba(30,0,0,.2)','rgba(30,0,0,0)')},
+    drops:(g,S)=>{g.clearRect(0,0,S,S);g.lineCap='round';
+      for(let i=0,n=10+R()*14;i<n;i++){const x=S*(.12+R()*.76),y=S*(.5+(R()-.5)*.6),r=S*(.01+Math.pow(R(),2.4)*.06);blob(g,x,y,r,.75+R()*.2);
+        if(R()<.45){g.strokeStyle=col(.6);g.lineWidth=r*.7;g.beginPath();g.moveTo(x,y);g.lineTo(x+r*(1.5+R()*3),y+(R()-.5)*r);g.stroke()}
+        if(R()<.4)for(let j=0,m=3+R()*5;j<m;j++){const an=R()*TAU,d=r*(1.4+R()*1.6);blob(g,x+Math.cos(an)*d,y+Math.sin(an)*d,r*(.08+R()*.18),.8)}}},
+    pool:(g,S)=>{g.clearRect(0,0,S,S);const h=S/2;blob(g,h,h,S*.27,.93);for(let i=0,n=5+R()*5;i<n;i++){const an=R()*TAU,d=S*(.15+R()*.13);blob(g,h+Math.cos(an)*d,h+Math.sin(an)*d,S*(.06+R()*.09),.93)}
+      for(let i=0,n=10+R()*12;i<n;i++){const an=R()*TAU,d=S*(.36+R()*.11);blob(g,h+Math.cos(an)*d,h+Math.sin(an)*d,S*(.006+R()*.016),.85)}
+      over(g,S,h,h,S*.3,'rgba(30,0,0,.5)','rgba(30,0,0,0)');over(g,S,h-S*.08,h-S*.06,S*.12,'rgba(255,190,190,.12)','rgba(255,190,190,0)')}};
+  const mk=kind=>{const tex=canvasTex(256,draw[kind]);tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
+    const m=new THREE.MeshStandardMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,roughness:.2,metalness:0});
+    const im=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),m,BLOODN);im.frustumCulled=false;im.count=BLOODN;for(let i=0;i<BLOODN;i++)im.setMatrixAt(i,_zm);im.renderOrder=1;scene.add(im);return {im,i:0}};
+  return {streak:[mk('streak'),mk('streak')],drops:[mk('drops'),mk('drops')],pool:[mk('pool'),mk('pool')]}})();
+const BLOOD={last:null,t:0,gap:.6,pool:null};
+function bloodPut(kind,x,y,z,yaw,len,wid){const set=BLK[kind],B=set[Math.floor(Math.random()*set.length)],i=B.i++%BLOODN;
+  _do.position.set(x,y+.012+Math.random()*.003,z);_do.rotation.set(0,yaw,0);_do.scale.set(len,1,wid);_do.updateMatrix();B.im.setMatrixAt(i,_do.matrix);B.im.instanceMatrix.needsUpdate=true;return {B,i}}
+function bloodClear(){for(const k in BLK)for(const B of BLK[k]){for(let i=0;i<BLOODN;i++)B.im.setMatrixAt(i,_zm);B.im.instanceMatrix.needsUpdate=true}BLOOD.last=null;BLOOD.pool=null}
+function bloodTrail(dt){const f=P.maxHp?P.hp/P.maxHp:1;if(!P.alive||!(f<.4||P.downed)||!P.onGround||P.rap||P.vault||PHASE==='menu'){BLOOD.last=null;BLOOD.pool=null;return}
+  const hx=P.pos.x,hy=P.pos.y,hz=P.pos.z,lo=1-clamp(f/.4,0,1),k=P.downed?1.5:1;if(!BLOOD.last){BLOOD.last=[hx,hy,hz];BLOOD.t=0;BLOOD.gap=rand(.3,.8);return}
+  const L=BLOOD.last,dx=hx-L[0],dz=hz-L[2],d=Math.hypot(dx,dz);BLOOD.t+=dt;
+  if(Math.abs(hy-L[1])>.5){BLOOD.last=[hx,hy,hz];BLOOD.pool=null;return}
+  if(d>BLOOD.gap){   /* moving: a random mix of dragged streaks and dropped spatter at random spacing, now and then a few strays to the side */
+    const mx=(hx+L[0])/2,my=Math.min(hy,L[1]),mz=(hz+L[2])/2,yaw=Math.atan2(-dz,dx),sx=-dz/d,sz=dx/d,r=Math.random();
+    if(r<.45||P.downed&&r<.75)bloodPut('streak',mx,my,mz,yaw+rand(-.22,.22),Math.min(1.4,d*rand(.75,1.35)),rand(.12,.3)*k);
+    else if(r<.85){const s=rand(.28,.6)*k,o=rand(-.18,.18);bloodPut('drops',mx+sx*o,my,mz+sz*o,rand(0,TAU),s*rand(.8,1.5),s)}
+    else{bloodPut('streak',mx,my,mz,yaw+rand(-.6,.6),rand(.25,.6),rand(.06,.14)*k);bloodPut('drops',mx,my,mz,rand(0,TAU),rand(.25,.45),rand(.25,.45))}
+    if(Math.random()<.2+.35*lo){const o=rand(.2,.45)*(Math.random()<.5?-1:1),s=rand(.15,.32);bloodPut('drops',mx+sx*o+dx*rand(-.3,.3),my,mz+sz*o+dz*rand(-.3,.3),rand(0,TAU),s,s*rand(.7,1.2))}
+    BLOOD.last=[hx,hy,hz];BLOOD.t=0;BLOOD.gap=lerp(.85,.32,lo)*rand(.55,1.45);BLOOD.pool=null;return}
+  if(d>.3)return;
+  if(Math.random()<dt*(.35+.6*lo))bloodPut('drops',hx+rand(-.3,.3),hy,hz+rand(-.3,.3),rand(0,TAU),rand(.14,.3),rand(.14,.3));
+  if(!BLOOD.pool){if(BLOOD.t<1.2)return;const yaw=rand(0,TAU),q=bloodPut('pool',hx,hy,hz,yaw,.18,.18);BLOOD.pool={B:q.B,i:q.i,x:hx+rand(-.08,.08),y:hy,z:hz+rand(-.08,.08),yaw,t:0,u:0,ax:rand(.8,1.25),az:rand(.8,1.25)}}
+  const pl=BLOOD.pool;pl.t+=dt*(P.downed?1.8:.55+lo);pl.u-=dt;if(pl.u>0)return;pl.u=.15;const s=.18+1.15*(1-Math.exp(-pl.t/18));
+  _do.position.set(pl.x,pl.y+.011,pl.z);_do.rotation.set(0,pl.yaw,0);_do.scale.set(s*pl.ax,1,s*pl.az);_do.updateMatrix();pl.B.im.setMatrixAt(pl.i,_do.matrix);pl.B.im.instanceMatrix.needsUpdate=true}function hideDecalsIn(mn,mx){for(const k in DEC){const D2=DEC[k];let ch=false;for(let i=0;i<DECN;i++){const x=D2.pos[i*3],y=D2.pos[i*3+1],z=D2.pos[i*3+2];
   if(x>mn.x-.03&&x<mx.x+.03&&y>mn.y-.03&&y<mx.y+.03&&z>mn.z-.03&&z<mx.z+.03){D2.im.setMatrixAt(i,_zm);D2.pos[i*3]=1e9;ch=true}}if(ch)D2.im.instanceMatrix.needsUpdate=true}}
 function clearDecals(){for(const k in DEC){const D2=DEC[k];for(let i=0;i<DECN;i++)D2.im.setMatrixAt(i,_zm);D2.pos.fill(1e9);D2.ref.fill(null);D2.i=0;D2.im.instanceMatrix.needsUpdate=true}}
 /* four times a second: any hole whose surface is gone (a broken shield, hatch, armored block or panel, a destroyed camera, a dead wall cell) disappears */
@@ -3328,7 +3397,8 @@ function hurtPlayer(n,from,head,by){if(n>0&&P.alive)gpRumble(.18,.6,Math.min(1,.
   P.lastHit={from:from?from.clone():null,head:!!head,by:by||null};const op=myOp();
   n*=DG.plates&&PSIDE==='def'?.8:1;const eff=n*op.armorMul;if(eff>=45)HFX.ring=Math.min(1.6,HFX.ring+eff/60);HFX.hit=1;   // only big hits ring, briefly
   {/* smear on the side the shot came from */let ang=Math.random()*TAU;if(from){const d=from.clone().sub(P.pos);ang=Math.atan2(d.x,d.z)-(P.yaw+Math.PI)}const sx=-Math.sin(ang),sy=.15+Math.random()*.7;
-    const sl=upMat.uniforms.sm.value.reduce((a,b)=>b.z<a.z?b:a);sl.set(clamp(.5+sx*.42+(Math.random()-.5)*.12,.04,.96),clamp(sy,.08,.92),Math.min(1,.45+eff/45),Math.random()*100)}
+    const sms=upMat.uniforms.sm.value,slot=()=>sms.reduce((a,b)=>b.z<a.z?b:a),cx=clamp(.5+sx*.42+(Math.random()-.5)*.12,.04,.96),cy=clamp(sy,.08,.92),st=Math.min(1,.45+eff/45);
+    slot().set(cx,cy,st,Math.random()*100);for(let e=0,ne=1+Math.floor(Math.random()*(eff>30?4:2.5));e<ne;e++)slot().set(clamp(cx+(Math.random()-.5)*.3,.02,.98),clamp(cy+(Math.random()-.5)*.35,.04,.96),st*(.55+Math.random()*.4),200+Math.random()*100)}
   if(P.downed){P.hp=0;P.downed=null}   // any damage while down finishes you
   else{P.hp=Math.max(0,P.hp-eff);
     /* down but not out (like Siege): body shots that would kill leave you crawling and bleeding, unless it was a headshot or overkill */
@@ -3338,7 +3408,9 @@ function hurtPlayer(n,from,head,by){if(n>0&&P.alive)gpRumble(.18,.6,Math.min(1,.
   updHP();if(P.hp<=0){P.alive=false;onPlayerDown()}}
 
 /* ---------- hurt feedback + down-but-not-out */
-const HFX={ring:0,hit:0,beatT:0,blood:0,down:0};
+const HFX={ring:0,hit:0,beatT:0,blood:0,down:0,bring:0,bmuf:0};
+/* a blast close by: your ears ring with the same drifting whine as being badly hurt, fading over a few seconds, and everything goes dull */
+function blastEars(p,d,m){if(!p||!P.alive||PHASE==='menu')return;const k=clamp(1-(d-1.5)/8.5,0,1)*(m?.45:1);if(k<.06)return;HFX.bring=Math.max(HFX.bring,.5+1.1*k);HFX.bmuf=Math.max(HFX.bmuf,k)}
 function goDown(){endRappel();mouseL=mouseR=false;G.reloading=false;if(GV.type)endGV(false);if(DRONE.active)endDrone();P.stance=2;keys.KeyZ_t=false;
   tip('YOU ARE DOWN · crawl to cover, a squadmate will come to revive you',4);noise(.3,200,1,.5,'lowpass');
   const sq=ACTORS.filter(a=>a.team===PSIDE&&a.alive).sort((a,b)=>a.pos.distanceTo(P.pos)-b.pos.distanceTo(P.pos))[0];if(sq){sq.reviveT=0;sq.reviving=true}}
@@ -3353,13 +3425,16 @@ function updHurt(dt){updStim(dt);const u=upMat.uniforms;
     if(P.hp<=0||!ACTORS.some(a=>a.team===PSIDE&&a.alive)||PHASE!=='action'){P.downed=null;if(PHASE==='action'){P.hp=0;P.alive=false;onPlayerDown()}}}
   if(!P.alive||PHASE==='menu'){P.downed=null}
   const live=P.alive&&running;const low=live?clamp((75-P.hp)/60,0,1):0,dn=live&&P.downed?1:0;if(!P.alive||DRONE.active){const ov=$('scopeOv');if(ov._v)scopeOff()}
-  HFX.hit=Math.max(0,HFX.hit-dt*1.1);HFX.ring=Math.max(0,HFX.ring-dt*1.2);for(const v of u.sm.value)if(v.z>0)v.z=Math.max(0,v.z-dt*(live?.28:1));
+  HFX.hit=Math.max(0,HFX.hit-dt*1.1);HFX.ring=Math.max(0,HFX.ring-dt*1.2);HFX.bring=Math.max(0,HFX.bring-dt*.3);HFX.bmuf=Math.max(0,HFX.bmuf-dt*.23);for(const v of u.sm.value)if(v.z>0)v.z=Math.max(0,v.z-dt*(live?.28:1));
   HFX.blood=damp(HFX.blood,dn?1:Math.min(1,low*1.05+HFX.hit*.45),HFX.hit>.5?14:3,dt);HFX.down=damp(HFX.down,dn,3,dt);u.blood.value=HFX.blood;u.downed.value=Math.max(HFX.down,DCAM.on&&!P.alive&&!KC.on?Math.min(1,DCAM.t*1.4):0);
   /* heartbeat: starts under ~45 HP, faster and louder as you weaken, loudest while down */
-  const hf=P.maxHp?P.hp/P.maxHp:1,hb=dn?1:live?clamp((.55-hf)/.45,0,1):0;if(hb>0){HFX.beatT-=dt;if(HFX.beatT<=0){HFX.beatT=dn?.75:lerp(1.15,.58,Math.pow(hb,.8));playHeart(dn?1.9:.75+1.35*hb);
+  const hf=P.maxHp?P.hp/P.maxHp:1,hb=dn?1:live?clamp((.55-hf)/.45,0,1):0;if(hb>0){HFX.beatT-=dt;if(HFX.beatT<=0){HFX.beatT=(dn?.75:lerp(1.15,.58,Math.pow(hb,.8)))*(1+(Math.random()-.5)*.08);playHeart(dn?1.9:.75+1.35*hb);
     if(hb>.3||dn){HFX.hit=Math.max(HFX.hit,.1+.32*hb);camShake(.025+.05*hb)}}}else HFX.beatT=0;
-  const ring=live?Math.pow(Math.min(1,HFX.ring/1.6),2)*.012:0;   // a short fading whine after a big hit, never constant
-  setHurtAudio(dn?480:live?lerp(20000,650,Math.max(low*.9,HFX.hit*.8,Math.pow(Math.min(1,HFX.ring),.6)*.97)):20000,ring)}
+  /* ringing: a short fading whine after a big hit, a longer one after a blast close by, and while badly hurt a faint one that stays */
+  const ring=live?Math.max(Math.pow(Math.min(1,HFX.ring/1.6),2)*.012,Math.pow(Math.min(1,HFX.bring/1.6),1.5)*.016,dn?.0055:hb>0?.0016+.0034*hb:0):0;
+  let lpHz=dn?480:live?lerp(20000,650,Math.max(low*.9,HFX.hit*.8,Math.pow(Math.min(1,HFX.ring),.6)*.97)):20000;
+  if(live&&HFX.bmuf>0)lpHz=Math.min(lpHz,20000*Math.pow(.016,Math.pow(Math.min(1,HFX.bmuf),.8)));   // after a close blast: down to about 320 Hz, clearing over a few seconds
+  setHurtAudio(lpHz,ring)}
 
 const inHouse=p=>inHouseP(p);
 const floorOf=y=>y>2.6?3.2:y<-1.6?-3.2:0;
@@ -4265,19 +4340,40 @@ function droneMark(){const o=V3(DRONE.pos.x,DRONE.pos.y+.13,DRONE.pos.z),d=cam.g
 /* ================================================================ DRAWING THE FRAME
    One pass, straight to the screen: the world, then the weapon over it. What used to be full-screen shader passes
    (hurt edges, blood, the drone feed tint, concussion blur) are plain page elements above the picture, shown only while active. */
-const upMat={uniforms:{sm:{value:[0,1,2,3,4,5].map(()=>new THREE.Vector4(0,0,0,0))},blood:{value:0},downed:{value:0},t:{value:0}}};   // state only: the overlay below draws it
+/* blood on the screen: splatter shapes painted once (bursts with spikes and flung droplets, fine sprays, runs with drips that creep
+   down as they fade); each splat picks one and is turned and sized at random, and a hit throws a main splat plus a few smaller ones */
+const SMN=14,SPLAT=(()=>{const out=[],S=256,R=Math.random;
+  for(let v=0;v<6;v++){const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),kind=v%3,h=S/2,cy=kind===2?S*.3:h;
+    const col=a=>'rgba('+(92+R()*38|0)+','+(3+R()*9|0)+','+(2+R()*6|0)+','+a.toFixed(2)+')';
+    const blob=(x,y,r,a,ey=1)=>{const k=9+(R()*7|0),p=[];for(let i=0;i<k;i++){const an=i/k*TAU,rr=r*(.72+R()*.5);p.push([x+Math.cos(an)*rr,y+Math.sin(an)*rr*ey])}
+      const m=i=>{const q=p[i%k],w=p[(i+1)%k];return [(q[0]+w[0])/2,(q[1]+w[1])/2]};g.fillStyle=col(a);g.beginPath();let s=m(k-1);g.moveTo(s[0],s[1]);for(let i=0;i<k;i++){s=m(i);g.quadraticCurveTo(p[i][0],p[i][1],s[0],s[1])}g.fill()};
+    const ray=(an,len,w0)=>{for(let i=0;i<=12;i++){const t=i/12;blob(h+Math.cos(an)*len*t,h+Math.sin(an)*len*t,w0*(1-t*.85),.9)}blob(h+Math.cos(an)*len*1.08,h+Math.sin(an)*len*1.08,w0*(.4+R()*.5),.9)};
+    if(kind===0){blob(h,h,S*.15,.92);blob(h+(R()-.5)*S*.06,h+(R()-.5)*S*.06,S*.1,.5);for(let i=0,nr=9+(R()*8|0);i<nr;i++)ray(R()*TAU,S*(.17+R()*.25),S*(.012+R()*.02));
+      for(let i=0,nd=40+R()*30;i<nd;i++){const an=R()*TAU,d=S*(.16+Math.pow(R(),.7)*.32);blob(h+Math.cos(an)*d,h+Math.sin(an)*d,S*(.004+R()*.016)*(1.3-d/S),.85)}}
+    else if(kind===1){const ex=.6+R()*.6;for(let i=0,nd=160+R()*120;i<nd;i++){const an=R()*TAU,d=S*.42*Math.pow(R(),1.6);blob(h+Math.cos(an)*d,h+Math.sin(an)*d*ex,S*(.003+Math.pow(R(),3)*.02),.7+R()*.25)}blob(h,h,S*.06,.8)}
+    else{blob(h,cy,S*.13,.92,.8);for(let i=0;i<14;i++){const an=R()*TAU,d=S*(.12+R()*.1);blob(h+Math.cos(an)*d,cy+Math.sin(an)*d*.8,S*(.005+R()*.012),.85)}
+      g.lineCap=g.lineJoin='round';for(let i=0,nd=2+(R()*3|0);i<nd;i++){let x=h+(R()-.5)*S*.18,y=cy+S*.06;const w=S*(.01+R()*.022),L=S*(.18+R()*.42);g.strokeStyle=col(.88);g.lineWidth=w;g.beginPath();g.moveTo(x,y);
+        for(let j=0;j<8;j++){x+=(R()-.5)*S*.012;y+=L/8;g.lineTo(x,y)}g.stroke();blob(x,y+w*.3,w*.95,.9)}}
+    g.globalCompositeOperation='source-atop';const gr=g.createRadialGradient(h,cy,0,h,cy,S*.2);gr.addColorStop(0,'rgba(40,0,0,.45)');gr.addColorStop(1,'rgba(40,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,S,S);   // thicker is darker
+    const sh=g.createRadialGradient(h-S*.05,cy-S*.06,0,h-S*.05,cy-S*.06,S*.07);sh.addColorStop(0,'rgba(255,200,200,.16)');sh.addColorStop(1,'rgba(255,200,200,0)');g.fillStyle=sh;g.fillRect(0,0,S,S);g.globalCompositeOperation='source-over';   // wet shine
+    out.push(c.toDataURL())}return out})();
+const upMat={uniforms:{sm:{value:Array.from({length:SMN},()=>new THREE.Vector4(0,0,0,0))},blood:{value:0},downed:{value:0},t:{value:0}}};   // state only: the overlay below draws it
 let havePrev=false,frameN=0;
 const FXO=(()=>{const st=document.createElement('style');st.textContent='#fxo{position:fixed;inset:0;pointer-events:none;overflow:hidden}#fxo>div{position:absolute;display:none;opacity:0;will-change:opacity}'+
     '#fxHurt{inset:0;background:radial-gradient(ellipse at center,rgba(120,0,0,0) 36%,rgba(125,6,6,.5) 76%,rgba(70,0,0,.92) 100%)}'+
     '#fxDown{inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.2) 15%,rgba(0,0,0,.82) 100%)}'+
     '#fxDrone{inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,rgba(0,0,0,0) 1px 3px),rgba(40,120,150,.16)}'+
-    '.fxSm{width:22vh;height:27vh;border-radius:46% 54% 50% 50%/40% 42% 58% 60%;background:radial-gradient(ellipse at 50% 35%,rgba(112,6,4,.88) 0,rgba(84,2,2,.72) 45%,rgba(60,0,0,0) 72%)}';document.head.append(st);
+    '.fxSm{width:34vh;height:34vh;background:center/contain no-repeat}'+SPLAT.map((u,i)=>'.fxV'+i+'{background-image:url('+u+')}').join('');document.head.append(st);
   const root=document.createElement('div');root.id='fxo';R.domElement.after(root);const mk=(id,cls)=>{const d=document.createElement('div');if(id)d.id=id;if(cls)d.className=cls;root.append(d);return d};
-  return {hurt:mk('fxHurt'),down:mk('fxDown'),drone:mk('fxDrone'),sm:[0,1,2,3,4,5].map(()=>mk('','fxSm')),blur:0}})();
+  return {hurt:mk('fxHurt'),down:mk('fxDown'),drone:mk('fxDrone'),sm:Array.from({length:SMN},()=>mk('','fxSm')),blur:0}})();
 function fxOp(el,v){v=v<.03?0:Math.round(Math.min(1,v)*20)/20;if(el._o!==v){el._o=v;el.style.opacity=v;el.style.display=v?'block':'none'}}
 function fxOverlay(){const u=upMat.uniforms,menu=PHASE==='menu';
   fxOp(FXO.hurt,menu?0:Math.max(u.blood.value,clamp(dmgT,0,1)*.55));fxOp(FXO.down,menu?0:u.downed.value*.7);fxOp(FXO.drone,DRONE.active?1:0);
-  for(let i=0;i<6;i++){const s=u.sm.value[i],el=FXO.sm[i];if(!menu&&s.z>.01){if(el._w!==s.w){el._w=s.w;el.style.left=(s.x*100).toFixed(1)+'%';el.style.top=((1-s.y)*100).toFixed(1)+'%';el.style.transform='translate(-50%,-35%) scale('+(.8+.6*((s.w*7.31)%1)).toFixed(2)+')'}fxOp(el,s.z*.9)}else fxOp(el,0)}
+  for(let i=0;i<SMN;i++){const s=u.sm.value[i],el=FXO.sm[i];if(!menu&&s.z>.01){
+    if(el._w!==s.w){el._w=s.w;el._z0=s.z;const r1=(s.w*7.31)%1,r3=(s.w*5.13)%1,vi=Math.floor(((s.w*3.77)%1)*SPLAT.length),small=s.w>=200;el._drip=vi%3===2;el.className='fxSm fxV'+vi;
+      el.style.left=(s.x*100).toFixed(1)+'%';el.style.top=((1-s.y)*100).toFixed(1)+'%';el._tf='translate(-50%,-50%) rotate('+(el._drip?(r3-.5)*36:r3*360).toFixed(0)+'deg) scale('+((small?.3:.72)+(small?.35:.7)*r1).toFixed(2)+')';el._dy=-1}
+    const dy=el._drip?Math.round((el._z0-s.z)*40)/10:0;if(dy!==el._dy){el._dy=dy;el.style.transform=(dy?'translateY('+dy+'vh) ':'')+el._tf}   // a run creeps down as it thins
+    fxOp(el,s.z*.95)}else fxOp(el,0)}
   const cz=!menu&&P.conc>0?Math.min(1,P.conc/2.2):0,b=cz>.05?Math.round(cz*4):0;if(FXO.blur!==b){FXO.blur=b;R.domElement.style.filter=b?'blur('+b+'px)':''}}
 /* sun shadows are baked: the sun never moves, so its shadow map is drawn once and again only when the building changes
    (a wall breached, a barricade broken). Soldiers and the drone are left out of it, so no frame ever pays for a shadow pass. */
@@ -6725,7 +6821,7 @@ Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:5,far:
   {const dyn=new Set([sky,sun,sun.target,cam,DRONE.g,trLines,...FXL.map(f=>f.l),...PROPS.map(p=>p.g),...WALL_ITEMS.map(i=>i.obj),...CAMS.map(c=>c.g),...(window.PREPVIS||[])]);
     scene.children.forEach(o=>{if(dyn.has(o)||o.isLight)return;o.updateMatrixWorld(true);o.traverse(x=>{x.matrixAutoUpdate=false})})}
   renderPane();const L=$('load');L&&L.remove();frame();
-  window.__cw={get DFZ(){return DFZ},get DG(){return DG},get ARMOR(){return ARMOR},get SMOKES(){return SMOKES},get RPANELS(){return RPANELS},dgAdd,dgClear,useDefGadget,siteEntrances,doorAhead,PREF:PLAYER_REF,DEB:DEBRIS,CELLS,get PARTY(){return PARTY},get OBJ(){return OBJ},get PHASE(){return PHASE},get RFIM(){return rfIM},G,upMat,RP:RPANELS,ARMOR,WALLS,SOL,R,scene,cam,PW,NAV,STEP,SHOT,DRONE,FORT,CAMS,HATCHES,GAD,WI:WALL_ITEMS,BATCH,setT(v){phaseT=v},start(side){SET.mode='assault';MODE='assault';ROUND=side==='def'?1:0;SCORE={atk:0,def:0};INTER.side=side||'atk';if(window.__siteForce!=null)INTER.site=window.__siteForce;startRound();play()},INTER,showInter,interReady,smokeGo,useSecondary,playerReinforce,get PSIDE(){return PSIDE},SMOKES,training(){SET.mode='training';startMatch(true);play()},P,G,ACTORS,keys,DRONE,GAD,CELLS,PLANKS,PROPS,DEBRIS,RAGDOLLS,
+  window.__cw={HFX,get DFZ(){return DFZ},get DG(){return DG},get ARMOR(){return ARMOR},get SMOKES(){return SMOKES},get RPANELS(){return RPANELS},dgAdd,dgClear,useDefGadget,siteEntrances,doorAhead,PREF:PLAYER_REF,DEB:DEBRIS,CELLS,get PARTY(){return PARTY},get OBJ(){return OBJ},get PHASE(){return PHASE},get RFIM(){return rfIM},G,upMat,RP:RPANELS,ARMOR,WALLS,SOL,R,scene,cam,PW,NAV,STEP,SHOT,DRONE,FORT,CAMS,HATCHES,GAD,WI:WALL_ITEMS,BATCH,setT(v){phaseT=v},start(side){SET.mode='assault';MODE='assault';ROUND=side==='def'?1:0;SCORE={atk:0,def:0};INTER.side=side||'atk';if(window.__siteForce!=null)INTER.site=window.__siteForce;startRound();play()},INTER,showInter,interReady,smokeGo,useSecondary,playerReinforce,get PSIDE(){return PSIDE},SMOKES,training(){SET.mode='training';startMatch(true);play()},P,G,ACTORS,keys,DRONE,GAD,CELLS,PLANKS,PROPS,DEBRIS,RAGDOLLS,
     look(y,p){P.yaw=y;P.pitch=p},blocked,state:()=>({phase:PHASE,t:Math.round(phaseT),hp:P.hp,pos:P.pos.toArray().map(v=>+v.toFixed(2)),ammo:G.w&&G.w.ammo,alive:ACTORS.filter(a=>a.alive).length,
       dead:ACTORS.filter(a=>!a.alive).length,cellsDead:CELLS.filter(c=>!c.alive).length,debris:DEBRIS.length,rag:RAGDOLLS.length,score:SCORE,stats}),
     fire(){G.triggerUp=true;fire()},sim(sec){const n=Math.round(sec*60);for(let i=0;i<n&&running;i++)tick(1/60)},render(dt){renderFrame(dt||1/60,KC.on||!DRONE.active&&P.alive&&!P.downed)},hold(v){mouseL=v;G.triggerUp=true},ads(v){mouseR=v},key(c,v){keys[c]=v},gadget:useGadget,extra:useExtra,endDrone,startDrone,GVt:()=>GV.type+(GV.hold?'/hold':''),setOp(k){SET.op=k},setDop(k){SET.dop=k},get CAMO(){return CAMO},lvlOf,awardRound,applySkins,GSKINS,OSKINS,armoryPane,get POWER(){return POWER},get NIGHT(){return NIGHT},get FLv(){return FL},get EXPO(){return EXPO},applyNight,powerOut,toggleFL,get SETv(){return SET},doors(){const out=[];for(const w of WALLS)for(const o of w.open||[]){if(o.sill)continue;const ax=w.axis;const pad=1.1;
@@ -6859,12 +6955,12 @@ function loginShow(start){if($('login'))return;const ov=el('div');ov.id='login';
     card.append(err,go,gs);note();enter=()=>go.click();setTimeout(()=>{if(mode==='in'&&names.length===1){nm.value=names[0];pw.focus()}else nm.focus()},350)};
   if(ACCT&&start!=='in'&&start!=='new')welcome();else form(start==='new'||(start!=='in'&&!Object.keys(acctAll()).length)?'new':'in')}
 /* dev: render a sound effect offline into a WAV, to listen to changes outside the game */
-async function sfxWav(fn,dur=1.5){const keep={AC,master,compNode,hurtLP,noiseBuf,HEART,ringG,RINGO,ringFl};const sr=44100,off=new OfflineAudioContext(2,Math.ceil(sr*dur),sr);
+async function sfxWav(fn,dur=1.5){const keep={AC,master,compNode,hurtLP,noiseBuf,HEART,HEARTS,ringG,RINGO,ringFl};const sr=44100,off=new OfflineAudioContext(2,Math.ceil(sr*dur),sr);
   try{AC=off;master=off.createGain();master.gain.value=1;hurtLP=off.createBiquadFilter();hurtLP.type='lowpass';hurtLP.frequency.value=20000;hurtLP.Q.value=.6;compNode=off.createDynamicsCompressor();compNode.threshold.value=-16;compNode.knee.value=8;compNode.ratio.value=4;compNode.attack.value=.003;compNode.release.value=.18;
     const eqLo=off.createBiquadFilter();eqLo.type='lowshelf';eqLo.frequency.value=150;eqLo.gain.value=3.5;const eqHi=off.createBiquadFilter();eqHi.type='highshelf';eqHi.frequency.value=3200;eqHi.gain.value=-6;const eqLp=off.createBiquadFilter();eqLp.type='lowpass';eqLp.frequency.value=8500;eqLp.Q.value=.5;
     master.connect(hurtLP);hurtLP.connect(eqLo);eqLo.connect(eqHi);eqHi.connect(eqLp);eqLp.connect(compNode);compNode.connect(off.destination);
     noiseBuf=off.createBuffer(1,sr*1.2,sr);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;HEART=null;ringG=null;RINGO=[];buildHeart();fn(off)}
-  finally{}const buf=await off.startRendering();Object.assign(window,{});AC=keep.AC;master=keep.master;compNode=keep.compNode;hurtLP=keep.hurtLP;noiseBuf=keep.noiseBuf;HEART=keep.HEART;ringG=keep.ringG;RINGO=keep.RINGO;ringFl=keep.ringFl;
+  finally{}const buf=await off.startRendering();Object.assign(window,{});AC=keep.AC;master=keep.master;compNode=keep.compNode;hurtLP=keep.hurtLP;noiseBuf=keep.noiseBuf;HEART=keep.HEART;HEARTS=keep.HEARTS;ringG=keep.ringG;RINGO=keep.RINGO;ringFl=keep.ringFl;
   const n=buf.length,ch=[buf.getChannelData(0),buf.getChannelData(1)],out=new DataView(new ArrayBuffer(44+n*4)),ws=(o,s)=>{for(let i=0;i<s.length;i++)out.setUint8(o+i,s.charCodeAt(i))};
   ws(0,'RIFF');out.setUint32(4,36+n*4,true);ws(8,'WAVE');ws(12,'fmt ');out.setUint32(16,16,true);out.setUint16(20,1,true);out.setUint16(22,2,true);out.setUint32(24,sr,true);out.setUint32(28,sr*4,true);out.setUint16(32,4,true);out.setUint16(34,16,true);ws(36,'data');out.setUint32(40,n*4,true);
   for(let i=0;i<n;i++)for(let c=0;c<2;c++)out.setInt16(44+i*4+c*2,Math.max(-1,Math.min(1,ch[c][i]))*32767,true);let s='';const u8=new Uint8Array(out.buffer);for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)}
