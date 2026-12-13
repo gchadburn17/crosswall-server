@@ -2151,25 +2151,62 @@ function hand(p,{pos,rot=[0,0,0],fingerAxis='x',fingers=[],thumb,dir}){const arm
   return arm}
 let _dotTex=null;function dotTex(){if(_dotTex)return _dotTex;_dotTex=canvasTex(64,(c,S)=>{const gr=c.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);
   gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.2,'rgba(255,255,255,.55)');gr.addColorStop(.5,'rgba(255,255,255,.12)');gr.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=gr;c.fillRect(0,0,S,S)},1);return _dotTex}
+/* the soft dark edge inside a scope's eyepiece */
+let _vigM=null;function vigMat(){return _vigM||(_vigM=new THREE.MeshBasicMaterial({map:canvasTex(128,(c,S)=>{const gr=c.createRadialGradient(S/2,S/2,S*.3,S/2,S/2,S/2);
+  gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(.6,'rgba(255,255,255,.3)');gr.addColorStop(.92,'rgba(255,255,255,.92)');gr.addColorStop(1,'rgba(255,255,255,1)');c.fillStyle=gr;c.fillRect(0,0,S,S)},1),color:0x000000,transparent:true,depthWrite:false,toneMapped:false}))}
 /* sight reticles share a few glowing materials, so the reticle colour setting (used only while aiming) recolours every optic at once */
-const RETM=new Map();
+const RETM=new Map(),INKM=new THREE.MeshBasicMaterial({color:0x050505,toneMapped:false});
 function retApply(m){const c=new THREE.Color(SET.xc||'#ff2a1a').convertSRGBToLinear(),mx=Math.max(c.r,c.g,c.b)||1,k=m.userData.rk;m.color.setRGB(c.r/mx*k,c.g/mx*k,c.b/mx*k)}
 function retMat(key,k,o){let m=RETM.get(key);if(!m){m=new THREE.MeshBasicMaterial(Object.assign({toneMapped:false},o));m.userData.rk=k;RETM.set(key,m);retApply(m)}return m}
-function glowDot(p,x,y,z,r=.0012,glow=.0055){const core=new THREE.Mesh(new THREE.CircleGeometry(r,20),retMat('core',2.4,{}));core.position.set(x,y,z);core.renderOrder=5;p.add(core);
-  const gl=new THREE.Mesh(new THREE.PlaneGeometry(glow,glow),retMat('glow',.9,{map:dotTex(),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));gl.position.set(x,y,z+.0002);gl.renderOrder=6;p.add(gl)}
+/* The lit mark of a sight hangs under one group at the aim point. userData.ret is a length on that mark that has to stay readable (a stroke's
+   width, a dot's radius): retFit() grows the group until that length covers RET_PX pixels, so the mark can never shrink away to nothing on a
+   small or low-resolution picture (that is what made the red dot vanish on a Chromebook) */
+const RET_PX=2.3,_rfv=new THREE.Vector3();
+function retGroup(p,x,y,z,len){const g=new THREE.Group();g.position.set(x,y,z);g.userData.ret=len;p.add(g);return g}
+function retFit(w){let L=w.rets;if(!L){L=w.rets=[];w.model.traverse(o=>{if(o.userData.ret)L.push(o)})}if(!L.length)return;
+  const k=innerHeight*R.getPixelRatio()/(2*Math.tan(vmCam.fov*Math.PI/360));
+  for(const o of L){o.getWorldPosition(_rfv);const px=o.userData.ret*k/Math.max(.04,-_rfv.z),sc=px<RET_PX?Math.min(1.7,RET_PX/px):1;if(Math.abs(o.scale.x-sc)>.01)o.scale.setScalar(sc)}}
+/* the dot: a solid core, a see-through halo of the same colour round it (so it still reads against a bright wall) and a faint bloom */
+function glowDot(p,x,y,z,r=.0012,glow=.0055,rg){const g=rg||retGroup(p,x,y,z,r*.9),o=rg?[x,y,z]:[0,0,0];
+  const halo=new THREE.Mesh(new THREE.CircleGeometry(r*1.8,20),retMat('halo',1.1,{transparent:true,opacity:.45,depthWrite:false}));halo.position.set(o[0],o[1],o[2]);halo.renderOrder=5;g.add(halo);
+  const core=new THREE.Mesh(new THREE.CircleGeometry(r,20),retMat('core',2.6,{}));core.position.set(o[0],o[1],o[2]+.0003);core.renderOrder=6;g.add(core);
+  const gl=new THREE.Mesh(new THREE.PlaneGeometry(glow,glow),retMat('glow',.9,{map:dotTex(),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));gl.position.set(o[0],o[1],o[2]+.0006);gl.renderOrder=7;g.add(gl);return g}
+/* ---- the outside of an optic: round parts, grip ridges, machined profiles ---- */
+/* a round part with as many sides as asked for (tube() is held to eight sides for the gun bodies) */
+function ocyl(r,len,mat,p,x,y,z,seg=18,r2){const o=new THREE.Mesh(new THREE.CylinderGeometry(r2??r,r,len,seg),mat);o.position.set(x,y,z);p&&p.add(o);return o}
+/* a solid of revolution along the bore: pts are [z, radius] pairs from the front to the eye end; every corner stays sharp */
+function olathe(p,mat,pts,x,y,z,seg=28){const q=[];pts.forEach((v,i)=>{q.push(new THREE.Vector2(v[1],v[0]));if(i&&i<pts.length-1)q.push(new THREE.Vector2(v[1],v[0]))});
+  const g=new THREE.LatheGeometry(q,seg);g.rotateX(Math.PI/2);const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);p&&p.add(m);return m}
+/* the grip ridges round a ring or a dial: n small bars round the axis ax ('z' the bore, 'y' a dial on top, 'x' a dial on the side) */
+function oknurl(p,mat,ax,cx,cy,cz,r,len,n,w=.0011,h=.0009){for(let i=0;i<n;i++){const a=i*TAU/n,c=Math.cos(a)*r,q=Math.sin(a)*r;
+    if(ax==='z')box(w,h,len,mat,cx+c,cy+q,cz,p).rotation.z=a-Math.PI/2;
+    else if(ax==='y')box(w,len,h,mat,cx+c,cy,cz+q,p).rotation.y=Math.PI/2-a;
+    else box(len,h,w,mat,cx,cy+c,cz+q,p).rotation.x=a}}
+/* The eye end of a magnified optic. A disc that writes depth and no colour sits right at the rear glass and hides everything of the gun beyond
+   it, so the whole eyepiece shows the (zoomed) world, edge to edge, with a soft shadow ring like the inside of a real scope. relief: how far
+   behind the glass the eye sits when aiming (smaller = the eyepiece fills more of the screen) */
+function eyepiece(s,SY,z,r,relief,lensMat){const plug=new THREE.Mesh(new THREE.CircleGeometry(r,40),new THREE.MeshBasicMaterial({colorWrite:false}));plug.position.set(0,SY,z);plug.renderOrder=-10;s.add(plug);window._plug=plug;
+  const gl=new THREE.Mesh(new THREE.CircleGeometry(r,40),lensMat||M.rear);gl.position.set(0,SY,z+.0003);s.add(gl);
+  const vg=new THREE.Mesh(new THREE.CircleGeometry(r,40),vigMat());vg.position.set(0,SY,z+.0006);vg.renderOrder=2;s.add(vg);
+  window._eyeZ=s.position.z+z;window._relief=relief}
 /* optics sit on a rail whose top is at railY; returns the sight-line height */
 if(!M.anodD){M.anodD=M.anod.clone();M.anodD.side=THREE.DoubleSide}
 /* reticle variants, each on one of the bodies below: ring-and-dot holographic, circle-cross reflex, chevron red dot, horseshoe 2x */
 const SIGHT_VAR={holoR:['holo','ring'],reflexX:['reflex','cross'],redC:['red','chev'],x25h:['x25','shoe']};
 function addSight(g,type,railY,atX){if(SIGHT_VAR[type]){window._rv=SIGHT_VAR[type][1];try{return addSight(g,SIGHT_VAR[type][0],railY,atX)}finally{window._rv=null}}const s=new THREE.Group();s.position.set(0,0,F(atX));g.add(s);
-  if(type==='therm'){const SY=railY+.04;   // thermal imager: a boxy housing with a square screen at the back; the heat picture is drawn on that screen and nowhere else
-    box(.04,.008,.08,M.anod,0,railY+.004,0,s);box(.064,.056,.07,M.anod,0,SY,-.004,s);box(.07,.062,.012,M.rubber,0,SY,.037,s);
-    box(.04,.04,.034,M.anod,0,SY,-.055,s);box(.046,.046,.008,M.rubber,0,SY,-.074,s);box(.012,.012,.03,M.steel,.038,SY+.012,-.006,s);box(.01,.006,.024,M.steel,0,SY+.031,.004,s);
-    const ob=new THREE.Mesh(new THREE.CircleGeometry(.017,8),new THREE.MeshBasicMaterial({color:0x10202c}));ob.rotation.y=Math.PI;ob.position.set(0,SY,-.0782);s.add(ob);
-    const scr=new THREE.Mesh(new THREE.PlaneGeometry(.058,.05),thermMat());scr.position.set(0,SY,.0434);s.add(scr);
-    const rm=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});[[.0085,.0006,.0085,0],[.0085,.0006,-.0085,0],[.0006,.0085,0,.0085],[.0006,.0085,0,-.0085]].forEach(([w,h,x,y])=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),rm);m.position.set(x,SY+y,.0438);m.renderOrder=5;s.add(m)});
-    {const m=new THREE.Mesh(new THREE.PlaneGeometry(.0012,.0012),rm);m.position.set(0,SY,.0438);m.renderOrder=5;s.add(m)}
-    return SY}
+  const rr=(w,h,r,pth,rb)=>{const q=pth||new THREE.Shape(),x=-w/2,y=-h/2,b=rb??r;q.moveTo(x+b,y);q.lineTo(x+w-b,y);q.quadraticCurveTo(x+w,y,x+w,y+b);q.lineTo(x+w,y+h-r);q.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    q.lineTo(x+r,y+h);q.quadraticCurveTo(x,y+h,x,y+h-r);q.lineTo(x,y+b);q.quadraticCurveTo(x,y,x+b,y);return q};
+  /* reticle strokes: lit (the reticle colour) or ink (etched black), added to a retGroup in its own flat plane */
+  const lit=(rg,geo,x=0,y=0,rz=0)=>{const m=new THREE.Mesh(geo,retMat('lit',2.3,{}));m.position.set(x,y,0);m.rotation.z=rz;m.renderOrder=6;rg.add(m);return m};
+  const ink=(rg,w,h,x,y)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),INKM);m.position.set(x,y,-.0002);m.renderOrder=4;rg.add(m)};
+  const bars=(rg,f,L,T,g0)=>[[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx,dy])=>f(rg,dx?L:T,dx?T:L,dx*(g0+L/2),dy*(g0+L/2)));   // four strokes reaching out from a gap round the centre
+  const litBar=(rg,w,h,x,y)=>lit(rg,new THREE.PlaneGeometry(w,h),x,y);
+  const caret=(rg,L,T,edge)=>[-1,1].forEach(sd=>{lit(rg,new THREE.PlaneGeometry(L,T),sd*L*.3536,-L*.3536,-sd*Math.PI/4);   // ^ with its tip on the aim point; edge: a dark outline so it reads against a bright target
+    if(edge){const m=new THREE.Mesh(new THREE.PlaneGeometry(L+edge*2,T+edge*2),INKM);m.position.set(sd*L*.3536,-L*.3536,-.0002);m.rotation.z=-sd*Math.PI/4;m.renderOrder=4;rg.add(m)}});
+  /* low-power optics: front glass, a matte bore, and the eyepiece. Returns the group the reticle hangs under */
+  const lowMag=(SY,zf,zr,rBore,lensMat)=>{const fl=new THREE.Mesh(new THREE.CircleGeometry(rBore+.0012,36),M.lens);fl.position.set(0,SY,zf+.0004);s.add(fl);
+    const sl=new THREE.Mesh(new THREE.CylinderGeometry(rBore,rBore,zr-zf,36,1,true),new THREE.MeshBasicMaterial({color:0x07080a,side:THREE.BackSide}));sl.rotation.x=Math.PI/2;sl.position.set(0,SY,(zf+zr)/2);sl.renderOrder=-9;s.add(sl);
+    eyepiece(s,SY,zr-.0004,rBore,.12,lensMat);return retGroup(s,0,SY,zr+.0008,.00036)};
   if(type==='x30'||type==='x40'){const k=type==='x30'?1.15:1.08;window._chev=type==='x30';const SY=addSight(s,type==='x30'?'x25':'x25d',railY,0);window._chev=false;
     const s2=s.children[s.children.length-1];s2.scale.setScalar(k);s2.position.y=-railY*(k-1);window._eyeZ=s.position.z+window._eyeZ*k;return k*SY-railY*(k-1)}
   if(type==='mag3'){const SY=addSight(s,'holo',railY,0);
@@ -2183,20 +2220,18 @@ function addSight(g,type,railY,atX){if(SIGHT_VAR[type]){window._rv=SIGHT_VAR[typ
     const fl=new THREE.Mesh(new THREE.CircleGeometry(.0146,28),M.lens);fl.position.z=-.036;T.add(fl);const rl=new THREE.Mesh(new THREE.CircleGeometry(.0146,28),M.rear);rl.position.z=.036;T.add(rl);
     const sl=new THREE.Mesh(new THREE.CylinderGeometry(.0144,.0144,.07,28,1,true),new THREE.MeshBasicMaterial({color:0x070708,side:THREE.BackSide}));sl.rotation.x=Math.PI/2;sl.renderOrder=-9;T.add(sl);
     tube(.0048,.026,M.steel,mg,0,0,0,12);box(.012,.004,.016,M.anod,-.007,-.004,.006,mg);box(.004,.012,.004,M.anod,-.013,.002,.006,mg);   // hinge knuckle, flip lever
-    const ring=new THREE.Mesh(new THREE.TorusGeometry(.0166,.0022,8,28),M.anod);T.add(ring);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.0166,.0022,8,28),M.anod);T.add(ring);oknurl(T,M.anod,'z',0,0,.03,.0158,.01,24,.0012,.0008);
     window._magG=mg;window._eyeZ=s.position.z+.137;return SY}
   if(type==='holo'){const SY=railY+.038;
     /* holographic sight, built like the common real-world layout: a long low body on a cross-bolt clamp, a transverse battery tube in the
        nose, a squared window hood whose thick side wings flow down into the body, rubber buttons on the rear face, a dark emitter window up front */
-    const rr=(w,h,r,pth,rb)=>{const q=pth||new THREE.Shape(),x=-w/2,y=-h/2,b=rb??r;q.moveTo(x+b,y);q.lineTo(x+w-b,y);q.quadraticCurveTo(x+w,y,x+w,y+b);q.lineTo(x+w,y+h-r);q.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
-      q.lineTo(x+r,y+h);q.quadraticCurveTo(x,y+h,x,y+h-r);q.lineTo(x,y+b);q.quadraticCurveTo(x,y,x+b,y);return q};
     // body (side profile: x forward, y up), extruded 30 mm wide
     ext(shp([[-.046,railY+.004],[.05,railY+.004],[.052,railY+.011],[.042,railY+.019],[-.002,railY+.019],[-.006,railY+.021],[-.044,railY+.021],[-.047,railY+.017]]),.03,M.anod,s,{bev:.0016});
-    // clamp under the body + cross bolt and its knob on the right
-    box(.034,.006,.056,M.anod,0,railY+.002,-.004,s);tube(.0034,.04,M.steel,s,0,railY+.004,-.018,12).rotation.set(0,0,Math.PI/2);
-    const kn=tube(.0075,.007,M.anod,s,.021,railY+.004,-.018,14);kn.rotation.set(0,0,Math.PI/2);rep(6,i=>{const a=i*TAU/6;box(.0072,.0016,.0016,M.anod,.021,railY+.004+Math.cos(a)*.0074,-.018+Math.sin(a)*.0074,s)});
-    // transverse battery tube in the nose with knurled caps
-    const bt=tube(.0072,.03,M.anod,s,0,railY+.016,-.036,18);bt.rotation.set(0,0,Math.PI/2);[-1,1].forEach(sd=>{const c=tube(.0078,.005,M.park,s,sd*.0175,railY+.016,-.036,18);c.rotation.set(0,0,Math.PI/2)});
+    // clamp under the body + cross bolt and its ridged knob on the right
+    box(.034,.006,.056,M.anod,0,railY+.002,-.004,s);ocyl(.0034,.04,M.steel,s,0,railY+.004,-.018,10).rotation.z=Math.PI/2;
+    ocyl(.0075,.007,M.anod,s,.021,railY+.004,-.018,16).rotation.z=Math.PI/2;oknurl(s,M.anod,'x',.021,railY+.004,-.018,.0075,.007,12,.0012,.0009);
+    // transverse battery tube in the nose with ridged caps
+    ocyl(.0072,.03,M.anod,s,0,railY+.016,-.036,18).rotation.z=Math.PI/2;[-1,1].forEach(sd=>{ocyl(.0078,.005,M.park,s,sd*.0175,railY+.016,-.036,18).rotation.z=Math.PI/2;oknurl(s,M.park,'x',sd*.0175,railY+.016,-.036,.0078,.005,14,.001,.0008)});
     // emitter window on the slanted nose
     const em=box(.012,.007,.002,new THREE.MeshStandardMaterial({color:0x101418,metalness:.2,roughness:.15}),0,railY+.021,-.043,s);em.rotation.x=-.75;
     // hood: squared frame, slightly rounded top corners, square bottom, 38 mm deep, centred on the sight line
@@ -2205,19 +2240,18 @@ function addSight(g,type,railY,atX){if(SIGHT_VAR[type]){window._rv=SIGHT_VAR[typ
     const hm=new THREE.Mesh(new THREE.ExtrudeGeometry(hood,{depth:HD,bevelEnabled:true,bevelSize:.0007,bevelThickness:.0007,bevelSegments:2,curveSegments:8}),M.anod);hm.position.set(0,SY,hz0);s.add(hm);
     // thick side wings joining the hood to the body (trapezoids seen from the side)
     [-1,1].forEach(sd=>{const wg=ext(shp([[-.042,railY+.016],[-.004,railY+.016],[-.004,SY+.006],[-.042,SY+.01]]),.006,M.anod,s,{bev:.0012});wg.position.x=sd*(HW/2-.0015)});
-    // top bar ridge and front lip of the hood
-    box(HW-.012,.003,HD-.008,M.anod,0,SY+HH/2+.0012,hz0+HD/2,s);
+    // top bar ridge and front lip of the hood, three cooling ribs across it
+    box(HW-.012,.003,HD-.008,M.anod,0,SY+HH/2+.0012,hz0+HD/2,s);[-.01,0,.01].forEach(z=>box(HW-.01,.0012,.0022,M.park,0,SY+HH/2+.003,hz0+HD/2+z,s));
     // rear face buttons and a small mode switch
     [-.008,.008].forEach(x=>rbox(.009,.006,.004,.0015,M.rubber,s,x,railY+.013,.044));box(.005,.004,.004,M.steel,0,railY+.008,.045,s);
     // glass: faint tinted pane at the front of the hood, a second one at the rear
     const gl=new THREE.Mesh(new THREE.ShapeGeometry(rr(IW,IH,.0035,null,.001),8),M.lens);gl.position.set(0,SY,hz0-.0004);s.add(gl);
     const gr=new THREE.Mesh(new THREE.ShapeGeometry(rr(IW,IH,.0035,null,.001),8),M.rear);gr.position.set(0,SY,hz0+HD+.0002);s.add(gr);
-    /* reticle on the front glass: centre dot and four thin lines reaching outward with a gap around the dot */
-    const lm=retMat('holo',2.2,{transparent:true,opacity:.95});
-    if(window._rv==='ring'){const rg=new THREE.Mesh(new THREE.RingGeometry(.0068,.00725,64),lm);rg.position.set(0,SY,hz0-.0002);rg.renderOrder=5;s.add(rg);
-      [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx,dy])=>{const L=.0011,m=new THREE.Mesh(new THREE.PlaneGeometry(dx?L:.0004,dx?.0004:L),lm);m.position.set(dx*(.0072+L/2),SY+dy*(.0072+L/2),hz0-.0002);m.renderOrder=5;s.add(m)})}
-    else [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx,dy])=>{const L=.0056,g0=.0024,m=new THREE.Mesh(new THREE.PlaneGeometry(dx?L:.00045,dx?.00045:L),lm);m.position.set(dx*(g0+L/2),SY+dy*(g0+L/2),hz0-.0002);m.renderOrder=5;s.add(m)});
-    glowDot(s,0,SY,hz0-.0001,.0009,.0042);
+    /* reticle on the front glass: centre dot and four bold lines reaching outward with a gap round the dot (or a ring with four ticks) */
+    const rg=retGroup(s,0,SY,hz0-.0002,.0009);
+    if(window._rv==='ring'){lit(rg,new THREE.RingGeometry(.0066,.0076,48));bars(rg,litBar,.0014,.0009,.0076)}
+    else bars(rg,litBar,.0054,.0009,.0027);
+    glowDot(null,0,0,.0001,.0012,.005,rg);
     return SY}
   if(type==='reflex'){const SY=railY+.03;   // compact reflex: low base, round open window, dot-and-ring reticle
     box(.03,.006,.05,M.anod,0,railY+.003,0,s);rbox(.026,.012,.032,.004,M.anod,s,0,railY+.01,.008);
@@ -2225,87 +2259,91 @@ function addSight(g,type,railY,atX){if(SIGHT_VAR[type]){window._rv=SIGHT_VAR[typ
     const fm=new THREE.Mesh(new THREE.ExtrudeGeometry(fr,{depth:.007,bevelEnabled:true,bevelSize:.0008,bevelThickness:.0008,bevelSegments:1,curveSegments:24}),M.anod);fm.position.set(0,SY,-.02);s.add(fm);
     [-1,1].forEach(sd=>box(.004,.014,.012,M.anod,sd*.0138,railY+.014,-.016,s));
     const gl=new THREE.Mesh(new THREE.CircleGeometry(.0148,32),M.lens);gl.position.set(0,SY,-.0165);s.add(gl);
-    const ring=new THREE.Mesh(new THREE.RingGeometry(.0058,.0065,48,1,0,Math.PI*2),retMat('ring9',2,{transparent:true,opacity:.9}));ring.position.set(0,SY,-.0167);ring.renderOrder=5;s.add(ring);
-    if(window._rv==='cross'){const tm=retMat('ring9',2,{transparent:true,opacity:.9});[[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx,dy])=>{const L=.0024,m=new THREE.Mesh(new THREE.PlaneGeometry(dx?L:.0005,dx?.0005:L),tm);m.position.set(dx*(.0058-L/2),SY+dy*(.0058-L/2),-.0167);m.renderOrder=5;s.add(m)})}
-    glowDot(s,0,SY,-.0168,.0008,.0035);tube(.004,.006,M.steel,s,.016,railY+.012,.01,10).rotation.set(0,0,Math.PI/2);
+    const rg=retGroup(s,0,SY,-.0167,.001);lit(rg,new THREE.RingGeometry(.0056,.0066,40));
+    if(window._rv==='cross')bars(rg,litBar,.0026,.001,.003);
+    glowDot(null,0,0,-.0001,.0012,.0045,rg);
+    ocyl(.004,.006,M.steel,s,.016,railY+.012,.01,12).rotation.z=Math.PI/2;oknurl(s,M.steel,'x',.016,railY+.012,.01,.004,.006,10,.0009,.0007);   // brightness dial
+    [.002,.018].forEach(z=>ocyl(.0018,.0012,M.steel,s,0,railY+.0162,z,8));   // two screw heads on the deck
     return SY}
   if(type==='x25'){const SY=railY+.041;   // 2.5x prism scope: hollow squat housing, objective bell, rubber eyecup, etched reticle with a lit centre
     box(.036,.008,.07,M.anod,0,railY+.004,0,s);rbox(.028,.02,.05,.004,M.anod,s,0,railY+.016,0);box(.007,.012,.026,M.steel,.02,railY+.007,.008,s);
-    const rr=(w,h,r,pth)=>{const q=pth||new THREE.Shape(),x=-w/2,y=-h/2;q.moveTo(x+r,y);q.lineTo(x+w-r,y);q.quadraticCurveTo(x+w,y,x+w,y+r);q.lineTo(x+w,y+h-r);q.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
-      q.lineTo(x+r,y+h);q.quadraticCurveTo(x,y+h,x,y+h-r);q.lineTo(x,y+r);q.quadraticCurveTo(x,y,x+r,y);return q};
     const body=rr(.046,.044,.012);const bore=new THREE.Path();bore.absarc(0,0,.0158,0,Math.PI*2,true);body.holes.push(bore);
     const bm=new THREE.Mesh(new THREE.ExtrudeGeometry(body,{depth:.068,bevelEnabled:true,bevelSize:.0012,bevelThickness:.0012,bevelSegments:2,curveSegments:28}),M.anod);bm.position.set(0,SY,-.034);s.add(bm);
     const open=(r0,r1,len,z,mat)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,len,36,1,true),mat||M.anodD);m.material.side=THREE.DoubleSide;m.rotation.x=Math.PI/2;m.position.set(0,SY,z);s.add(m);return m};
     open(.0215,.0178,.034,-.052);const fr=new THREE.Mesh(new THREE.TorusGeometry(.0212,.0022,10,36),M.anod);fr.position.set(0,SY,-.069);s.add(fr);
-    open(.0172,.0178,.022,.044);const cup=new THREE.Mesh(new THREE.TorusGeometry(.0182,.0034,10,36),M.rubber);cup.position.set(0,SY,.056);s.add(cup);
-    [[0,.0235,0],[.0245,0,Math.PI/2]].forEach(([dx,dy,rz])=>{const t=tube(.0065,.008,M.anod,s,dx,SY+dy,-.004,14);t.rotation.set(rz?0:0,0,rz)});
+    open(.0172,.0178,.022,.044);const cup=new THREE.Mesh(new THREE.TorusGeometry(.0182,.0034,10,36),M.rubber);cup.position.set(0,SY,.056);s.add(cup);oknurl(s,M.anod,'z',0,SY,.04,.0176,.008,26,.0012,.0008);   // focus ring behind the housing
+    ocyl(.0065,.008,M.anod,s,0,SY+.0235,-.004,16);oknurl(s,M.anod,'y',0,SY+.0235,-.004,.0065,.008,14,.001,.0007);ocyl(.0068,.0014,M.steel,s,0,SY+.0282,-.004,16);   // elevation turret, ridged, steel cap
+    ocyl(.0065,.008,M.anod,s,.0245,SY,-.004,16).rotation.z=Math.PI/2;oknurl(s,M.anod,'x',.0245,SY,-.004,.0065,.008,14,.001,.0007);                                   // windage turret
     const fib=new THREE.Mesh(new THREE.BoxGeometry(.0026,.0024,.05),new THREE.MeshBasicMaterial({toneMapped:false}));fib.material.color.setRGB(1.5,.12,.06);fib.position.set(0,SY+.0232,-.006);s.add(fib);
     const fl=new THREE.Mesh(new THREE.CircleGeometry(.0205,32),M.lens);fl.position.set(0,SY,-.0685);s.add(fl);
-    /* invisible depth plug in the objective: the gun in front of the scope can't show through the glass, only the (zoomed) world does */
-    const plug=new THREE.Mesh(new THREE.CircleGeometry(.0206,32),new THREE.MeshBasicMaterial({colorWrite:false}));plug.position.set(0,SY,-.0684);plug.renderOrder=-10;s.add(plug);window._plug=plug;
     /* matte black sleeve inside the bore so the tunnel reads dark like a real optic */
     const sl=new THREE.Mesh(new THREE.CylinderGeometry(.0156,.0156,.12,36,1,true),new THREE.MeshBasicMaterial({color:0x070708,side:THREE.BackSide}));sl.rotation.x=Math.PI/2;sl.position.set(0,SY,-.008);sl.renderOrder=-9;s.add(sl);
-    const rl=new THREE.Mesh(new THREE.CircleGeometry(.0168,32),M.rear);rl.position.set(0,SY,.0545);s.add(rl);
-    /* reticle: fine dark crosshair with a gap, two holdover ticks below, lit ring and dot in the centre */
-    const ink=new THREE.MeshBasicMaterial({color:0x050505,toneMapped:false}),RZ=-.012;
-    const ln=(w,h,x,y)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),ink);m.position.set(x,SY+y,RZ);m.renderOrder=4;s.add(m)};
-    ln(.0122,.00045,-.0098,0);ln(.0122,.00045,.0098,0);ln(.00045,.0122,0,.0098);ln(.00045,.0122,0,-.0098);
-    ln(.0026,.0004,0,-.0062);ln(.0018,.0004,0,-.0082);
-    if(window._chev){/* 3.0x: lit chevron with bullet-drop ticks under it */const lm=retMat('chev',2,{});
-      [-1,1].forEach(sd=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.0042,.0006),lm);m.position.set(sd*.0014,SY-.0014,RZ+.0001);m.rotation.z=-sd*Math.PI/4;m.renderOrder=5;s.add(m)});
-      ln(.0016,.0004,0,-.0042);ln(.0012,.0004,0,-.0052);glowDot(s,0,SY,RZ+.0002,.00035,.0016)}
-    else{const ring=new THREE.Mesh(window._rv==='shoe'?new THREE.RingGeometry(.0021,.00255,40,1,-Math.PI/2+.7,TAU-1.4):new THREE.RingGeometry(.00175,.0021,40),retMat('ring95',2,{transparent:true,opacity:.95}));ring.position.set(0,SY,RZ+.0001);ring.renderOrder=5;s.add(ring);
-    glowDot(s,0,SY,RZ+.0002,.00045,.0022)}
-    window._eyeZ=s.position.z+.058;return SY}
-  /* ---- 1.5x series: two minimal optics. Shared: depth plug in the objective (only while aiming) and a matte bore */
-  const lowMag=(SY,zf,zr,rBore)=>{const fl=new THREE.Mesh(new THREE.CircleGeometry(rBore+.0012,36),M.lens);fl.position.set(0,SY,zf+.0004);s.add(fl);
-    const plug=new THREE.Mesh(new THREE.CircleGeometry(rBore+.0014,36),new THREE.MeshBasicMaterial({colorWrite:false}));plug.position.set(0,SY,zf+.0006);plug.renderOrder=-10;s.add(plug);window._plug=plug;
-    const sl=new THREE.Mesh(new THREE.CylinderGeometry(rBore,rBore,zr-zf,36,1,true),new THREE.MeshBasicMaterial({color:0x07080a,side:THREE.BackSide}));sl.rotation.x=Math.PI/2;sl.position.set(0,SY,(zf+zr)/2);sl.renderOrder=-9;s.add(sl);
-    const rl=new THREE.Mesh(new THREE.CircleGeometry(rBore,36),M.rear);rl.position.set(0,SY,zr-.0004);s.add(rl);window._eyeZ=s.position.z+zr+.004};
-  if(type==='x15a'){const SY=railY+.034;   // 1.5X PRISM: a small rounded block, flush glass both ends, one brightness dial. Nothing else.
-    const rr=(w,h,r)=>{const q=new THREE.Shape(),x=-w/2,y=-h/2;q.moveTo(x+r,y);q.lineTo(x+w-r,y);q.quadraticCurveTo(x+w,y,x+w,y+r);q.lineTo(x+w,y+h-r);q.quadraticCurveTo(x+w,y+h,x+w-r,y+h);q.lineTo(x+r,y+h);q.quadraticCurveTo(x,y+h,x,y+h-r);q.lineTo(x,y+r);q.quadraticCurveTo(x,y,x+r,y);return q};
-    const body=rr(.04,.038,.011);const hole=new THREE.Path();hole.absarc(0,0,.0142,0,Math.PI*2,true);body.holes.push(hole);
-    const bm=new THREE.Mesh(new THREE.ExtrudeGeometry(body,{depth:.056,bevelEnabled:true,bevelSize:.0016,bevelThickness:.0016,bevelSegments:3,curveSegments:32}),M.anod);bm.position.set(0,SY,-.03);s.add(bm);
-    box(.03,.012,.046,M.anod,0,railY+.008,-.002,s);box(.036,.006,.05,M.anod,0,railY+.003,-.002,s);   // one-piece base
-    const dial=tube(.0075,.006,M.anod,s,.0235,SY+.004,.004,24);dial.rotation.set(0,0,Math.PI/2);const cap=tube(.0062,.0015,M.steel,s,.0268,SY+.004,.004,24);cap.rotation.set(0,0,Math.PI/2);
-    lowMag(SY,-.0316,.0276,.0138);return SY}
-  if(type==='x15b'){const SY=railY+.03;   // 1.5X TUBE: a slim straight tube on a single cantilever mount, plain rings at each end
+    eyepiece(s,SY,.0545,.0166,.09);
+    /* reticle: fine etched crosshair with a gap, two holdover ticks below, a lit ring and dot (or a lit chevron) in the centre */
+    const rg=retGroup(s,0,SY,.0557,.00028);bars(rg,ink,.0124,.00028,.004);
+    if(window._chev){caret(rg,.002,.00034);ink(rg,.0009,.00026,0,-.0023);ink(rg,.0007,.00026,0,-.0031)}
+    else{ink(rg,.0022,.00026,0,-.0058);ink(rg,.0015,.00026,0,-.0078);
+      lit(rg,window._rv==='shoe'?new THREE.RingGeometry(.00092,.00124,36,1,-Math.PI/2+.7,TAU-1.4):new THREE.RingGeometry(.00078,.00106,36));glowDot(null,0,0,.0001,.00024,.001,rg)}
+    return SY}
+  if(type==='x15a'){const SY=railY+.034;   // 1.5X PRISM: a short round body, flush glass both ends, one brightness dial. Two lit bars and a dot.
+    olathe(s,M.anod,[[-.0335,.0144],[-.0335,.0166],[-.029,.0166],[-.029,.0192],[.022,.0192],[.022,.0176],[.0276,.0176],[.0276,.0144]],0,SY,0,40);   // objective ring, barrel, eye ring
+    olathe(s,M.rubber,[[.0268,.0144],[.0268,.0182],[.0306,.0178],[.0306,.0144]],0,SY,0,40);   // rubber lip
+    box(.026,.016,.042,M.anod,0,railY+.0105,-.002,s);box(.036,.006,.05,M.anod,0,railY+.003,-.002,s);[-.014,.012].forEach(z=>ocyl(.0028,.042,M.steel,s,0,railY+.004,z,8).rotation.z=Math.PI/2);   // riser, clamp, two cross bolts
+    ocyl(.0075,.006,M.anod,s,.0215,SY+.004,.004,18).rotation.z=Math.PI/2;oknurl(s,M.anod,'x',.0215,SY+.004,.004,.0075,.006,14,.0011,.0008);ocyl(.0062,.0015,M.steel,s,.0248,SY+.004,.004,18).rotation.z=Math.PI/2;
+    const rg=lowMag(SY,-.0316,.0276,.0138);[-1,1].forEach(sd=>litBar(rg,.0024,.00036,sd*.0026,0));glowDot(null,0,0,.0001,.00042,.0017,rg);return SY}
+  if(type==='x15b'){const SY=railY+.03;   // 1.5X TUBE: a slim straight tube on a single cantilever mount, ridged collars at each end. Etched cross, lit dot.
     const md=M.anodD;const open=(r0,r1,len,z)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,len,40,1,true),md);m.rotation.x=Math.PI/2;m.position.set(0,SY,z);s.add(m);return m};
-    open(.0152,.0152,.082,0);open(.0168,.0168,.012,-.047);open(.0168,.0168,.014,.046);
+    open(.0152,.0152,.082,0);open(.0168,.0168,.012,-.047);open(.0168,.0168,.014,.046);oknurl(s,M.anod,'z',0,SY,.046,.0168,.01,26,.0012,.0008);
     [-.053,.0532].forEach(z=>{const r=new THREE.Mesh(new THREE.RingGeometry(.0138,.0168,40),md);r.position.set(0,SY,z);if(z<0)r.rotation.y=Math.PI;s.add(r)});
     ext(shp([[-.03,railY+.002],[.028,railY+.002],[.024,railY+.016],[-.026,railY+.016]]),.022,M.anod,s,{bev:.0012});box(.032,.005,.05,M.anod,0,railY+.0025,0,s);
-    lowMag(SY,-.053,.053,.0136);return SY}
-  if(type==='x25d'){const SY=railY+.036;   // 2.5x marksman scope: slim 30 mm tube in two rings, flared objective, long eyepiece, capped turrets
-    [-.026,.03].forEach(z=>{box(.03,.007,.016,M.anod,0,railY+.0035,z,s);box(.012,.022,.016,M.anod,0,railY+.016,z,s);const rg=new THREE.Mesh(new THREE.TorusGeometry(.0158,.0028,8,28),M.anod);rg.position.set(0,SY,z);s.add(rg)});
-    const open=(r0,r1,len,z,mat)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,len,36,1,true),mat||M.anodD);m.rotation.x=Math.PI/2;m.position.set(0,SY,z);s.add(m);return m};
-    open(.0142,.0142,.1,0);open(.0225,.0145,.04,-.068);open(.0228,.0228,.03,-.1);open(.0145,.0185,.03,.064);open(.0188,.0188,.036,.096);
-    const cup=new THREE.Mesh(new THREE.TorusGeometry(.0192,.0032,10,36),M.rubber);cup.position.set(0,SY,.114);s.add(cup);
-    [[0,.0195,0],[.0195,0,Math.PI/2]].forEach(([dx,dy,rz])=>{const t=tube(.0075,.012,M.anod,s,dx,SY+dy,0,14);t.rotation.set(0,0,rz);const c=tube(.0082,.003,M.steel,s,dx*1.3,SY+dy*1.3,0,14);c.rotation.set(0,0,rz)});
-    const fl=new THREE.Mesh(new THREE.CircleGeometry(.0222,32),M.lens);fl.position.set(0,SY,-.1145);s.add(fl);
-    const plug=new THREE.Mesh(new THREE.CircleGeometry(.0224,32),new THREE.MeshBasicMaterial({colorWrite:false}));plug.position.set(0,SY,-.1142);plug.renderOrder=-10;s.add(plug);window._plug=plug;
-    const sl=new THREE.Mesh(new THREE.CylinderGeometry(.0138,.0138,.2,36,1,true),new THREE.MeshBasicMaterial({color:0x070708,side:THREE.BackSide}));sl.rotation.x=Math.PI/2;sl.position.set(0,SY,0);sl.renderOrder=-9;s.add(sl);
-    window._eyeZ=s.position.z+.116;return SY}
-  if(type==='ring'){const SY=railY+.03;   // shotgun ring sight: low open frame, wide window, one thin circle sized to the pellet spread
+    ocyl(.0058,.007,M.anod,s,0,SY+.0185,-.004,16);oknurl(s,M.anod,'y',0,SY+.0185,-.004,.0058,.007,12,.001,.0007);   // one small ridged dial on top
+    const rg=lowMag(SY,-.053,.053,.0136);bars(rg,ink,.0046,.0003,.0014);glowDot(null,0,0,.0001,.00046,.0018,rg);return SY}
+  if(type==='therm'){const SY=railY+.036;   /* thermal sight: a compact round 1.5x optic. Its glass shows the world as it is with a cool tint, lights up every warm
+       body seen through it, and carries one mark: a caret (^) with its tip on the aim point */
+    olathe(s,M.anod,[[-.038,.0152],[-.038,.0178],[-.032,.0178],[-.032,.0205],[.024,.0205],[.024,.0186],[.034,.0186],[.034,.0152]],0,SY,0,40);   // one round body: objective ring, barrel, eye ring
+    oknurl(s,M.anod,'z',0,SY,-.035,.0178,.0048,28,.0012,.0008);   // ridges on the objective ring
+    olathe(s,M.rubber,[[.0335,.0152],[.0335,.0194],[.0378,.019],[.0378,.0152]],0,SY,0,40);   // soft rubber lip round the eye end
+    box(.026,.018,.044,M.anod,0,railY+.0115,-.002,s);box(.038,.006,.052,M.anod,0,railY+.003,-.002,s);[-.016,.012].forEach(z=>ocyl(.003,.044,M.steel,s,0,railY+.004,z,8).rotation.z=Math.PI/2);   // riser, clamp, two cross bolts
+    ocyl(.0062,.007,M.anod,s,.0228,SY,.002,16).rotation.z=Math.PI/2;oknurl(s,M.anod,'x',.0228,SY,.002,.0062,.007,12,.001,.0008);   // one small ridged dial on the right
+    const rg=lowMag(SY,-.0365,.0345,.0146,thermMat());caret(rg,.0021,.00036,.00016);return SY}
+  if(type==='x25d'){const SY=railY+.036;   // 2.5x marksman scope: one-piece 30 mm tube, flared objective, ridged power ring, capped turrets, two rings
+    [-.03,.034].forEach(z=>{box(.03,.007,.016,M.anod,0,railY+.0035,z,s);box(.012,.02,.016,M.anod,0,railY+.014,z,s);const r=new THREE.Mesh(new THREE.TorusGeometry(.0164,.0028,8,28),M.anod);r.position.set(0,SY,z);s.add(r);
+      [-1,1].forEach(sd=>ocyl(.0022,.004,M.steel,s,sd*.0122,SY+.0165,z,8))});   // each ring with its two cap screws
+    olathe(s,M.anod,[[-.118,.0216],[-.118,.0238],[-.112,.0238],[-.112,.0228],[-.086,.0228],[-.052,.0150],[.05,.0150],[.066,.0186],[.078,.0186],[.078,.0204],[.09,.0204],[.09,.0190],[.11,.0190],[.11,.0172]],0,SY,0,32);
+    olathe(s,new THREE.MeshBasicMaterial({color:0x070708,side:THREE.BackSide}),[[-.117,.0216],[-.086,.0216],[-.052,.0138],[.05,.0138],[.066,.0174],[.1104,.0174]],0,SY,0,32).renderOrder=-9;   // matte inside
+    const fl=new THREE.Mesh(new THREE.CircleGeometry(.0216,32),M.lens);fl.position.set(0,SY,-.1165);s.add(fl);
+    rbox(.03,.03,.022,.007,M.anod,s,0,SY,0);   // turret saddle
+    ocyl(.0078,.012,M.anod,s,0,SY+.0205,0,16);ocyl(.0086,.0045,M.park,s,0,SY+.0285,0,16);oknurl(s,M.park,'y',0,SY+.0285,0,.0086,.0045,16);box(.0008,.003,.0006,M.white,0,SY+.0205,.0079,s);   // elevation: post, ridged cap, index mark
+    ocyl(.0078,.012,M.anod,s,.0205,SY,0,16).rotation.z=Math.PI/2;ocyl(.0086,.0045,M.park,s,.0285,SY,0,16).rotation.z=Math.PI/2;oknurl(s,M.park,'x',.0285,SY,0,.0086,.0045,16);                       // windage
+    ocyl(.0095,.007,M.anod,s,-.0195,SY,0,18).rotation.z=Math.PI/2;oknurl(s,M.anod,'x',-.0195,SY,0,.0095,.007,18);                                                                                    // brightness dial on the left
+    oknurl(s,M.anod,'z',0,SY,.084,.0204,.01,30,.0013,.0009);box(.0032,.006,.0065,M.anod,0,SY+.0228,.084,s);   // power ring: ridges and a throw fin
+    const cup=new THREE.Mesh(new THREE.TorusGeometry(.019,.003,10,32),M.rubber);cup.position.set(0,SY,.1108);s.add(cup);
+    eyepiece(s,SY,.1104,.0172,.075);
+    /* reticle: three heavy posts (left, right, below) that stop short of the centre, a fine cross inside them, a lit dot */
+    const rg=retGroup(s,0,SY,.1116,.00022);[[-1,0],[1,0],[0,-1]].forEach(([dx,dy])=>ink(rg,dx?.0112:.0009,dx?.0009:.0112,dx*.0116,dy*.0116));
+    bars(rg,ink,.0052,.00022,.0008);ink(rg,.00022,.0112,0,.0116);glowDot(null,0,0,.0001,.0003,.0012,rg);
+    return SY}
+  if(type==='ring'){const SY=railY+.03;   // shotgun ring sight: low open frame, wide window, one bold circle sized to the pellet spread
     box(.032,.006,.052,M.anod,0,railY+.003,0,s);rbox(.028,.01,.03,.004,M.anod,s,0,railY+.009,.01);
     const fr=new THREE.Shape();fr.absarc(0,0,.021,0,Math.PI*2,false);const h=new THREE.Path();h.absarc(0,0,.0186,0,Math.PI*2,true);fr.holes.push(h);
     const fm=new THREE.Mesh(new THREE.ExtrudeGeometry(fr,{depth:.005,bevelEnabled:true,bevelSize:.0007,bevelThickness:.0007,bevelSegments:1,curveSegments:32}),M.anod);fm.position.set(0,SY,-.022);s.add(fm);
     [-1,1].forEach(sd=>box(.004,.016,.014,M.anod,sd*.0165,railY+.012,-.019,s));
     const gl=new THREE.Mesh(new THREE.CircleGeometry(.0186,40),M.lens);gl.position.set(0,SY,-.0185);s.add(gl);
-    const ring=new THREE.Mesh(new THREE.RingGeometry(.0092,.00968,72),retMat('ringT',2.1,{transparent:true,opacity:.95}));ring.position.set(0,SY,-.0187);ring.renderOrder=5;s.add(ring);
-    tube(.0035,.005,M.steel,s,.0175,railY+.01,.012,10).rotation.set(0,0,Math.PI/2);return SY}
-  // tube red dot: matte housing, dark bore, flat-tinted glass (no glossy sheen), turrets sitting outside the tube wall
+    const rg=retGroup(s,0,SY,-.0187,.0011);lit(rg,new THREE.RingGeometry(.009,.0101,56));
+    ocyl(.0035,.005,M.steel,s,.0175,railY+.01,.012,12).rotation.z=Math.PI/2;oknurl(s,M.steel,'x',.0175,railY+.01,.012,.0035,.005,10,.0009,.0007);return SY}
+  // tube red dot: one machined tube with a hood, an objective ring and a ridged ocular ring, dark bore, flat-tinted glass, ridged turrets
   const TR=.0205,SY=railY+.0055+.016+TR+.0005;   // mount top meets the tube's underside exactly
   box(.04,.0055,.05,M.anod,0,railY+.00275,0,s);rbox(.022,.016,.04,.003,M.anod,s,0,railY+.0055+.008,0);box(.007,.011,.02,M.steel,.0235,railY+.0055,0,s);
-  const t1=new THREE.Mesh(new THREE.CylinderGeometry(TR,TR,.07,32,1,true),M.anod);t1.rotation.x=Math.PI/2;t1.position.set(0,SY,0);s.add(t1);
-  const bore=new THREE.Mesh(new THREE.CylinderGeometry(TR-.0012,TR-.0012,.07,32,1,true),new THREE.MeshBasicMaterial({color:0x08080a,side:THREE.BackSide}));bore.rotation.x=Math.PI/2;bore.position.set(0,SY,0);bore.renderOrder=-1;s.add(bore);
-  [.035,-.035].forEach(z=>{const r=new THREE.Mesh(new THREE.TorusGeometry(TR+.0004,.0022,10,32),M.anod);r.position.set(0,SY,z);s.add(r)});
-  const hood=new THREE.Mesh(new THREE.CylinderGeometry(TR+.0008,TR+.0008,.012,32,1,true),M.anod);hood.rotation.x=Math.PI/2;hood.position.set(0,SY,-.041);s.add(hood);
-  const tt=tube(.0085,.01,M.anod,s,0,SY+TR+.0045,0,16);tt.rotation.x=0;const ts=tube(.0085,.01,M.anod,s,TR+.0045,SY,0,16);ts.rotation.set(0,0,Math.PI/2);
-  tube(.0092,.0022,M.steel,s,0,SY+TR+.0095,0,16).rotation.x=0;
+  [-.012,.012].forEach(z=>ocyl(.0024,.0245,M.steel,s,0,railY+.011,z,8).rotation.z=Math.PI/2);   // two clamp screws through the mount
+  olathe(s,M.anod,[[-.047,TR-.0008],[-.047,TR+.0012],[-.037,TR+.0012],[-.037,TR+.003],[-.031,TR+.003],[-.031,TR],[.028,TR],[.028,TR+.003],[.0345,TR+.003],[.0345,TR+.0014],[.0375,TR+.0014],[.0375,TR-.0008]],0,SY,0,32);
+  oknurl(s,M.anod,'z',0,SY,.03125,TR+.003,.0055,30,.0013,.0009);
+  const bore=new THREE.Mesh(new THREE.CylinderGeometry(TR-.0012,TR-.0012,.0845,32,1,true),new THREE.MeshBasicMaterial({color:0x08080a,side:THREE.BackSide}));bore.rotation.x=Math.PI/2;bore.position.set(0,SY,-.00475);bore.renderOrder=-1;s.add(bore);
+  ocyl(.0085,.01,M.anod,s,0,SY+TR+.0045,0,16);oknurl(s,M.anod,'y',0,SY+TR+.0045,0,.0085,.01,16,.0011,.0008);ocyl(.0092,.0022,M.steel,s,0,SY+TR+.0105,0,16);   // elevation turret, ridged, steel cap
+  ocyl(.0085,.01,M.anod,s,TR+.0045,SY,0,16).rotation.z=Math.PI/2;oknurl(s,M.anod,'x',TR+.0045,SY,0,.0085,.01,16,.0011,.0008);                                // windage turret
   const fl=new THREE.Mesh(new THREE.CircleGeometry(TR-.0012,32),new THREE.MeshBasicMaterial({color:0xffd9a8,transparent:true,opacity:.06,depthWrite:false}));fl.position.set(0,SY,-.034);s.add(fl);
   const coat=new THREE.Mesh(new THREE.RingGeometry(TR-.0045,TR-.0012,40),new THREE.MeshBasicMaterial({color:0x6fa0ff,transparent:true,opacity:.1,depthWrite:false}));coat.position.set(0,SY,-.0338);s.add(coat);
-  if(window._rv==='chev'){const lm=retMat('chevR',2.2,{});[-1,1].forEach(sd=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.0052,.0007),lm);m.position.set(sd*.0017,SY-.0017,-.0331);m.rotation.z=-sd*Math.PI/4;m.renderOrder=5;s.add(m)});glowDot(s,0,SY,-.0332,.0008,.005)}
-  else glowDot(s,0,SY,-.0332,.0014,.0085);return SY}
+  if(window._rv==='chev'){const rg=retGroup(s,0,SY,-.0331,.0011);caret(rg,.0058,.0011)}
+  else glowDot(s,0,SY,-.0332,.0016,.0095);return SY}
 const keepBase=parts=>Object.values(parts).forEach(o=>{if(o&&o.isObject3D)o.userData.base=o.position.clone()});
 /* merge each gun's static pieces by material (moving parts - mag, slide, pump, handle, arms - stay separate groups): ~10 draw calls instead of ~80 */
 function optimizeGun(b){const bounds=new Set(Object.values(b.parts).filter(o=>o&&o.isObject3D)),roots=[b.g,...bounds];b.g.updateMatrixWorld(true);const jobs=[];
@@ -2315,7 +2353,11 @@ function optimizeGun(b){const bounds=new Set(Object.values(b.parts).filter(o=>o&
       else walk(ch)}};
     walk(root);jobs.push({root,buckets,victims})}
   for(const {root,buckets,victims} of jobs){victims.forEach(v=>v.parent.remove(v));for(const [mat,list] of buckets){const m=new THREE.Mesh(mergeGeos(list,mat.userData.tri),mat);m.frustumCulled=false;root.add(m)}}
+  const rgs=[];b.g.traverse(o=>{if(o.userData.ret)rgs.push(o)});rgs.forEach(retMerge);
   return b}
+/* the strokes of one reticle that share a material become one mesh */
+function retMerge(rg){const by=new Map();for(const ch of [...rg.children]){if(!ch.isMesh)continue;const k=ch.material.uuid+'|'+ch.renderOrder;let e=by.get(k);if(!e)by.set(k,e={mat:ch.material,ro:ch.renderOrder,list:[]});ch.updateMatrix();e.list.push([ch.geometry,ch.matrix.clone()]);rg.remove(ch)}
+  for(const e of by.values()){const m=new THREE.Mesh(mergeGeos(e.list),e.mat);m.renderOrder=e.ro;m.frustumCulled=false;rg.add(m)}}
 
 /* marksman rifle: longer free-float handguard, 20" fluted barrel, 20-round straight mag, fixed stock with a cheek riser */
 function buildDMR(sight){const g=new THREE.Group(),parts={};
@@ -2689,11 +2731,11 @@ function applyBarrel(w,b){const bk=barrelFor(w.key),B=BARRELS[bk];w.barrel=bk;if
   w.dmg=GUNS[w.key].dmg*(B.dmg||1);const rg=GUNS[w.key].range;w.range=[rg[0]*(B.range||1),rg[1]*(B.range||1)];w.recV=B.recV||1;w.recH=B.recH||1;w.recFirst=B.recFirst||1;w.supp=!!B.supp;w.flashK=B.supp?0:(B.flash||1);
   if(bk!=='none'){const sc=(w.key==='pistol'||w.key==='mx11')?.8:1,m=buildBarrel(bk,sc);m.position.copy(b.muzzle);b.g.add(m);b.g.userData.barrel=m;w.muzzle.z-=(B.len||.05)*(bk==='sup'&&sc<1?.8:1)}}
 function setLoadout(primary,sight){G.guns.forEach(w=>vmScene.remove(w.model));G.guns=[];
-  [primary,sideArm(PSIDE==='def'&&MODE==='assault')].forEach(k=>{const d=GUNS[k],ck=k+'|'+(k==='pistol'||d.secondary?'':sight),b=GUNCACHE[ck]||(GUNCACHE[ck]=(window._eyeZ=null,window._plug=null,window._magG=null,Object.assign(optimizeGun((x=>{if(window._magG)x.parts.magn=window._magG;return x})(d.build(sight))),{eyeZ:window._eyeZ,plug:window._plug,magG:window._magG})));
+  [primary,sideArm(PSIDE==='def'&&MODE==='assault')].forEach(k=>{const d=GUNS[k],ck=k+'|'+(k==='pistol'||d.secondary?'':sight),b=GUNCACHE[ck]||(GUNCACHE[ck]=(window._eyeZ=null,window._plug=null,window._magG=null,window._relief=null,Object.assign(optimizeGun((x=>{if(window._magG)x.parts.magn=window._magG;return x})(d.build(sight))),{eyeZ:window._eyeZ,plug:window._plug,magG:window._magG,relief:window._relief})));
     for(const pp of Object.values(b.parts))if(pp&&pp.isObject3D&&pp.userData.base){pp.position.copy(pp.userData.base);pp.rotation.set(0,0,0);pp.visible=true}const w={...d,key:k,model:b.g,parts:b.parts,muzzle:b.muzzle.clone(),SY:b.SY,ammo:d.mag,reserve:d.res,mode:0};if(k===primary)w.sight=sight;
     w.ads=V3(0,-b.SY,d.adsZ);if(b.eyeZ!=null&&k===primary){
       if(sight==='mag3'){w.holoAds=w.ads.clone();w.magAds=V3(0,-b.SY,-.16-b.eyeZ);w.magG=b.magG;w.magOn=true;w.adsFov=.333;w.ads.copy(w.magAds)}
-      else{w.ads.z=-.16-b.eyeZ;w.adsFov={x40:.25,x30:.333,x25d:.4,x25:.5,x25h:.5,x15a:.667,x15b:.667}[sight]||.5;w.scope=sight;w.plug=b.plug}}
+      else{w.ads.z=-(b.relief||.16)-b.eyeZ;w.adsFov={x40:.25,x30:.333,x25d:.4,x25:.5,x25h:.5,x15a:.667,x15b:.667,therm:.667}[sight]||.5;w.scope=sight;w.plug=b.plug}}
     applyBarrel(w,b);   // 2.0x: eye right behind the eyecup, world zoomed 2x like a real magnified optic
     w.model.visible=false;w.model.traverse(o=>{if(o.isMesh)o.frustumCulled=false});vmScene.add(w.model);G.guns.push(w)});
   G.slot=-1;equip(0,true)}
@@ -2999,38 +3041,34 @@ function bodyCamo(mat,kind,sc){mat.userData.camo=kind;mat.userData.camoSc=sc;mat
     s.vertexShader='varying vec3 vBP;varying vec3 vBN;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n  vBP=position;vBN=normal;');
     s.fragmentShader='uniform sampler2D bTex;uniform float bSc;varying vec3 vBP;varying vec3 vBN;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n  {vec3 bw=pow(abs(normalize(vBN)),vec3(4.));bw/=bw.x+bw.y+bw.z+1e-5;vec3 q=vBP*bSc;vec3 cc=texture2D(bTex,q.zy).rgb*bw.x+texture2D(bTex,q.xz).rgb*bw.y+texture2D(bTex,q.xy).rgb*bw.z;diffuseColor.rgb=cc*cc;}')};
   mat.customProgramCacheKey=()=>'bodycamo';mat.needsUpdate=true}
-/* thermal sight: while it is up, everything a soldier wears glows a colour nothing else in the world has; the picture is then redrawn
-   cold, with that colour as white-hot */
-const THERM={k:0,on:false,mats:[],rt:null,mat:null,cold:null,hot:null};
-function thermMat(){return THERM.mat||(THERM.mat=new THREE.ShaderMaterial({uniforms:{tT:{value:null},res:{value:new THREE.Vector2(4,4)},k:{value:0}},
-  vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`uniform sampler2D tT;uniform vec2 res;uniform float k;
-void main(){vec3 col=vec3(.015,.025,.045);
-  if(k>.02){vec3 c=texture2D(tT,gl_FragCoord.xy/res).rgb;float hot=step(.3,c.r-c.b),l=clamp(dot(c,vec3(.45,.45,.3))*1.45,0.,1.);
-    col=mix(col,mix(mix(vec3(.03,.05,.11),vec3(.44,.52,.62),l),vec3(1.,.94,.72),hot),k);}
-  col*=.93+.07*sin(gl_FragCoord.y*3.14159);gl_FragColor=vec4(col,1.);}`}))}
+/* thermal sight: the glass is a plain cool-tinted pane you see the real world through. While you aim, every soldier inside the glass is
+   drawn once more over the finished picture in one warm colour (walls still hide them; smoke and window glass do not). No second picture
+   of the world is drawn for it: a handful of draw calls, and nothing at all outside the glass */
+const THERM={k:0,on:false,mats:[],mat:null,hotS:null,hotN:null};
+function thermMat(){return THERM.mat||(THERM.mat=new THREE.MeshBasicMaterial({color:new THREE.Color(0x1f426a).convertSRGBToLinear(),transparent:true,opacity:.3,depthWrite:false,toneMapped:false}))}
 function thermSet(on){THERM.on=on}
-function updTherm(dt){const w=G.w,want=w&&w.thermal&&G.ads>.3&&P.alive&&!DRONE.active&&!KC.on?1:0;THERM.k=damp(THERM.k,want,16,dt);const on=THERM.k>.04;if(on!==THERM.on)thermSet(on);if(THERM.mat)THERM.mat.uniforms.k.value=THERM.k}
-function thermSize(){if(!THERM.rt)return;const s=R.getDrawingBufferSize(new THREE.Vector2());THERM.rt.setSize(s.x,s.y);THERM.mat.uniforms.res.value.copy(s)}
-const _thv=new THREE.Vector3();
-/* the heat picture: the world drawn cold (one plain material), then every soldier again in a single hot colour, into an off-screen
-   buffer, and only inside the rectangle the sight's screen covers. Smoke, glass and other see-through things are skipped: heat shows through them */
+function updTherm(dt){const w=G.w,want=w&&w.thermal&&G.ads>.75&&P.alive&&!DRONE.active&&!KC.on?1:0;THERM.k=damp(THERM.k,want,16,dt);const on=THERM.k>.04;if(on!==THERM.on)thermSet(on)}
+function thermSize(){}
+const _thv=new THREE.Vector3(),_thS=new THREE.Vector4();
+/* runs after the world is drawn and before the weapon: the depth of the world is still there, so a soldier behind a wall stays hidden.
+   Each soldier is drawn by itself with its own materials swapped for the warm one (a skinned one for the body, a plain one for what it
+   carries), inside the rectangle the glass covers; the scope's housing, drawn next, covers the corners of that rectangle */
 function thermalPass(showVM){const w=G.w;if(!showVM||!w||!w.thermal||THERM.k<.04||DRONE.active)return;thermMat();
-  if(!THERM.rt){THERM.rt=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});THERM.mat.uniforms.tT.value=THERM.rt.texture;
-    THERM.cold=new THREE.MeshLambertMaterial({color:0x3a4250,skinning:true,fog:false});THERM.hot=new THREE.MeshBasicMaterial({color:0xff4000,skinning:true,fog:false});thermSize()}
+  if(!THERM.hotS){const o={color:new THREE.Color(0xff8a14).convertSRGBToLinear(),transparent:true,opacity:.9,depthWrite:false,fog:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2};
+    THERM.hotS=new THREE.MeshBasicMaterial(Object.assign({skinning:true},o));THERM.hotN=new THREE.MeshBasicMaterial(o)}
   let lens=w.model.userData.thLens;if(lens===undefined){lens=null;w.model.traverse(o=>{if(o.material===THERM.mat)lens=o});w.model.userData.thLens=lens}if(!lens)return;
   const g=lens.geometry;if(!g.boundingBox)g.computeBoundingBox();const bb=g.boundingBox;let x0=1,y0=1,x1=-1,y1=-1;
   for(let i=0;i<8;i++){_thv.set(i&1?bb.max.x:bb.min.x,i&2?bb.max.y:bb.min.y,i&4?bb.max.z:bb.min.z).applyMatrix4(lens.matrixWorld).project(vmCam);x0=Math.min(x0,_thv.x);y0=Math.min(y0,_thv.y);x1=Math.max(x1,_thv.x);y1=Math.max(y1,_thv.y)}
-  x0=clamp(x0-.08,-1,1);y0=clamp(y0-.08,-1,1);x1=clamp(x1+.08,-1,1);y1=clamp(y1+.08,-1,1);if(x1-x0<.01||y1-y0<.01)return;
-  const W=THERM.rt.width,H=THERM.rt.height,rt=THERM.rt;rt.scissorTest=true;rt.scissor.set(Math.floor((x0*.5+.5)*W),Math.floor((y0*.5+.5)*H),Math.ceil((x1-x0)*.5*W),Math.ceil((y1-y0)*.5*H));
-  /* one plain material stands in for everything, so per-instance colours are taken off for the two draws: a shader built for a mesh
-     that has them crashes on the next instanced mesh that has none. Whatever happens in between, the scene is put back afterwards */
-  const hid=[],ic=[],hid2=[],fog=scene.fog,keep=new Set(ACTORS.map(a=>a.root));
-  scene.traverse(o=>{if(!o.visible)return;const m=o.material;if(o.isSprite||o.isPoints||o.isLine||(m&&!Array.isArray(m)&&(m.transparent||m.isShaderMaterial||m.isMeshBasicMaterial))){o.visible=false;hid.push(o)}
-    else if(o.isInstancedMesh&&o.instanceColor){ic.push(o,o.instanceColor);o.instanceColor=null}});
-  try{scene.fog=null;R.setRenderTarget(rt);R.setClearColor(0x0a0d14,1);R.clear();
-    scene.overrideMaterial=THERM.cold;R.render(scene,cam);for(const ch of scene.children){if(ch.visible&&!keep.has(ch)){ch.visible=false;hid2.push(ch)}}scene.overrideMaterial=THERM.hot;R.render(scene,cam)}
-  finally{for(const ch of hid2)ch.visible=true;scene.overrideMaterial=null;scene.fog=fog;for(const o of hid)o.visible=true;for(let i=0;i<ic.length;i+=2)ic[i].instanceColor=ic[i+1];R.setRenderTarget(null);R.setClearColor(0,1)}}
+  x0=clamp(x0,-1,1);y0=clamp(y0,-1,1);x1=clamp(x1,-1,1);y1=clamp(y1,-1,1);if(x1-x0<.01||y1-y0<.01)return;
+  THERM.hotS.opacity=THERM.hotN.opacity=.94*THERM.k;
+  const sw=[],hid=[],st=R.getScissorTest();R.getScissor(_thS);
+  R.setScissor((x0*.5+.5)*innerWidth,(y0*.5+.5)*innerHeight,(x1-x0)*.5*innerWidth,(y1-y0)*.5*innerHeight);R.setScissorTest(true);
+  try{for(const a of ACTORS){const r=a.root;if(!r||!r.visible||!r.parent)continue;
+      r.traverse(o=>{if(!o.visible)return;const m=o.material;
+        if(o.isMesh&&m&&(Array.isArray(m)||!m.transparent&&!m.isShaderMaterial)){sw.push(o,m);o.material=o.isSkinnedMesh?THERM.hotS:THERM.hotN}   /* a body with several materials is drawn whole in the one warm one */
+        else if(o.isMesh||o.isSprite||o.isPoints||o.isLine){o.visible=false;hid.push(o)}});
+      R.render(r,cam)}}
+  finally{for(let i=0;i<sw.length;i+=2)sw[i].material=sw[i+1];for(const o of hid)o.visible=true;R.setScissor(_thS);R.setScissorTest(st)}}
 function teamMats0(team){const F=o=>{const m=hm(Object.assign({flatShading:true},o));THERM.mats.push(m);return m};return team==='def'
   ?{suit:F({color:0x2e3845,roughness:.86}),pant:F({color:0x232b36,roughness:.9}),vest:F({color:0x15181c,roughness:.8}),helm:F({color:0x1b1f24,roughness:.55,metalness:.25}),skin:F({color:0xb08a6e,roughness:.8}),
     band:F({color:0xaa1c1c,emissive:0x550000,roughness:.6}),boot:F({color:0x0f1113,roughness:.9}),gun:F({color:0x202328,metalness:.5,roughness:.5}),visor:F({color:0x2a3038,metalness:.85,roughness:.16,side:THREE.DoubleSide})}
@@ -3891,9 +3929,9 @@ function shadowBake(){SHB.dirty=false;if(!R.shadowMap.enabled||!sun.castShadow)r
   R.shadowMap.needsUpdate=true;sun.shadow.needsUpdate=true;R.setRenderTarget(null);R.render(scene,SHB.cam);SHB.n++;for(const r of hid)r.visible=true}
 function sizeTargets(){const pr=qualityPR();R.setPixelRatio(pr);R.setSize(innerWidth,innerHeight);
   cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix();pMat.uniforms.scale.value=innerHeight*pr*400/720;thermSize()}
-function renderFrame(dt,showVM){cam.updateMatrixWorld();frameN++;thermalPass(showVM);
+function renderFrame(dt,showVM){cam.updateMatrixWorld();frameN++;
   if(SHB.dirty&&performance.now()-SHB.t>400){SHB.t=performance.now();shadowBake()}
-  R.setRenderTarget(null);R.clear();R.render(scene,cam);
+  R.setRenderTarget(null);R.clear();R.render(scene,cam);thermalPass(showVM);
   if(showVM){if(G.w&&(CAMO.on.value||CAMO2.on.value||CAMO3.on.value)){G.w.model.updateMatrixWorld(true);CAMO.inv.value.copy(G.w.model.matrixWorld).invert()}R.clearDepth();R.render(vmScene,vmCam)}
   upMat.uniforms.t.value+=dt;fxOverlay()}
 
@@ -3949,7 +3987,7 @@ function updViewmodel(dt,hs){const w=G.w;if(!w)return;const m=w.model,pp=w.parts
   /* magnified scope: once fully aimed, swap the 3D optic for a clean full-screen eyepiece (housing, lens edge, etched reticle) */
   {const ov=$('scopeOv'),sc=0;if(ov._v!==sc){ov._v=sc;ov.style.display=sc>0?'flex':'none';ov.style.opacity=sc}if(sc>0&&ov._k!==w.scope){ov._k=w.scope;ov.className={x25d:'mk',x40:'mk',x30:'c3',x15a:'pa',x15b:'pb'}[w.scope]||''}m.visible=sc<.97&&!DG.hb.on;if(w.plug)w.plug.visible=G.ads>.6}
   if(G.modeT>0){G.modeT-=dt;const q=Math.sin(Math.PI*Math.max(0,G.modeT)/.28);rz+=q*.16;x+=q*.012;y-=q*.008}
-  m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.updateMatrixWorld();const tipP=w.muzzle.clone().applyMatrix4(m.matrixWorld);vmFlash.position.copy(tipP);vmFlashL.position.copy(tipP);
+  m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.updateMatrixWorld();retFit(w);const tipP=w.muzzle.clone().applyMatrix4(m.matrixWorld);vmFlash.position.copy(tipP);vmFlashL.position.copy(tipP);
   if(vmFlash.visible&&time-G.lastShot>.04)vmFlash.visible=false;vmFlashL.intensity=damp(vmFlashL.intensity,0,30,dt);worldFlash.intensity=damp(worldFlash.intensity,0,30,dt);
 }
 
@@ -4974,7 +5012,7 @@ function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=
 /* optic picker that shows what you will see through each sight, like Siege's sight menu */
 function opticSVG(k){const R=SET.xc||'#ff3a28',bg='<rect width="120" height="72" fill="#1d2228"/>',glo='<defs><filter id="og'+k+'"><feGaussianBlur stdDeviation=".8"/></filter></defs>';
   const lens=(inner)=>bg+glo+'<circle cx="60" cy="36" r="30" fill="#7d93a3"/><circle cx="60" cy="36" r="30" fill="url(#)" opacity="0"/>'+inner+'<circle cx="60" cy="36" r="30" fill="none" stroke="#0c0e10" stroke-width="5"/>';
-  if(k==='therm')return bg+'<rect x="24" y="10" width="72" height="52" rx="4" fill="#141c2c" stroke="#0c0e10" stroke-width="5"/><rect x="40" y="34" width="9" height="20" fill="#ffe9a8"/><circle cx="44.5" cy="30" r="4.5" fill="#ffe9a8"/><rect x="70" y="38" width="7" height="16" fill="#ffe9a8"/><circle cx="73.5" cy="35" r="3.6" fill="#ffe9a8"/><g stroke="#fff" stroke-width="1"><path d="M60 28V33M60 39V44M52 36H57M63 36H68"/></g>';
+  if(k==='therm')return lens('<rect x="41" y="33" width="8" height="18" rx="2" fill="#ffdca0" opacity=".92"/><circle cx="45" cy="29" r="4" fill="#ffdca0" opacity=".92"/><path d="M53 43L60 36L67 43" fill="none" stroke="'+R+'" stroke-width="2"/>').replace('fill="#7d93a3"','fill="#3d5269"');
   if(k==='redC')return lens('<path d="M54 40L60 34L66 40" fill="none" stroke="'+R+'" stroke-width="1.8" filter="url(#og'+k+')"/><path d="M54 40L60 34L66 40" fill="none" stroke="#ffd0c8" stroke-width=".6"/><circle cx="60" cy="34" r="1.2" fill="#ffd0c8"/>');
   if(k==='holoR')return bg+glo+'<rect x="22" y="12" width="76" height="48" rx="8" fill="#7d93a3" stroke="#0c0e10" stroke-width="5"/><circle cx="60" cy="36" r="13" fill="none" stroke="'+R+'" stroke-width="1.4" filter="url(#og'+k+')"/><circle cx="60" cy="36" r="13" fill="none" stroke="#ffb3a8" stroke-width=".5"/><g stroke="'+R+'" stroke-width="1.2"><path d="M60 21V24M60 48V51M45 36H48M72 36H75"/></g><circle cx="60" cy="36" r="1.7" fill="#ffd0c8"/>';
   if(k==='reflexX')return lens('<circle cx="60" cy="36" r="9" fill="none" stroke="'+R+'" stroke-width="1.6" filter="url(#og'+k+')"/><g stroke="'+R+'" stroke-width="1.3"><path d="M60 27V31M60 41V45M51 36H55M65 36H69"/></g><circle cx="60" cy="36" r="1.6" fill="#ffd0c8"/>');
@@ -5533,7 +5571,7 @@ function fixPrimary(k){const al=opGuns(k),m=SET.opGun||{};if(m[k]&&al.includes(m
 function pickPrimary(k,g){SET.primary=g;SET.opGun=Object.assign({},SET.opGun,{[k]:g})}
 /* sights by class: shotguns take the 1x sights only (and their ring); SMGs add the 1.5x scopes and the magnifier; the carbine adds
    2x and 3x; only the marksman rifle takes the 2.5x and 4x */
-function opticsFor(k){const c=(GUNS[k]||{}).cls;if((GUNS[k]||{}).thermal)return [['therm','THERMAL IMAGER']];return (c==='sg'?[['ring','SHOTGUN RING']]:[]).concat([['red','RED DOT'],['redC','RED DOT · CHEVRON'],['holo','HOLOGRAPHIC'],['holoR','HOLOGRAPHIC · RING DOT'],['reflex','REFLEX'],['reflexX','REFLEX · CIRCLE CROSS']]).concat(c==='sg'?[]:[['mag3','HOLO + 3X MAGNIFIER'],['x15a','1.5X PRISM'],['x15b','1.5X TUBE']])
+function opticsFor(k){const c=(GUNS[k]||{}).cls;if((GUNS[k]||{}).thermal)return [['therm','THERMAL 1.5X · CARET']];return (c==='sg'?[['ring','SHOTGUN RING']]:[]).concat([['red','RED DOT'],['redC','RED DOT · CHEVRON'],['holo','HOLOGRAPHIC'],['holoR','HOLOGRAPHIC · RING DOT'],['reflex','REFLEX'],['reflexX','REFLEX · CIRCLE CROSS']]).concat(c==='sg'?[]:[['mag3','HOLO + 3X MAGNIFIER'],['x15a','1.5X PRISM'],['x15b','1.5X TUBE']])
   .concat(c==='ar'||c==='dmr'||c==='smg'?[['x25','2.0X SCOPE'],['x25h','2.0X HORSESHOE']]:[]).concat(c==='ar'||c==='dmr'?[['x30','3.0X COMBAT']]:[]).concat(c==='dmr'?[['x25d','2.5X MARKSMAN'],['x40','4.0X LONG']]:[])}
 const ICON_BG='#10161d';
 const ICON_G={
@@ -5876,7 +5914,7 @@ function renderInter(){const box=$('interBody'),keepY=box.scrollTop;box.innerHTM
   const opn=(atk?OPS[SET.op]:DOPS[SET.dop])||{},where=atk?(ENTRIES[INTER.entry]||ENTRIES[0]).name:(OBJ_SITES[INTER.site]||OBJ_SITES[0]).name,
     sum=el('div','isum');sum.innerHTML=`<b>${where}</b> · ${(opn.name||'').toUpperCase()} · ${GUNS[SET.primary].short} + ${OPTIC_NAMES[sightFor(SET.primary)]||''} · ${((SEC2[INTER.side].find(x=>x[0]===sec2For(INTER.side))||[0,''])[1])}`;
   const bb=el('div','btns ibar'),bk=el('button','bigb alt sm','‹ BACK');bk.onclick=()=>{SFX.ui();INTER.step=0;renderInter()};bb.append(sum,bk,go);box.append(bb);box.scrollTop=keepY}
-const OPTIC_NAMES={therm:'THERMAL IMAGER',ring:'SHOTGUN RING',red:'RED DOT',redC:'RED DOT · CHEVRON',holo:'HOLOGRAPHIC',holoR:'HOLOGRAPHIC · RING DOT',reflex:'REFLEX',reflexX:'REFLEX · CIRCLE CROSS',x25h:'2.0X HORSESHOE',mag3:'HOLO + 3X MAGNIFIER',x15a:'1.5X PRISM',x15b:'1.5X TUBE',x25:'2.0X SCOPE',x30:'3.0X COMBAT',x25d:'2.5X MARKSMAN',x40:'4.0X LONG'};
+const OPTIC_NAMES={therm:'THERMAL 1.5X',ring:'SHOTGUN RING',red:'RED DOT',redC:'RED DOT · CHEVRON',holo:'HOLOGRAPHIC',holoR:'HOLOGRAPHIC · RING DOT',reflex:'REFLEX',reflexX:'REFLEX · CIRCLE CROSS',x25h:'2.0X HORSESHOE',mag3:'HOLO + 3X MAGNIFIER',x15a:'1.5X PRISM',x15b:'1.5X TUBE',x25:'2.0X SCOPE',x30:'3.0X COMBAT',x25d:'2.5X MARKSMAN',x40:'4.0X LONG'};
 /* top-down blueprint of the house drawn from the real walls: doors are gaps, windows blue, room names from the nav graph, floor tabs */
 const MAP_FOOT={B:[[-19,-7,-10,5]],G:[[-10,-7,10,7],[-19,-7,-10,5],[10,-7,17.5,-1],[-19,-18.4,-13,-13.4]],U:[[-10,-7,10,7],[-19,-7,-10,5],[10,-7,17.5,-1]]};
 const MAP_ROOMS={hall:'HALL',living:'LIVING',kitchen:'KITCHEN',office:'OFFICE',stairs:'STAIRS',mud:'MUDROOM',den:'DEN',garage:'GARAGE',garage2:'EAST GARAGE',landing:'LANDING',hall2:'HALL',obj:'MASTER BED',study:'STUDY',bed2:'BEDROOM',loft:'LOFT',bonus:'BONUS ROOM',util:'UTILITY',storage:'STORAGE',server:'SERVER'};
