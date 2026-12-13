@@ -2848,26 +2848,26 @@ function buildMX11(){const g=new THREE.Group(),parts={};
 const GUNS={
   ar:{name:'M4A1 CARBINE',short:'M4A1',cls:'ar',build:buildAR,auto:true,modes:['AUTO','SEMI'],rpm:760,dmg:36,head:2.5,mag:30,res:150,reload:2.2,empty:2.65,spread:.046,adsSpread:.0022,range:[25,60],wall:1,
     hip:V3(.13,-.175,-.42),adsZ:-.35,adsFov:.87,snd:'ar',move:1,stats:{DMG:.66,RATE:.7,CTRL:.65,MOB:.55},
-    pat:i=>[.0105+(i<6?.003:0),.0035*Math.sin(i*.42)+(i>10?-.002:.0015)]},
+    pat:i=>[.0124+(i<6?.0035:0),.0042*Math.sin(i*.42)+(i>10?-.0022:.0017)]},
   smg:{name:'MP5A3 SUBMACHINE GUN',short:'MP5',cls:'smg',build:buildSMG,auto:true,modes:['AUTO','SEMI'],rpm:900,dmg:27,head:2.5,mag:32,res:192,reload:1.9,empty:2.3,spread:.04,adsSpread:.0032,range:[12,32],wall:.8,
     hip:V3(.13,-.16,-.38),adsZ:-.33,adsFov:.87,snd:'smg',move:1.06,stats:{DMG:.45,RATE:.9,CTRL:.8,MOB:.85},
-    pat:i=>[.0072+(i<5?.002:0),.003*Math.sin(i*.6+1)]},
+    pat:i=>[.0098+(i<5?.0025:0),.0042*Math.sin(i*.6+1)]},
   /* the fast one: a third more rounds a minute than the SM-9, less damage a round, and it climbs and wanders much harder */
   vsmg:{name:'VECTOR .45 ACP',short:'VECTOR',cls:'smg',build:buildVector,auto:true,modes:['AUTO','SEMI'],rpm:1180,dmg:22,head:2.5,mag:28,res:168,reload:2.0,empty:2.4,spread:.044,adsSpread:.004,range:[10,26],wall:.7,
     hip:V3(.13,-.16,-.38),adsZ:-.33,adsFov:.87,snd:'smg',move:1.07,stats:{DMG:.38,RATE:1,CTRL:.4,MOB:.88},
     pat:i=>[.0128+(i<5?.004:0)+(i>12?.002:0),.0062*Math.sin(i*.95+.4)+(i>8?(i%2?.0032:-.0032):0)]},
   halo:{name:'HALO THERMAL SMG',short:'HALO',cls:'halo',build:()=>buildSMG2('therm'),thermal:true,auto:true,modes:['AUTO'],rpm:2000,dmg:15,head:99,mag:60,res:240,reload:2.6,empty:3.0,spread:.05,adsSpread:.0048,range:[14,34],wall:.7,
     hip:V3(.13,-.16,-.38),adsZ:-.33,adsFov:.87,snd:'smg',move:.98,stats:{DMG:.28,RATE:1,CTRL:.42,MOB:.7},
-    pat:i=>[.0092+(i<6?.003:0),.005*Math.sin(i*.8+.2)+(i%3===0?.0022:-.0011)]},
+    pat:i=>[.0114+(i<6?.003:0),.0058*Math.sin(i*.8+.2)+(i%3===0?.0024:-.0012)]},
   sg:{name:'M590A1 PUMP SHOTGUN',short:'M590A1',cls:'sg',build:buildShotgun,auto:false,modes:['PUMP'],rpm:68,dmg:13,pellets:9,head:1.4,mag:7,res:35,shellTime:.48,spread:.1,adsSpread:.062,range:[6,18],wall:2.6,
     hip:V3(.13,-.165,-.42),adsZ:-.36,adsFov:.87,snd:'sg',move:1,stats:{DMG:.95,RATE:.15,CTRL:.5,MOB:.6},
-    pat:i=>[.045,(Math.random()-.5)*.01]},
+    pat:i=>[.072,(Math.random()-.5)*.03]},
   dmr:{name:'SR-25 MARKSMAN RIFLE',short:'SR-25',cls:'dmr',build:buildDMR,auto:false,modes:['SEMI'],rpm:380,dmg:58,head:2.5,mag:20,res:100,reload:2.5,empty:3.0,spread:.06,adsSpread:.0008,range:[35,70],wall:1.45,
     hip:V3(.13,-.175,-.44),adsZ:-.38,adsFov:.87,snd:'dmr',move:.95,stats:{DMG:.88,RATE:.35,CTRL:.55,MOB:.45},
     pat:i=>[.028+(i<2?.004:0),.005*Math.sin(i*.9+.3)]},
   pistol:{name:'P226 MK25 PISTOL',short:'P226',build:()=>buildPistol(),auto:false,modes:['SEMI'],rpm:430,dmg:30,head:2.5,mag:15,res:75,reload:1.4,empty:1.65,spread:.034,adsSpread:.004,range:[15,40],wall:.7,
     hip:V3(.11,-.13,-.36),adsZ:-.43,adsFov:.87,snd:'pistol',move:1.08,stats:{DMG:.55,RATE:.5,CTRL:.7,MOB:.95},
-    pat:i=>[.019,.004*Math.sin(i)]},
+    pat:i=>[.026,.0055*Math.sin(i)]},
   /* machine-pistol sidearm for the operators who live up close: very fast, small magazine, hard to hold down */
   mx11:{name:'MAC-11 MACHINE PISTOL',short:'MAC-11',build:()=>buildMX11(),secondary:true,auto:true,modes:['AUTO','SEMI'],rpm:1270,dmg:24,head:2.5,mag:16,res:96,reload:1.5,empty:1.8,spread:.046,adsSpread:.0075,range:[8,22],wall:.6,
     hip:V3(.11,-.13,-.36),adsZ:-.4,adsFov:.87,snd:'mp',move:1.08,stats:{DMG:.4,RATE:1,CTRL:.35,MOB:.95},
@@ -3018,17 +3018,17 @@ Object.assign(GUNS,{
   br:{...GUNS.ar,name:'SCAR-H BATTLE RIFLE',short:'SCAR-H',build:buildSCAR,rpm:600,dmg:47,mag:20,res:100,reload:2.5,empty:3.0,spread:.05,adsSpread:.0016,range:[32,70],wall:1.35,snd:'dmr',move:.96,
     stats:{DMG:.8,RATE:.55,CTRL:.45,MOB:.5},pat:i=>[.0168+(i<3?.004:0),.0048*Math.sin(i*.5+.8)+(i>6?.002:0)]},
   ar3:{...GUNS.ar,name:'HK416C CARBINE',short:'416C',build:buildHK416C,rpm:900,dmg:30,mag:30,res:150,reload:2.1,empty:2.5,spread:.044,adsSpread:.0028,range:[18,45],wall:.9,move:1.03,
-    stats:{DMG:.55,RATE:.85,CTRL:.6,MOB:.7},pat:i=>[.0094+(i<5?.0025:0),.0042*Math.sin(i*.7)+(i>12?.0015:0)]},
+    stats:{DMG:.55,RATE:.85,CTRL:.6,MOB:.7},pat:i=>[.0116+(i<5?.003:0),.0048*Math.sin(i*.7)+(i>12?.0018:0)]},
   lmg:{...GUNS.ar,name:'M249 SAW',short:'M249',build:buildM249,modes:['AUTO'],rpm:650,dmg:41,mag:80,res:160,reload:4.6,empty:5.2,spread:.06,adsSpread:.003,range:[28,65],wall:1.3,move:.9,
     stats:{DMG:.72,RATE:.6,CTRL:.5,MOB:.3},pat:i=>[.014*(i<8?1.25:.82),.0045*Math.sin(i*.33)+(i%4===0?.002:-.0007)]},
   smg3:{...GUNS.smg,name:'UMP45 SUBMACHINE GUN',short:'UMP45',build:buildUMP,rpm:600,dmg:36,mag:25,res:150,reload:2.0,empty:2.4,spread:.04,adsSpread:.003,range:[14,34],wall:.9,move:1.04,
-    stats:{DMG:.62,RATE:.55,CTRL:.75,MOB:.8},pat:i=>[.0105+(i<4?.002:0),.0026*Math.sin(i*.5+2)]},
+    stats:{DMG:.62,RATE:.55,CTRL:.75,MOB:.8},pat:i=>[.0125+(i<4?.0025:0),.0034*Math.sin(i*.5+2)]},
   pdw:{...GUNS.smg,name:'P90 PDW',short:'P90',build:buildP90,rpm:950,dmg:24,mag:50,res:200,reload:2.3,empty:2.7,spread:.04,adsSpread:.0034,range:[12,30],wall:.85,move:1.05,
-    stats:{DMG:.42,RATE:.92,CTRL:.82,MOB:.85},pat:i=>[.0064+(i<5?.0015:0),.0034*Math.sin(i*.8+1.2)]},
+    stats:{DMG:.42,RATE:.92,CTRL:.82,MOB:.85},pat:i=>[.009+(i<5?.002:0),.0044*Math.sin(i*.8+1.2)]},
   dmr2:{...GUNS.dmr,name:'MK 14 EBR',short:'MK 14',build:buildMK14,rpm:300,dmg:72,mag:10,res:60,reload:2.7,empty:3.2,spread:.065,adsSpread:.0007,range:[40,80],wall:1.6,move:.93,
     stats:{DMG:1,RATE:.28,CTRL:.4,MOB:.4},pat:i=>[.036+(i<2?.004:0),.006*Math.sin(i*1.1+.5)]},
   hp45:{...GUNS.pistol,name:'M1911 .45',short:'M1911',build:()=>build1911(),secondary:true,rpm:300,dmg:48,mag:8,res:48,reload:1.6,empty:1.9,spread:.036,adsSpread:.0045,range:[16,40],wall:.9,
-    stats:{DMG:.78,RATE:.35,CTRL:.5,MOB:.95},pat:i=>[.03,.006*Math.sin(i*1.3)]}});
+    stats:{DMG:.78,RATE:.35,CTRL:.5,MOB:.95},pat:i=>[.037,.0075*Math.sin(i*1.3)]}});
 Object.assign(GUNS,{rc:{...GUNS.ar,name:'REMINGTON R4 CARBINE',short:'R4',build:s=>gunVariant(buildAR(s),{mats:{poly:'park'},mag:[1,.92,1]}),thermal:true,rpm:860,dmg:39,mag:30,res:150,reload:2.2,empty:2.65,spread:.046,adsSpread:.0024,range:[24,56],wall:1.05,move:1.01,
   stats:{DMG:.7,RATE:.82,CTRL:.48,MOB:.6},pat:i=>[.0136+(i<4?.004:0),.0037*Math.sin(i*.55)+(i>9?.0019:0)]}});
 
@@ -3244,7 +3244,7 @@ function fire(){const w=G.w;if(DG.hb.on){hbToggle(false);G.triggerUp=false;retur
   const k=lerp(1,.7,G.ads)*(P.stK>1.5?.6:P.stK>.5?.8:1),pat=w.pat(G.shotIdx++);
   const v=pat[0]*k*(w.recV||1)*(G.shotIdx<=3?(w.recFirst||1):1),hz=(pat[1]*.45+(Math.random()-.5)*.0015)*k*(1-G.ads*.5)*(w.recH||1);P.pitch=clamp(P.pitch+v*.6,-1.5,1.5);P.yaw-=hz*.6;G.recPendP=(G.recPendP||0)+v*.4;G.recPendY=(G.recPendY||0)-hz*.4;G.recoilAcc+=v;G.recoilYawAcc-=hz;   // 60% snaps on the shot, 40% settles over the next frames
   G.bloom=Math.min(G.bloom+lerp(.0085,.003,G.ads),.08);
-  const big=w.key==='sg'?2.2:w.key==='pistol'?1.3:1;
+  const big=w.key==='sg'?2.9:w.key==='pistol'||w.key==='hp45'?1.5:1;
   G.kickV.z+=lerp(1.6,.9,G.ads)*big*.6;G.kickV.y+=lerp(.25,.12,G.ads)*big*.6;G.kickRV.x+=lerp(5.5,2.4,G.ads)*big*.6;G.kickRV.y+=(Math.random()-.5)*1.2;G.kickRV.z+=(Math.random()-.5)*1.8;
   {const sn=G.snap||(G.snap={z:0,y:0,rx:0,ry:0,rz:0}),ad=lerp(1,.45,G.ads);sn.z+=.026*big*ad;sn.y+=.0065*big*ad;sn.rx+=.055*big*ad;sn.ry+=(Math.random()-.5)*.034*ad;sn.rz+=(Math.random()-.5)*.055*ad;
     G.punchP=(G.punchP||0)+lerp(.0055,.0035,G.ads)*big;G.punchR=(G.punchR||0)+(Math.random()-.5)*.007*big}
@@ -4055,9 +4055,9 @@ function explode(p,n,{wall=1,r=4,dmg=100,rein=false,cut=null,skip=null,by=null}=
   // damage + push everything nearby
   for(const a of ACTORS){if(!a.alive||a===skip)continue;const d=a.chestPos().distanceTo(p);if(d<r){const cover=blocked(p,a.chestPos())?.35:1;a.damage(dmg*(1-d/r)*cover,a.chestPos().sub(p).normalize(),a.chestPos(),false,PLAYER_REF)}}
   const pd=V3(P.pos.x,P.pos.y+1,P.pos.z).distanceTo(p);if(pd<r*.8)hurtPlayer(dmg*.8*(1-pd/(r*.8))*(blocked(p,cam.position)?.35:1),p);
-  const push=b=>{const bp=V3(b.position.x,b.position.y,b.position.z),d=bp.distanceTo(p);if(d<r*1.4){b.wakeUp();const f=bp.sub(p).normalize().multiplyScalar(60*(1-d/(r*1.4))*Math.min(1,b.mass/8+.2));b.applyImpulse(cv(f),b.position)}};
+  const push=(b,los)=>{const bp=V3(b.position.x,b.position.y,b.position.z),d=bp.distanceTo(p);if(d<r*1.4&&Math.abs(bp.y-p.y)<2.6&&(!los||!blocked(p,bp))){b.wakeUp();   /* only what the blast can reach: not things behind a wall or on another floor (shoving those pinned them against walls and kept the physics busy) */const f=bp.sub(p).normalize().multiplyScalar(60*(1-d/(r*1.4))*Math.min(1,b.mass/8+.2));b.applyImpulse(cv(f),b.position)}};
   for(const c of CAMS)if(c.alive&&camLensPos(c).distanceTo(p)<2.8)destroyCam(c,PLAYER_REF);
-  PROPS.forEach(x=>push(x.b));DEBRIS.forEach(x=>{if(x.fz&&(x.pos||x.mesh.position).distanceTo(p)<r*1.4){PW.addBody(x.body);x.fz=0;x.sl=0}if(!x.fz)push(x.body)});RAGDOLLS.forEach(r=>Object.values(r.bodies).forEach(x=>{if(x.rb.mass>0)push(x.rb)}))}
+  PROPS.forEach(x=>push(x.b,true));DEBRIS.forEach(x=>{if(x.fz&&(x.pos||x.mesh.position).distanceTo(p)<r*1.4){PW.addBody(x.body);x.fz=0;x.sl=0}if(!x.fz)push(x.body)});RAGDOLLS.forEach(r=>Object.values(r.bodies).forEach(x=>{if(x.rb.mass>0)push(x.rb)}))}
 const BFX=[];let BFXG=null,WAVEM=null;
 function waveInit(){if(!BFXG){BFXG=new THREE.SphereGeometry(1,24,16);WAVEM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{o:{value:1}},
   vertexShader:'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
