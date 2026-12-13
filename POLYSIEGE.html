@@ -1281,7 +1281,7 @@ const PDRY={};function paintDry(c){return PDRY[c]||(PDRY[c]=worldUV(std({map:TX.
 const CM={sidingY:worldUV(std({map:TX.sidingY,roughness:.8}),.42),drywall:worldUV(std({map:TX.paint,roughness:.9}),.35),siding:worldUV(std({map:TX.siding2,roughness:.8}),.42),rein:worldUV(std({map:TX.metal,metalness:.55,roughness:.5,dk:'plate'}),.5),brick:worldUV(std({map:TX.brick,roughness:.9}),.35),conc:worldUV(std({map:TX.concrete,color:0xe2ded6,roughness:.92,dk:'paint'}),.45)};
 /* Every wall cell of the house is an instance of ONE mesh: one draw call for all of them. A cell's colour is its own
    (instanceColor); the cells of an outside wall also carry the colour of their outer face (cwSkin: the colour, and which face). */
-const cellMat=std({color:0xffffff,roughness:.92});
+const cellMat=std({color:0xffffff,roughness:.92});cellMat.shadowSide=THREE.DoubleSide;   /* a wall shades from its sunlit face too: sunlight used to leak a few centimetres round every inside corner and along the foot of a wall */
 cellMat.onBeforeCompile=sh=>{sh.fragmentShader='varying vec2 cwAO;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n  diffuseColor.rgb*=1.-.22*exp(-cwAO.x*6.)-.15*exp(-cwAO.y*6.);');
   sh.vertexShader='attribute vec4 cwSkin;attribute vec4 cwLay;varying vec2 cwAO;\n'+sh.vertexShader.replace('//LPD_LAYER','dLay=cwOut?cwLay.y:cwLay.x;').replace('#include <color_vertex>',`bool cwOut=cwSkin.w>.5&&((cwSkin.w<1.5&&normal.x>.5)||(cwSkin.w>1.5&&cwSkin.w<2.5&&normal.x<-.5)||(cwSkin.w>2.5&&cwSkin.w<3.5&&normal.z>.5)||(cwSkin.w>3.5&&normal.z<-.5));
 #include <color_vertex>
