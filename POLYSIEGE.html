@@ -3104,6 +3104,98 @@ Object.assign(GUNS,{rc:{...GUNS.ar,name:'REMINGTON R4 CARBINE',short:'R4',build:
 /* HAZE's rifle: the marksman frame in wood furniture with a thermal imager and a short ten-round magazine */
 Object.assign(GUNS,{tdmr:{...GUNS.dmr,name:'SVD THERMAL',short:'SVD',build:()=>gunVariant(buildDMR('therm'),{mats:{poly:'wood'},mag:[1,.62,1]}),thermal:true,rpm:330,dmg:62,mag:10,res:60,reload:2.6,empty:3.1,spread:.064,adsSpread:.0008,range:[38,78],wall:1.5,move:.94,
   stats:{DMG:.92,RATE:.3,CTRL:.45,MOB:.42},pat:i=>[.033+(i<2?.004:0),.0055*Math.sin(i*1.05+.4)]}});
+/* ---------- the small parts of the real firearm, added to each gun after it is built (they merge into its own draw calls): pins and
+   screws, the selector and its marks, bolt catch, magazine release, sling points, roll marks, and each gun's own fittings (the MP5's
+   cocking tube and hooded front sight, the M590A1's heat shield and side saddle, the M4's castle nut and gas block, and so on).
+   The side you see in first person is the gun's left. */
+M.etch=vmat({color:0x8f9499,metalness:.2,roughness:.7});
+function detailGun(k,b){const fn=GDET[k];if(!fn)return b;let sd=k.length*977+k.charCodeAt(0)*31;const rr=()=>(sd=(sd*16807+11)%2147483647)/2147483647;
+  const D={g:b.g,parts:b.parts,
+    pin(px,y,hw,r=.0026,mat,sides){for(const s of sides||[-1,1]){const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.0018,10),mat||M.steel);c.rotation.z=Math.PI/2;c.position.set(s*(hw+.0007),y,F(px));D.g.add(c)}},
+    btn(px,y,hw,s,w,h,mat,t=.0024){return box(t,h,w,mat||M.steel,s*(hw+t/2-.0003),y,F(px),D.g)},
+    lever(px,y,hw,s,len,a,mat){D.pin(px,y,hw,.0042,mat||M.steel,[s]);box(.0026,.0052,len,mat||M.steel,s*(hw+.0022),y+Math.sin(a)*len/2,F(px+Math.cos(a)*len/2),D.g).rotation.x=a},
+    etch(px,y,hw,s,rows,w){for(let i=0;i<rows;i++){let x=px;const x1=px+w*(.6+rr()*.4);while(x<x1-.002){const l=Math.min(.003+rr()*.009,x1-x);box(.0004,.0017,l,M.etch,s*(hw+.0003),y-i*.0042,F(x+l/2),D.g);x+=l+.002+rr()*.003}}},
+    qd(px,y,hw,s){const t=new THREE.Mesh(new THREE.TorusGeometry(.0048,.0013,6,14),M.steel);t.rotation.y=Math.PI/2;t.position.set(s*(hw+.0008),y,F(px));D.g.add(t);D.pin(px,y,hw-.0004,.0036,M.rubber,[s])},
+    loop(px,y,x=0,r=.007){const t=new THREE.Mesh(new THREE.TorusGeometry(r,.0013,6,14),M.steel);t.rotation.y=Math.PI/2;t.position.set(x,y,F(px));D.g.add(t);box(.004,.004,.006,M.park,x,y+r,F(px),D.g)},
+    strip(px0,px1,y,hw,s,h=.004,mat){box(.0006,h,px1-px0,mat||M.rubber,s*(hw+.0003),y,F((px0+px1)/2),D.g)},
+    dots(px,y,hw,s,cols){cols.forEach((c,i)=>box(.0005,.0022,.0022,c,s*(hw+.0003),y,F(px+i*.0055),D.g))},
+    slots(r0,y,px,n=4,len=.03){rep(n,i=>{const a=i*TAU/n+.78;box(.003,.003,len,M.rubber,Math.cos(a)*r0,y+Math.sin(a)*r0,F(px),D.g)})}};
+  try{fn(D,b)}catch(e){(self.__gdErr=self.__gdErr||[]).push(k+': '+e.message)}return b}
+/* what every M4-pattern lower has: takedown and pivot pins, trigger and hammer pins, the selector with its marks, the bolt catch, the
+   magazine release (button on the right, catch bar on the left), the brass deflector, the dust cover's hinge rod, and the roll marks */
+const arSet=(D,o={})=>{const g=D.g,hw=o.hw||.023,up=o.up||.025,bc=o.bc??.05;
+  D.pin(o.td??-.078,-.008,hw,.003);D.pin(o.pv??.118,-.003,hw,.003);D.pin(.004,-.03,hw,.0018);D.pin(-.016,-.024,hw,.0018);
+  D.lever(-.034,-.022,hw,-1,.016,0);D.dots(-.03,-.012,hw,-1,[M.white,M.red]);D.pin(-.034,-.022,hw,.0036,M.steel,[1]);
+  D.btn(bc,-.002,hw,-1,.009,.016);D.btn(bc+.001,-.016,hw,-1,.006,.008);D.pin(.046,-.03,hw,.0046,M.steel,[1]);D.btn(.046,-.03,hw,-1,.014,.005);
+  box(.007,.013,.014,M.anod,up+.002,.03,F(.018),g).rotation.y=.55;tube(.0017,.066,M.steel,g,up+.0012,.0215,F(.06),6);
+  D.etch(o.ex??.062,-.014,hw,-1,3,.05);D.etch(-.07,.024,up,-1,1,.035);if(D.parts.handle)box(.014,.006,.012,M.steel,-.024,0,.014,D.parts.handle)};
+const GDET={
+  /* M4A1: castle nut and end plate, sling cup and adjustment lever on the stock, barrel nut, handguard screws and end cap, front sling loop, gas block and tube, crush washer, folded front sight */
+  ar:D=>{const g=D.g;arSet(D);tube(.0195,.008,M.steel,g,0,.03,F(-.105),12);box(.032,.044,.003,M.park,0,.02,F(-.1015),g);D.qd(-.33,.03,.022,-1);box(.014,.005,.05,M.poly,0,-.027,F(-.272),g).rotation.x=.43;
+    tube(.0328,.01,M.steel,g,0,.028,F(.176),12);tube(.0318,.004,M.park,g,0,.028,F(.509),12);D.pin(.186,.028,.0286,.0022);D.pin(.496,.028,.0286,.0022);D.loop(.46,-.009);
+    tube(.0135,.03,M.park,g,0,.03,F(.535),12);tube(.003,.03,M.steel,g,0,.0445,F(.524),6);tube(.0118,.003,M.steel,g,0,.03,F(.6435),12);box(.02,.005,.03,M.park,0,.075,F(.475),g);box(.008,.006,.008,M.steel,0,.0755,F(.49),g)},
+  /* SR-25: barrel nut, gas block, bipod stud, handguard screws, the cheek riser's two knobs, sling cup, folded front sight */
+  dmr:D=>{const g=D.g;arSet(D,{hw:.024,up:.026,pv:.138,bc:.058,ex:.072});tube(.0335,.01,M.steel,g,0,.03,F(.196),12);tube(.016,.03,M.park,g,0,.032,F(.655),12);D.loop(.56,-.0085);D.pin(.205,.03,.0304,.0022);D.pin(.615,.03,.0304,.0022);
+    D.pin(-.28,.068,.02,.0052,M.steel,[-1]);D.pin(-.34,.07,.02,.0052,M.steel,[-1]);D.qd(-.36,.0,.023,-1);box(.02,.005,.03,M.park,0,.077,F(.595),g)},
+  /* MP5: cocking tube over the handguard with its slot, hooded front sight, the pressed ribs along the receiver, push pins, selector with its marks, paddle magazine release, sling loops, stock hinge pin, three-lug muzzle */
+  smg:D=>{const g=D.g,hw=.024;tube(.0085,.14,M.park,g,0,.055,F(.235),12);tube(.0095,.006,M.steel,g,0,.055,F(.306),12);D.strip(.19,.28,.055,.0082,-1,.004);
+    const fs=new THREE.Mesh(new THREE.TorusGeometry(.008,.0015,6,16),M.park);fs.position.set(0,.064,F(.3));g.add(fs);box(.002,.01,.002,M.steel,0,.062,F(.3),g);box(.01,.006,.012,M.park,0,.0575,F(.3),g);
+    box(.0012,.0035,.11,M.poly,-(hw+.0004),.036,F(.025),g);box(.0012,.0035,.1,M.poly,-(hw+.0004),.012,F(.07),g);
+    D.pin(-.06,.004,hw,.003);D.pin(.04,-.012,hw,.003);D.pin(.155,.012,hw,.003);D.lever(-.014,-.006,hw,-1,.018,.5);D.dots(.008,.006,hw,-1,[M.white,M.red,M.red]);D.pin(-.014,-.006,hw,.0036,M.steel,[1]);
+    box(.012,.012,.004,M.steel,0,-.027,F(.054),g).rotation.x=.3;D.loop(.165,.03,-.03,.006);D.loop(-.07,.03,-.028,.006);D.pin(-.075,.02,.016,.0035);D.etch(.0,.026,hw,-1,2,.04);
+    rep(3,i=>{const a=i*TAU/3+.5;box(.004,.004,.012,M.steel,Math.cos(a)*.0145,.026+Math.sin(a)*.0145,F(.428),g)})},
+  /* HALO: push pins, selector, charging slot, paddle release, sling cup, handguard screws, a ported muzzle */
+  halo:D=>{const g=D.g,hw=.025;D.pin(-.072,-.006,hw,.003);D.pin(.12,-.008,hw,.003);D.pin(.02,.05,hw,.002);D.lever(-.02,-.008,hw,-1,.016,.4);D.dots(-.002,.004,hw,-1,[M.white,M.red]);D.pin(-.02,-.008,hw,.0036,M.steel,[1]);
+    D.strip(.02,.14,.043,hw,-1,.005);box(.012,.012,.004,M.steel,0,-.03,F(.05),g).rotation.x=.3;D.qd(-.078,.03,hw,-1);[[.162,.042],[.258,.042],[.162,-.004],[.258,-.002]].forEach(([x,y])=>D.pin(x,y,.022,.0022));
+    D.etch(.04,.028,hw,-1,2,.05);tube(.0185,.006,M.steel,g,0,.024,F(.297),14);D.slots(.0172,.024,.335,4,.04)},
+  /* M590A1: barrel band with its sling loop, magazine cap, heat shield, tang safety, action release, trigger-group pins, a five-shell side saddle, the pump's action bars, stock sling loop */
+  sg:D=>{const g=D.g,hw=.023;box(.014,.046,.014,M.park,0,.02,F(.5),g);D.loop(.5,-.012,0,.006);tube(.0128,.022,M.park,g,0,.006,F(.576),14);tube(.006,.006,M.steel,g,0,.006,F(.59),10);
+    box(.016,.0025,.2,M.park,0,.0495,F(.4),g);[-1,1].forEach(s=>{box(.0025,.015,.2,M.park,s*.0152,.041,F(.4),g).rotation.z=-s*.35});rep(8,i=>box(.008,.0006,.012,M.rubber,0,.0509,F(.315+i*.024),g));
+    box(.009,.003,.014,M.steel,0,.0572,F(-.074),g);box(.0025,.0006,.0025,M.red,0,.0589,F(-.066),g);D.btn(-.042,-.02,hw,-1,.012,.006);D.pin(.03,.004,hw,.0028);D.pin(-.03,.008,hw,.0028);D.pin(.12,.02,hw,.0022);
+    box(.004,.03,.118,M.poly,-(hw+.002),.03,F(.046),g);rep(5,i=>{const z=F(i*.023),sh=new THREE.Mesh(new THREE.CylinderGeometry(.0098,.0098,.046,10),M.red);sh.position.set(-(hw+.0135),.03,z);g.add(sh);
+      const br=new THREE.Mesh(new THREE.CylinderGeometry(.0104,.0104,.012,10),M.brass);br.position.set(-(hw+.0135),.001,z);g.add(br);box(.006,.006,.018,M.poly,-(hw+.006),.03,z,g)});
+    D.loop(-.32,-.066,0,.006);if(D.parts.pump)[-1,1].forEach(s=>box(.002,.006,.1,M.steel,s*.013,.006,F(.185),D.parts.pump));D.etch(-.07,.034,hw,-1,1,.03)},
+  /* P226: decocker, slide stop, takedown lever, magazine release, grip screws, hammer pin and spur, guide rod, extractor, roll mark on the slide */
+  pistol:D=>{const g=D.g,hw=.015,sl=D.parts.slide;D.lever(-.004,.016,hw,-1,.014,-.5);D.lever(-.03,.022,hw,-1,.02,.08);D.lever(.036,.018,hw,-1,.01,-1.2);D.pin(-.014,-.012,hw,.0032,M.steel,[-1]);
+    D.pin(-.053,-.05,hw,.0028);D.pin(-.064,-.1,hw,.0028);D.pin(-.04,.012,hw,.0018);ext(shp([[-.066,.04],[-.08,.054],[-.086,.05],[-.076,.034]]),.007,M.steel,g,{bev:.0008});tube(.003,.004,M.steel,g,0,.034,F(.127),10);
+    if(sl){D.g=sl;D.btn(.0,.052,hw,1,.018,.004,M.steel,.0016);D.etch(.03,.05,hw,-1,2,.05);D.g=g}},
+  /* M1911: thumb safety, slide stop, magazine release, grip screws and a brass medallion in the wood, recoil spring plug, extractor, roll mark */
+  hp45:D=>{const g=D.g,hw=.013,sl=D.parts.slide;D.lever(-.062,.022,hw,-1,.018,.12);D.lever(.0,.02,hw,-1,.02,3.0);D.pin(-.012,-.012,hw,.003,M.steel,[-1]);D.pin(.03,.02,hw,.002,M.steel,[1]);
+    D.pin(-.054,-.04,.017,.003);D.pin(-.065,-.1,.017,.003);D.pin(-.059,-.07,.017,.0052,M.brass);tube(.004,.004,M.steel,g,0,.034,F(.126),10);
+    if(sl){D.g=sl;D.btn(.0,.05,.0135,1,.016,.004,M.park,.0014);D.etch(.03,.048,.0135,-1,2,.05);D.g=g}},
+  /* MAC-11: receiver pins, selector with its marks, rear sling ring, the front strap, witness holes in the magazine */
+  mx11:D=>{const g=D.g,hw=.019;D.pin(.08,-.012,hw,.0022);D.pin(-.045,-.012,hw,.0022);D.pin(.02,.036,hw,.002);D.lever(.06,-.004,hw,-1,.012,2.6);D.dots(.062,.006,hw,-1,[M.white,M.red]);D.etch(-.03,.004,hw,-1,2,.04);
+    const lp=new THREE.Mesh(new THREE.TorusGeometry(.006,.0012,6,12),M.steel);lp.rotation.y=Math.PI/2;lp.position.set(0,.03,F(-.064));g.add(lp);box(.022,.04,.003,M.rubber,0,-.03,F(.1),g).rotation.x=.25;box(.024,.006,.004,M.steel,0,-.012,F(.098),g);
+    if(D.parts.mag)rep(3,i=>box(.0006,.003,.003,M.rubber,-.0144,-.124-i*.01,F(-.036),D.parts.mag))},
+  /* SCAR-H: takedown pins, ambidextrous selector, bolt catch, magazine release, the charging slot, brass deflector, stock hinge and its buttons, sling points, bottom rail, roll marks, slotted flash hider */
+  br:D=>{const g=D.g,hw=.022,up=.025;D.pin(-.085,-.008,hw,.003);D.pin(.13,-.004,hw,.003);D.pin(.004,-.03,hw,.0018);D.lever(-.034,-.022,hw,-1,.016,0);D.dots(-.03,-.012,hw,-1,[M.white,M.red,M.red]);D.lever(-.034,-.022,hw,1,.012,0);
+    D.btn(.05,-.012,hw,-1,.008,.014);D.pin(.045,-.03,hw,.0046,M.steel,[1]);D.btn(.045,-.03,hw,-1,.014,.005);D.strip(.12,.28,.034,up,-1,.005);box(.006,.012,.014,M.fde,up+.002,.036,F(.02),g).rotation.y=.55;
+    const hz=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.056,10),M.park);hz.position.set(-.019,.03,F(-.103));g.add(hz);D.pin(-.09,.03,up,.0045,M.park,[-1]);D.pin(-.2,.067,.017,.003,M.park);D.pin(-.3,.0,.021,.004,M.park);
+    D.qd(-.095,.046,up,-1);D.loop(.345,.03,-.03,.006);box(.02,.005,.15,M.park,0,-.0025,F(.26),g);rep(12,i=>box(.024,.003,.0055,M.park,0,-.0055,F(.195+i*.0115),g));D.etch(.06,-.014,hw,-1,3,.05);D.etch(-.06,.03,up,-1,2,.04);D.slots(.0142,.026,.545,3,.03)},
+  /* HK416C: the M4 lower's fittings, castle nut, the piston gas block, quad-rail screws, folded front sight, ported muzzle, stock latch */
+  ar3:D=>{const g=D.g;arSet(D);tube(.0195,.008,M.steel,g,0,.03,F(-.105),12);box(.016,.014,.022,M.park,0,.048,F(.352),g);tube(.0045,.03,M.steel,g,0,.05,F(.36),8);
+    [[.178,.006],[.178,.05],[.332,.006],[.332,.05]].forEach(([x,y])=>D.pin(x,y,.026,.0022));box(.02,.005,.03,M.park,0,.075,F(.3),g);box(.008,.006,.008,M.steel,0,.0755,F(.315),g);D.slots(.0138,.03,.428,4,.024);box(.012,.012,.016,M.steel,0,.024,F(-.3),g)},
+  /* M249: feed cover latch and hinge pin, two rows of receiver rivets, barrel latch, the cross-bolt safety (red on the left), gas regulator collar, sling loops, stock screws, roll marks, stencil on the ammunition box, slotted flash hider */
+  lmg:D=>{const g=D.g,hw=.026;box(.03,.008,.012,M.steel,0,.071,F(-.066),g);D.pin(.155,.068,.025,.003);rep(6,i=>{D.pin(-.09+i*.052,.047,hw,.0018);D.pin(-.09+i*.052,-.018,hw,.0018)});
+    D.lever(.185,.045,hw,-1,.02,2.9);D.pin(-.012,-.02,hw,.0036,M.red,[-1]);D.pin(-.012,-.02,hw,.0036,M.steel,[1]);tube(.0095,.016,M.park,g,0,.004,F(.565),10);D.loop(.395,-.002,-.03,.006);D.loop(-.34,.0,-.024,.006);
+    D.pin(-.2,.0,.02,.003);D.pin(-.3,-.02,.02,.003);D.etch(.02,.02,hw,-1,3,.06);D.slots(.0155,.034,.595,4,.03);if(D.parts.mag){D.g=D.parts.mag;D.etch(.08,-.07,.035,-1,2,.07);D.g=g}},
+  /* UMP45: push pins, ambidextrous selector with its marks, bolt catch, paddle magazine release, cocking slot, threaded side inserts, stock hinge, sling points, roll marks, thread protector */
+  smg3:D=>{const g=D.g,hw=.024,lo=.021;D.pin(-.075,.01,hw,.003);D.pin(.11,-.012,lo,.003);D.lever(-.03,-.008,lo,-1,.016,.3);D.dots(-.012,-.017,lo,-1,[M.white,M.red,M.red]);D.lever(-.03,-.008,lo,1,.012,.3);
+    D.btn(.04,-.006,lo,-1,.012,.007);box(.014,.008,.004,M.poly,0,-.058,F(.052),g);D.strip(.1,.24,.04,hw,-1,.005);[.2,.23].forEach(x=>D.pin(x,.014,hw,.0022,M.rubber));
+    const hz=new THREE.Mesh(new THREE.CylinderGeometry(.005,.005,.044,10),M.poly);hz.position.set(.019,.028,F(-.093));g.add(hz);D.loop(.245,.03,-.03,.006);D.qd(-.07,.04,hw,-1);D.etch(.066,-.02,lo,-1,3,.05);tube(.0115,.012,M.park,g,0,.03,F(.324),12)},
+  /* P90: the right-hand cocking handle, body pins, sling cups, side rail on the sight base, the rounds showing through the magazine, magazine catch, slotted flash hider, roll marks */
+  pdw:D=>{const g=D.g,hw=.025;box(.016,.012,.022,M.steel,.028,.03,F(.13),g);D.pin(.19,.0,hw,.003);D.pin(-.02,.005,hw,.003);D.pin(-.2,.02,hw,.003);D.qd(.2,.022,hw,-1);D.qd(-.28,.03,hw,-1);
+    rep(5,i=>box(.003,.01,.005,M.park,-.0165,.056,F(.06+i*.025),g));D.etch(-.19,.004,hw,-1,2,.05);D.slots(.0128,.016,.262,4,.02);box(.02,.01,.008,M.park,0,.062,F(-.272),g);
+    if(D.parts.mag)rep(10,i=>[-1,1].forEach(s=>box(.0006,.006,.014,M.brass,s*.0203,.062,F(-.245+i*.026),D.parts.mag)))},
+  /* Vector: receiver pins, safety and fire selector, bolt release, magazine release, charging slot, the light port in the nose, bottom rail, sling cup, roll marks, thread protector */
+  vsmg:D=>{const g=D.g,up=.023,lo=.022;D.pin(-.07,.0,lo,.0028);D.pin(.15,.036,up,.0028);D.pin(.06,.0,lo,.0028);D.lever(-.03,-.012,lo,-1,.016,.3);D.dots(-.02,-.023,lo,-1,[M.white,M.red]);D.lever(.004,.008,lo,-1,.01,2.4);
+    D.btn(.05,.036,up,-1,.012,.007);D.pin(.112,-.05,lo,.005,M.poly,[-1]);D.strip(.1,.19,.044,up,-1,.005);tube(.009,.003,M.rubber,g,0,.04,F(.2705),12);rep(5,i=>box(.022,.003,.0055,M.park,0,-.0055,F(.208+i*.0115),g));
+    D.qd(-.078,.04,up,-1);D.etch(.058,-.016,lo,-1,2,.05);tube(.0105,.01,M.park,g,0,.022,F(.31),12)},
+  /* MK 14 EBR: chassis screws, magazine release paddle, the operating rod's track, cheek-piece knobs, stock lock, sling points, gas cylinder plug, slotted flash hider, roll marks */
+  dmr2:D=>{const g=D.g,hw=.025;[[-.08,.0],[.02,.022],[.17,.01],[.385,.0]].forEach(([x,y])=>D.pin(x,y,hw,.003));box(.012,.014,.004,M.steel,0,-.036,F(.053),g);D.strip(.05,.3,.032,hw,1,.005);
+    [-.17,-.26].forEach(x=>{const kn=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.012,10),M.steel);kn.rotation.z=Math.PI/2;kn.position.set(-.011,.05,F(x));g.add(kn)});
+    box(.006,.014,.02,M.park,-.024,.02,F(-.12),g);D.qd(-.34,.0,.02,-1);D.loop(.39,-.028);tube(.011,.012,M.steel,g,0,0,F(.515),10);D.slots(.0138,.02,.7,4,.04);D.etch(.06,.03,hw,-1,2,.06);D.etch(-.06,.01,hw,-1,1,.03)}};
+GDET.rc=GDET.ar;GDET.tdmr=GDET.dmr;
 /* ---------- barrel attachments: each changes how the gun behaves, like Siege */
 const BARRELS={none:{name:'NONE',d:'Stock muzzle'},
   sup:{name:'SUPPRESSOR',d:'Much quieter, no muzzle flash, enemies hear you from a third as far. -8% damage',dmg:.92,supp:true,len:.15},
@@ -3137,7 +3229,7 @@ function applyBarrel(w,b){const bk=barrelFor(w.key),B=BARRELS[bk];w.barrel=bk;if
   w.dmg=(GUNS[w.key].dmg+(((myOp()||{}).dmgAdd||{})[w.key]||0))*(B.dmg||1);const rg=GUNS[w.key].range;w.range=[rg[0]*(B.range||1),rg[1]*(B.range||1)];w.recV=B.recV||1;w.recH=B.recH||1;w.recFirst=B.recFirst||1;w.supp=!!B.supp;w.flashK=B.supp?0:(B.flash||1);
   if(bk!=='none'){const sc=(w.key==='pistol'||w.key==='mx11')?.8:1,m=buildBarrel(bk,sc);m.position.copy(b.muzzle);b.g.add(m);b.g.userData.barrel=m;w.muzzle.z-=(B.len||.05)*(bk==='sup'&&sc<1?.8:1)}}
 function setLoadout(primary,sight){G.guns.forEach(w=>vmScene.remove(w.model));G.guns=[];
-  [primary,sideArm(PSIDE==='def')].forEach(k=>{const d=GUNS[k],ck=k+'|'+(k==='pistol'||d.secondary?'':sight),b=GUNCACHE[ck]||(GUNCACHE[ck]=(window._eyeZ=null,window._plug=null,window._magG=null,window._relief=null,Object.assign(optimizeGun((x=>{if(window._magG)x.parts.magn=window._magG;return x})(d.build(sight))),{eyeZ:window._eyeZ,plug:window._plug,magG:window._magG,relief:window._relief})));
+  [primary,sideArm(PSIDE==='def')].forEach(k=>{const d=GUNS[k],ck=k+'|'+(k==='pistol'||d.secondary?'':sight),b=GUNCACHE[ck]||(GUNCACHE[ck]=(window._eyeZ=null,window._plug=null,window._magG=null,window._relief=null,Object.assign(optimizeGun(detailGun(k,(x=>{if(window._magG)x.parts.magn=window._magG;return x})(d.build(sight)))),{eyeZ:window._eyeZ,plug:window._plug,magG:window._magG,relief:window._relief})));
     for(const pp of Object.values(b.parts))if(pp&&pp.isObject3D&&pp.userData.base){pp.position.copy(pp.userData.base);pp.rotation.set(0,0,0);pp.visible=true}const w={...d,key:k,model:b.g,parts:b.parts,muzzle:b.muzzle.clone(),SY:b.SY,ammo:d.mag,reserve:d.res,mode:0};if(k===primary)w.sight=sight;
     w.ads=V3(0,-b.SY,d.adsZ);if(b.eyeZ!=null&&k===primary){
       if(sight==='mag3'){w.holoAds=w.ads.clone();w.magAds=V3(0,-b.SY,-.16-b.eyeZ);w.magG=b.magG;w.magOn=true;w.adsFov=.333;w.ads.copy(w.magAds)}
@@ -3600,10 +3692,16 @@ function opCamo(key,pat,cols,S=1){const K=S>1?key+'@'+S:key;if(CAMOS[K])return K
       const ends=[pts[0],pts[pts.length-1]];wrap(()=>{x.strokeStyle=col;x.lineWidth=2.2;x.beginPath();pts.forEach((p,j)=>x[j?'lineTo':'moveTo'](p[0],p[1]));x.stroke();x.fillStyle=col;for(const p of ends){x.beginPath();x.arc(p[0],p[1],4,0,TAU);x.fill()}x.fillStyle=cols[0];for(const p of ends){x.beginPath();x.arc(p[0],p[1],1.8,0,TAU);x.fill()}})}}
   if(pat==='crack'){x.lineCap='round';x.lineJoin='round';for(let i=0;i<13;i++){let px=r()*256,py=r()*256,a=r()*TAU;const pts=[[px,py]];for(let s=0,n=6+Math.floor(r()*6);s<n;s++){a+=(r()-.5)*1.5;const L=10+r()*20;px+=Math.cos(a)*L;py+=Math.sin(a)*L;pts.push([px,py])}
       const lw=2+r()*3;wrap(()=>{x.beginPath();pts.forEach((p,j)=>x[j?'lineTo':'moveTo'](p[0],p[1]));x.shadowColor=cols[1];x.shadowBlur=7;x.strokeStyle=cols[1];x.lineWidth=lw;x.stroke();x.shadowBlur=0;if(cols[2]){x.strokeStyle=cols[2];x.lineWidth=lw*.34;x.stroke()}})}}
-  if(pat==='frost'){for(let i=0;i<15;i++){const cx=r()*256,cy=r()*256,n=5+Math.floor(r()*5),a0=r()*TAU,sp=[];for(let j=0;j<n;j++)sp.push([a0+j/n*TAU+(r()-.5)*.5,16+r()*44,2.5+r()*5]);
-      wrap(()=>{for(const [a,L,W] of sp){const tx=cx+Math.cos(a)*L,ty=cy+Math.sin(a)*L,nx=-Math.sin(a)*W,ny=Math.cos(a)*W,g=x.createLinearGradient(cx,cy,tx,ty);g.addColorStop(0,cols[2]||cols[1]);g.addColorStop(.35,cols[1]);g.addColorStop(1,cols[0]);
-          x.fillStyle=g;x.beginPath();x.moveTo(cx+nx,cy+ny);x.lineTo(tx,ty);x.lineTo(cx-nx,cy-ny);x.closePath();x.fill();x.strokeStyle=cols[3]||cols[2]||cols[1];x.lineWidth=.8;x.beginPath();x.moveTo(cx,cy);x.lineTo(tx,ty);x.stroke()}})}
-    x.fillStyle=cols[3]||'#ffffff';for(let i=0;i<60;i++){const s=.6+r()*1.4;x.fillRect(r()*256,r()*256,s,s)}}
+  if(pat==='frost'){
+    /* broken sheets of ice: angular plates, each lit from one edge and fading into the dark body, with a bright line where they cracked apart */
+    for(let i=0;i<24;i++){const cx=r()*256,cy=r()*256,n=3+Math.floor(r()*3),a0=r()*TAU,R0=16+r()*38,pts=[],ga=r()*TAU,k=r();for(let j=0;j<n;j++){const a=a0+j/n*TAU+(r()-.5)*.7,d=R0*(.55+r()*.6);pts.push([cx+Math.cos(a)*d,cy+Math.sin(a)*d])}
+      wrap(()=>{const g=x.createLinearGradient(cx-Math.cos(ga)*R0,cy-Math.sin(ga)*R0,cx+Math.cos(ga)*R0,cy+Math.sin(ga)*R0);g.addColorStop(0,cols[k<.3?2:1]||cols[1]);g.addColorStop(.6,cols[0]);g.addColorStop(1,cols[0]);
+        x.globalAlpha=.5+k*.45;x.fillStyle=g;x.beginPath();pts.forEach((p,j)=>x[j?'lineTo':'moveTo'](p[0],p[1]));x.closePath();x.fill();x.globalAlpha=.85;x.strokeStyle=cols[2]||cols[1];x.lineWidth=.7;x.stroke();x.globalAlpha=1})}
+    /* frost ferns growing in from the cracks */
+    for(let i=0;i<11;i++){const sx=r()*256,sy=r()*256,a=r()*TAU,L=18+r()*40,br=[];for(let j=1;j<8;j++){const tt=j/8;br.push([tt,a+(j%2?1:-1)*(.7+r()*.3),L*(1-tt)*.45])}
+      wrap(()=>{x.strokeStyle=cols[3]||'#ffffff';x.lineWidth=.9;x.globalAlpha=.8;x.beginPath();x.moveTo(sx,sy);x.lineTo(sx+Math.cos(a)*L,sy+Math.sin(a)*L);
+        for(const [tt,b,l] of br){const px=sx+Math.cos(a)*L*tt,py=sy+Math.sin(a)*L*tt;x.moveTo(px,py);x.lineTo(px+Math.cos(b)*l,py+Math.sin(b)*l)}x.stroke();x.globalAlpha=1})}
+    x.fillStyle=cols[3]||'#ffffff';for(let i=0;i<90;i++){const s=.5+r()*1.5;x.globalAlpha=.4+r()*.6;x.fillRect(r()*256,r()*256,s,s)}x.globalAlpha=1}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(4,MAXANI);if(pat==='digital')t.magFilter=THREE.NearestFilter;CAMOS[K]=t;return K}
 const OPFIT={};
 function opFit(team,op,skin){const sb=skin?skinLook(skin):null,k=team+'|'+(op||'')+(sb?'|'+skin:'');if(OPFIT[k])return OPFIT[k];const M=teamMats(team),o0=OUTFIT[op],o=sb?{...(o0||{skin:1}),pat:sb.pat,c:sb.c,p:sb.p||null}:o0;if(!o)return OPFIT[k]={suit:M.suit,pant:M.pant,skin:M.skin,o:{}};
