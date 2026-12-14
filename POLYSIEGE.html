@@ -4975,7 +4975,7 @@ function updViewmodel(dt,hs){const w=G.w;if(!w)return;const m=w.model,pp=w.parts
     const out=clamp((k-.12)/.18,0,1),gone=k>.3&&k<.55,inn=clamp((k-.55)/.15,0,1);if(gone&&!G.magDropped){G.magDropped=true;dropMag(w)}
     {const seat=Math.max(0,1-Math.abs(k-.68)/.045);y+=seat*.012;rx-=seat*.05;z-=seat*.006}
     const top=w.key==='pdw';   // the P90's magazine lies along the top: its back tips up and it lifts off backwards; the new one comes down from above
-    if(top){if(k<.3){pp.mag.position.set(mb.x+out*.07,mb.y+out*out*.36,mb.z+out*.14);pp.mag.rotation.set(-out*.5,0,-out*.18)}else if(gone)pp.mag.visible=false;else{const q=1-inn;pp.mag.position.set(mb.x+q*.07,mb.y+q*q*.36,mb.z+q*.14);pp.mag.rotation.set(-q*.45,0,-q*.15)}}
+    if(top){if(k<.3){pp.mag.position.set(mb.x+out*.07,mb.y+out*out*.36,mb.z+.14*Math.min(1,out*1.8));pp.mag.rotation.set(-out*.5,0,-out*.18)}else if(gone)pp.mag.visible=false;else{const q=1-inn;pp.mag.position.set(mb.x+q*.07,mb.y+q*q*.36,mb.z+.14*Math.min(1,q*1.8));pp.mag.rotation.set(-q*.45,0,-q*.15)}}   /* it slides back first, so its front clears the sight's mount before it lifts */
     else if(k<.3){pp.mag.position.y=mb.y-out*out*.32;pp.mag.rotation.x=out*.25}else if(gone)pp.mag.visible=false;else{pp.mag.position.y=mb.y-(1-inn)*.22;pp.mag.rotation.x=(1-inn)*.2}
     const hk=Math.sin(Math.PI*clamp((k-.18)/.55,0,1));pp.leftArm.position.set(lb.x-(top?.075:.01)*hk,lb.y+(top?.22:-.16)*hk,lb.z+(w.key==='pistol'?0:top?.2:.2)*hk);
     if(G.rStep===0&&k>.14){G.rStep=1;SFX.magOut()}if(G.rStep===1&&k>.66){G.rStep=2;SFX.magIn();finishReload()}
