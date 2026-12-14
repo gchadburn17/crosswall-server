@@ -741,7 +741,7 @@ const GP={ready:false,on:false,pad:null,prev:[],k:{},sprint:false,hx:0,hb:0,xDon
    texture coordinates and merged meshes stay merged. Round things are shaded smooth. Built to run on a school Chromebook. */
 const _PBR={roughness:1,metalness:1,roughnessMap:1,metalnessMap:1,envMapIntensity:1,envMap:1,normalMap:1,normalScale:1,bumpMap:1,bumpScale:1,aoMap:1,aoMapIntensity:1,clearcoat:1,clearcoatRoughness:1,flatShading:1,keepMap:1,smooth:1,flat:1,dk:1,dr:1,shine:1};
 /* the detail sheets, and how many metres one repeat covers */
-const DLAYERS=[['none',1],['paint',2],['planks',2],['wood',1],['siding',1.2],['brick',.9],['shingle',1],['concrete',2.5],['asphalt',3],['grass',4],['tile',.6],['carpet',.8],['cloth',.2],['metal',.4],['plate',1],['bark',.6],['leaf',1.2],['dirt',1.5],['grain',.25],['stone',1],['leather',.5],['ceil',2],['macro',36],['card',.6],['block',2]];
+const DLAYERS=[['none',1],['paint',2],['planks',2],['wood',1],['siding',1.2],['brick',.9],['shingle',1],['concrete',2.5],['asphalt',3],['grass',4],['tile',.6],['carpet',.8],['cloth',.2],['metal',.4],['plate',1],['bark',.6],['leaf',1.2],['dirt',1.5],['grain',.25],['stone',1],['leather',.5],['ceil',2],['macro',36],['card',.6],['block',2],['wpStripe',1.06],['wpDamask',1.06],['wpFloral',1.06],['wpTrellis',1.06],['wpPlaid',1.06],['wpDots',1.06]];
 const DL={};DLAYERS.forEach((l,i)=>DL[l[0]]=i);
 /* sheets with a grain: it runs along the longest side of whatever it is on (a surface's number is its sheet, +32 for a grain
    that stands upright, +64 for one that runs along z) */
@@ -1212,6 +1212,28 @@ function buildDetail(){const S=LOOK.size,N=DLAYERS.length,data=new Uint8Array(S*
   /* a groove with a lit lower lip (light comes from above) */
   const hline=(y,w,a=1)=>{g.fillStyle=G(.42,a);g.fillRect(0,y,S,w);g.fillStyle=G(1.45,a*.55);g.fillRect(0,y+w,S,Math.max(1,k))};
   const vline=(x,y0,y1,w,a=1)=>{g.fillStyle=G(.45,a);g.fillRect(x,y0,w,y1-y0);g.fillStyle=G(1.4,a*.5);g.fillRect(x+w,y0,Math.max(1,k),y1-y0)};
+  /* WALLPAPER: printed in rolls 53 cm wide, two to a sheet (a sheet covers 1.06 m), the second roll hung a few millimetres off so the print
+     steps at each seam; then the flaws of a lived-in house: seams that show and one stretch lifting, air bubbles, a corner peeling back, scuffs,
+     a water ring, old nail holes, faded and yellowed patches. Each paper also leaves a height sheet, so the seams, bubbles, the lifted corner and
+     the embossed print catch the light (buildNormals). Everything here is drawn in 512-px units, scaled by k */
+  const wph=LOOK.wph={},hc=mk(S,S),hg=cx(hc),T=(H,c,h)=>H?G(h):c;
+  const flaws=(x,h)=>{const W=f=>{for(const dx of [-512,0,512])for(const dy of [-512,0,512]){x.save();h.save();x.translate(dx,dy);h.translate(dx,dy);f();x.restore();h.restore()}};
+    for(let i=0;i<3;i++){const px=R()*512,py=R()*512,r=RR(70,150),yel=i>0;W(()=>{const gr=x.createRadialGradient(px,py,0,px,py,r);gr.addColorStop(0,yel?C(1.06,1.03,.92,.38):G(1.12,.32));gr.addColorStop(1,G(1,0));x.fillStyle=gr;x.fillRect(px-r,py-r,2*r,2*r)})}
+    for(const sx of [0,256]){W(()=>{x.fillStyle=G(1.3,.5);x.fillRect(sx-.7,0,1.4,512);x.fillStyle=G(.66,.32);x.fillRect(sx+.7,0,1,512);h.fillStyle=G(.72);h.fillRect(sx-1,0,2,512)});
+      const y0=R()*512,L=RR(30,80);W(()=>{x.fillStyle=G(1.4,.55);x.fillRect(sx+.5,y0,2,L);x.fillStyle=G(.6,.32);x.fillRect(sx+2.5,y0+2,2.5,L-4);h.fillStyle=G(1.45);h.fillRect(sx,y0,3,L)})}
+    for(let i=0;i<3;i++){const px=R()*512,py=R()*512,rx=RR(5,12),ry=rx*RR(.6,1);W(()=>{let gr=x.createRadialGradient(px-rx*.35,py-ry*.4,0,px,py,rx);gr.addColorStop(0,G(1.24,.55));gr.addColorStop(.6,G(1.02,.18));gr.addColorStop(1,G(.8,.35));x.fillStyle=gr;x.beginPath();x.ellipse(px,py,rx,ry,0,0,TAU);x.fill();
+      gr=h.createRadialGradient(px,py,0,px,py,rx);gr.addColorStop(0,G(1.55));gr.addColorStop(1,G(1));h.fillStyle=gr;h.beginPath();h.ellipse(px,py,rx,ry,0,0,TAU);h.fill()})}
+    {const sx=R()<.5?0:256,py=RR(40,470),sz=RR(16,26),d=R()<.5?1:-1,curl=c=>{c.beginPath();c.moveTo(sx+d*sz,py);c.quadraticCurveTo(sx+d*sz*.35,py+sz*.2,sx,py+sz*1.2);c.lineTo(sx+d*sz*.28,py+sz*.5);c.closePath()};
+      W(()=>{x.fillStyle=G(.84,.9);x.beginPath();x.moveTo(sx,py);x.lineTo(sx+d*sz,py);x.lineTo(sx,py+sz*1.2);x.closePath();x.fill();x.fillStyle=G(.55,.45);x.save();x.translate(d*1.5,2);curl(x);x.fill();x.restore();x.fillStyle=G(1.55,.95);curl(x);x.fill();
+        h.fillStyle=G(.78);h.beginPath();h.moveTo(sx,py);h.lineTo(sx+d*sz,py);h.lineTo(sx,py+sz*1.2);h.closePath();h.fill();h.fillStyle=G(1.8);curl(h);h.fill()})}
+    x.lineCap='round';for(let i=0;i<5;i++){const px=R()*512,py=R()*512,l=RR(6,26),a=RR(-.35,.35),wd=RR(.8,2.2),al=RR(.12,.28);W(()=>{x.strokeStyle=G(.55,al);x.lineWidth=wd;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*l,py+Math.sin(a)*l);x.stroke()})}
+    {const px=R()*512,py=R()*512,r=RR(10,22);W(()=>{x.strokeStyle=C(.84,.76,.6,.24);x.lineWidth=2.5;x.beginPath();x.arc(px,py,r,0,TAU);x.stroke();x.fillStyle=C(.97,.93,.83,.14);x.fill()})}
+    for(let i=0;i<1;i++){const px=R()*512,py=R()*512;W(()=>{x.fillStyle=G(1.3,.6);x.beginPath();x.arc(px+.6,py+.6,2.2,0,TAU);x.fill();x.fillStyle=G(.3,.85);x.beginPath();x.arc(px,py,1.4,0,TAU);x.fill();h.fillStyle=G(.45);h.beginPath();h.arc(px,py,1.7,0,TAU);h.fill()})}};
+  /* one paper: the print on each roll (the second one dropped by mis), the flaws over it, then a little paper grain */
+  const paper=(name,motif,mis)=>{base();hg.setTransform(1,0,0,1,0,0);hg.globalAlpha=1;hg.globalCompositeOperation='source-over';hg.fillStyle=G(1);hg.fillRect(0,0,S,S);
+    for(const [x,H] of [[g,false],[hg,true]]){x.save();x.scale(k,k);for(let s=0;s<2;s++){x.save();x.beginPath();x.rect(s*256,0,256,512);x.clip();for(const dy of [-512,0,512])for(const dx of [-512,0,512]){x.save();x.translate(dx,dy+(s?mis:0));motif(x,H);x.restore()}x.restore()}x.restore()}
+    g.save();hg.save();g.scale(k,k);hg.scale(k,k);flaws(g,hg);g.restore();hg.restore();noise(2,2,.05);noise(8,8,.07);
+    const c2=mk(256,256);c2.getContext('2d').drawImage(hc,0,0,256,256);wph[DL[name]]=c2};
   const D={
     macro(){base();noise(1,1,.13);noise(2,2,.07);noise(4,4,.03)},
     paint(){base();noise(1,1,.07);noise(4,4,.06);noise(8,8,.11);streak(2,.04,true)},
@@ -1270,7 +1292,32 @@ function buildDetail(){const S=LOOK.size,N=DLAYERS.length,data=new Uint8Array(S*
     grain(){base();noise(8,8,.14);noise(4,4,.07);noise(1,1,.04)},
     stone(){base();noise(2,2,.16);noise(1,1,.1);dots(3600,.5,1.9,()=>R()<.5?G(1.65,RR(.2,.5)):G(.4,RR(.2,.5)));g.lineCap='round';
       for(let i=0;i<6;i++){let x=R()*S,y=R()*S,an=R()*TAU;const pts=[[x,y]];for(let j=0;j<22;j++){an+=RR(-.45,.45);x+=Math.cos(an)*RR(10,24)*k;y+=Math.sin(an)*RR(10,24)*k;pts.push([x,y])}wrap(()=>{g.strokeStyle=G(1.6,.16);g.lineWidth=RR(1,2.4)*k;g.lineJoin='round';path(pts);g.stroke()})}noise(8,8,.08)},
-    leather(){base();noise(4,4,.12);noise(8,8,.14);g.lineCap='round';for(let i=0;i<1700;i++){const x=R()*S,y=R()*S,a=R()*TAU,l=RR(3,10)*k;g.strokeStyle=G(.45,RR(.1,.24));g.lineWidth=Math.max(.6,.9*k);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a+.6)*l*.6,y+Math.sin(a+.6)*l*.6,x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}}
+    leather(){base();noise(4,4,.12);noise(8,8,.14);g.lineCap='round';for(let i=0;i<1700;i++){const x=R()*S,y=R()*S,a=R()*TAU,l=RR(3,10)*k;g.strokeStyle=G(.45,RR(.1,.24));g.lineWidth=Math.max(.6,.9*k);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a+.6)*l*.6,y+Math.sin(a+.6)*l*.6,x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}},
+    /* regency stripe: wide satin band, narrow matt band, hairlines between and a bright thread */
+    wpStripe(){paper('wpStripe',(x,H)=>{for(let p=0;p<8;p++){const o=p*64;x.fillStyle=T(H,C(1.13,1.1,1.04),1.07);x.fillRect(o,0,26,512);x.fillStyle=T(H,C(.93,.94,.98),1);x.fillRect(o+33,0,25,512);x.fillStyle=T(H,G(.78),.95);x.fillRect(o+28.5,0,2.2,512);x.fillRect(o+60,0,2.2,512);x.fillStyle=T(H,C(1.25,1.2,1.05,.85),1.1);x.fillRect(o+11.5,0,2,512)}},3)},
+    /* damask: a mirrored ogee medallion, half-dropped, tone on tone with a sheen */
+    wpDamask(){const dm=(x,H,cx,cy)=>{const f1=T(H,C(1.17,1.14,1.05),1.14),f2=T(H,C(.86,.86,.83),1.08);x.save();x.translate(cx,cy);x.lineWidth=3;x.lineCap='round';
+        for(const s of [1,-1]){x.save();x.scale(s,1);x.beginPath();x.moveTo(0,-118);x.bezierCurveTo(30,-100,56,-72,48,-38);x.bezierCurveTo(42,-12,18,-2,22,28);x.bezierCurveTo(26,56,52,76,40,98);x.bezierCurveTo(30,112,10,114,0,124);x.strokeStyle=f2;x.stroke();
+          x.beginPath();x.moveTo(0,-64);x.bezierCurveTo(24,-56,32,-32,15,-15);x.bezierCurveTo(32,-6,36,18,17,32);x.bezierCurveTo(28,48,15,66,0,74);x.closePath();x.fillStyle=f1;x.fill();
+          for(const [ex,ey,rx,ry,rt] of [[31,-60,11,4.5,-.8],[33,56,11,4.5,.8],[40,-6,7,3,.2]]){x.beginPath();x.ellipse(ex,ey,rx,ry,rt,0,TAU);x.fill()}x.restore()}
+        x.beginPath();x.arc(0,8,6,0,TAU);x.fillStyle=f2;x.fill();x.beginPath();x.moveTo(0,-90);x.lineTo(6,-80);x.lineTo(0,-70);x.lineTo(-6,-80);x.closePath();x.fill();x.restore()};
+      paper('wpDamask',(x,H)=>{for(let c=0;c<4;c++)for(let r=0;r<2;r++)dm(x,H,c*128+64,r*256+128+(c%2)*128)},4)},
+    /* small floral: sprigs of five-petal flowers, pink and lilac, each turned its own way */
+    wpFloral(){const sp=[];for(let c=0;c<8;c++)for(let r=0;r<8;r++)sp.push([c*64+32+RR(-6,6),r*64+32+(c%2)*32+RR(-6,6),R()*TAU,R()<.5,RR(.8,1.15)]);
+      paper('wpFloral',(x,H)=>{x.lineCap='round';for(const [px,py,a,lil,sc] of sp){x.save();x.translate(px,py);x.rotate(a);x.scale(sc*1.4,sc*1.4);
+        x.strokeStyle=T(H,C(.6,.9,.58),1.04);x.lineWidth=1.8;x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(-6,10,-3,20);x.stroke();
+        x.fillStyle=T(H,C(.62,1,.6),1.05);x.beginPath();x.ellipse(-8,11,6,2.6,-.7,0,TAU);x.ellipse(3,15,5.5,2.4,.8,0,TAU);x.fill();
+        x.fillStyle=T(H,lil?C(1.12,.8,1.48):C(1.55,.76,.86),1.1);for(let i=0;i<5;i++){const t=i/5*TAU;x.beginPath();x.ellipse(Math.cos(t)*4.6,Math.sin(t)*4.6,4,2.6,t,0,TAU);x.fill()}
+        x.fillStyle=T(H,C(1.3,1.18,.7),1.14);x.beginPath();x.arc(0,0,2.2,0,TAU);x.fill();x.restore()}},2)},
+    /* garden trellis: double diagonal laths, a rosette and two leaves where they cross */
+    wpTrellis(){paper('wpTrellis',(x,H)=>{x.lineCap='butt';x.strokeStyle=T(H,C(.7,.73,.7),1.06);x.lineWidth=2.4;x.beginPath();for(let i=-8;i<16;i++)for(const s of [1,-1])for(const o of [-2.2,2.2]){x.moveTo(i*64+o,0);x.lineTo(i*64+o+s*256,512)}x.stroke();
+        for(let gx=0;gx<16;gx++)for(let gy=0;gy<8;gy++){if((gx+gy)%2)continue;const px=gx*32,py=gy*64;x.fillStyle=T(H,C(1.42,1.26,.84),1.12);x.beginPath();x.arc(px,py,5.6,0,TAU);x.fill();x.fillStyle=T(H,C(.66,.94,.66),1.06);x.beginPath();x.ellipse(px,py-11,2.8,5.6,0,0,TAU);x.ellipse(px,py+11,2.8,5.6,0,0,TAU);x.fill()}},3)},
+    /* plaid: crossing bands, darker where they overlap, a gold thread and a pair of dark lines, over a fine twill */
+    wpPlaid(){paper('wpPlaid',(x,H)=>{for(let p=0;p<4;p++){const o=p*128;for(const v of [0,1]){const B=(a,w)=>v?x.fillRect(a,0,w,512):x.fillRect(0,a,512,w);
+        x.fillStyle=T(H,C(.8,.82,.86,.42),.98);B(o+8,40);x.fillStyle=T(H,C(.72,.74,.8,.35),.97);B(o+20,14);x.fillStyle=T(H,C(1.25,1.12,.82,.7),1.04);B(o+78,3);x.fillStyle=T(H,G(.7,.45),.99);B(o+100,2);B(o+106,2)}}
+        if(!H){x.strokeStyle=G(.85,.1);x.lineWidth=1;x.beginPath();for(let i=-512;i<512;i+=4){x.moveTo(i,0);x.lineTo(i+512,512)}x.stroke()}},2)},
+    /* nursery dots: warm and cool dots, half-dropped, each with a small highlight */
+    wpDots(){paper('wpDots',(x,H)=>{for(let c=0;c<8;c++)for(let r=0;r<8;r++){const px=c*64+32,py=r*64+32+(c%2)*32,w=(c+r)%2;x.fillStyle=T(H,w?C(1.46,1.08,.7):C(.72,1,1.44),1.12);x.beginPath();x.arc(px,py,12,0,TAU);x.fill();x.fillStyle=T(H,G(1.4,.6),1.14);x.beginPath();x.arc(px-3.6,py-3.8,3.2,0,TAU);x.fill()}},3)}
   };
   /* a finished sheet goes into the array upside down (the top of a sheet is "up" on a wall), centred on mid-grey per channel so the surface keeps exactly its own colour */
   const DSOFT={ceil:.4,card:1.4,block:.75},P=window.DPHOTO||{},put=(i,k=1)=>{const px=g.getImageData(0,0,S,S).data,o=i*S*S*4,sm=[0,0,0];for(let q=0;q<px.length;q+=4){sm[0]+=px[q];sm[1]+=px[q+1];sm[2]+=px[q+2]}
@@ -1296,6 +1343,10 @@ function buildNormals(){const S=256,N=DLAYERS.length,data=new Uint8Array(S*S*4*N
       const px=g.getImageData(0,0,S,S).data,o=i*S*S*4;for(let y=0;y<S;y++){const a=(S-1-y)*S*4,b=o+y*S*4;for(let x=0;x<S*4;x+=4){let nx=px[a+x]/127.5-1,ny=px[a+x+1]/127.5-1;for(let r=0;r<q;r++){const tx=nx;nx=ny;ny=-tx}
         data[b+x]=Math.round((nx+1)*127.5);data[b+x+1]=Math.round((ny+1)*127.5);data[b+x+2]=px[a+x+2];data[b+x+3]=255}}}catch(e){window.__detailErr='normal '+nm+': '+e}done()};
     im.onerror=()=>{window.__detailErr='normal '+nm;done()};im.src=P[nm]}
+  /* the wallpapers' relief, from the height sheets buildDetail left: seams, bubbles, the lifted corner, the embossed print */
+  for(const i in LOOK.wph||{}){const hx=LOOK.wph[i].getContext('2d').getImageData(0,0,S,S).data,o=i*S*S*4,hh=(x,y)=>hx[(((y+S)%S)*S+((x+S)%S))*4];
+    for(let y=0;y<S;y++){const b=o+(S-1-y)*S*4;for(let x=0;x<S;x++){let nx=-(hh(x+1,y)-hh(x-1,y))*.014,ny=(hh(x,y+1)-hh(x,y-1))*.014;const l=Math.hypot(nx,ny);if(l>.7){nx*=.7/l;ny*=.7/l}
+      const q=b+x*4;data[q]=Math.round((nx+1)*127.5);data[q+1]=Math.round((ny+1)*127.5);data[q+2]=Math.round((Math.sqrt(1-nx*nx-ny*ny)+1)*127.5);data[q+3]=255}}}
   return t}
 const LOOKGL={
   vp:`#ifdef LP_DETAIL
@@ -1458,19 +1509,26 @@ function worldUV(m,sc){if(!m.map)return m;m.onBeforeCompile=sh=>{sh.vertexShader
   cwW=modelMatrix*cwW;vec3 cwN=abs(objectNormal);
   vUv=(cwN.x>.5?cwW.zy:cwN.y>.5?cwW.xz:cwW.xy)*${sc.toFixed(3)};
 #endif`)};m.customProgramCacheKey=()=>'wuv'+sc;return m}
+/* WALLPAPER by room: [x0, x1, z0, z1, floor (0 ground, 1 upstairs), paper, ground colour]. Every room its own paper and colour; the garages,
+   basement, workshop and loft storage keep plain paint, and the hard (concrete) walls keep their painted concrete (block only in the basement) */
+const WPROOMS=[[-10,-1,0,7,0,'wpDamask','#c9d0b5'],[-10,-1,-7,0,0,'wpTrellis','#eadcb4'],[-1,2,-7,7,0,'wpStripe','#b8c5cf'],[2,10,1,7,0,'wpPlaid','#a9b39a'],[2,10,-7,1,0,'wpStripe','#d2c3a8'],
+  [-19,-10,-7,-1,0,'wpPlaid','#c29d94'],[-13,-10,-1,5,0,'wpFloral','#cfd6c9'],
+  [-10,-2,-7,0,1,'wpFloral','#e8d2cb'],[-10,-2,0,7,1,'wpDamask','#aab5c9'],[-2,2,-7,7,1,'wpTrellis','#e1d9c4'],[2,10,-7,-3,1,'wpStripe','#d2c3a8'],[2,10,-3,7,1,'wpDots','#cbe2d3'],
+  [10,17.5,-7,-1,1,'wpFloral','#eee3bd'],[-19,-10,-7,-1,1,'wpPlaid','#cdbb9d'],[-15.5,-10,-1,5,1,'wpStripe','#c3cabb']];
+const wpAt=(x,y,z)=>{const fl=y<-.1?-1:y<3.1?0:1;for(const r of WPROOMS)if(r[4]===fl&&x>=r[0]&&x<=r[1]&&z>=r[2]&&z<=r[3]&&DL[r[5]]!=null)return r.p||(r.p={l:DL[r[5]],c:new THREE.Color(r[6]).convertSRGBToLinear().multiply(CM.drywall.color)});return null};
 const PDRY={};function paintDry(c){return PDRY[c]||(PDRY[c]=worldUV(std({map:TX.paint,color:c,roughness:.9}),.35))}
 const CM={sidingY:worldUV(std({map:TX.sidingY,roughness:.8}),.42),drywall:worldUV(std({map:TX.paint,roughness:.9}),.35),siding:worldUV(std({map:TX.siding2,roughness:.8}),.42),rein:worldUV(std({map:TX.metal,metalness:.55,roughness:.5,dk:'plate'}),.5),brick:worldUV(std({map:TX.brick,roughness:.9}),.35),conc:worldUV(std({map:TX.concrete,color:0xe2ded6,roughness:.92,dk:'block'}),.45)};
 /* Every wall cell of the house is an instance of ONE mesh: one draw call for all of them. A cell's colour is its own
    (instanceColor); the cells of an outside wall also carry the colour of their outer face (cwSkin: the colour, and which face). */
 const cellMat=std({color:0xffffff,roughness:.92});cellMat.shadowSide=THREE.DoubleSide;   /* a wall shades from its sunlit face too: sunlight used to leak a few centimetres round every inside corner and along the foot of a wall */
 cellMat.onBeforeCompile=sh=>{sh.fragmentShader='varying vec2 cwAO;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n  diffuseColor.rgb*=1.-.22*exp(-cwAO.x*6.)-.15*exp(-cwAO.y*6.);');
-  sh.vertexShader='attribute vec4 cwSkin;attribute vec4 cwLay;varying vec2 cwAO;\n'+sh.vertexShader.replace('//LPD_LAYER','dLay=cwOut?cwLay.y:cwLay.x;').replace('#include <color_vertex>',`bool cwOut=cwSkin.w>.5&&((cwSkin.w<1.5&&normal.x>.5)||(cwSkin.w>1.5&&cwSkin.w<2.5&&normal.x<-.5)||(cwSkin.w>2.5&&cwSkin.w<3.5&&normal.z>.5)||(cwSkin.w>3.5&&normal.z<-.5));
+  sh.vertexShader='attribute vec4 cwSkin;attribute vec4 cwLay;varying vec2 cwAO;\n'+sh.vertexShader.replace('//LPD_LAYER','dLay=cwOut?cwLay.y:cwLay.x;').replace('#include <color_vertex>',`float cwF=cwSkin.w>4.5?cwSkin.w-4.:cwSkin.w;bool cwOut=cwF>.5&&((cwF<1.5&&normal.x>.5)||(cwF>1.5&&cwF<2.5&&normal.x<-.5)||(cwF>2.5&&cwF<3.5&&normal.z>.5)||(cwF>3.5&&normal.z<-.5));
 #include <color_vertex>
 #ifdef USE_INSTANCING_COLOR
   if(cwOut)vColor.xyz=cwSkin.rgb;
 #endif
 #ifdef USE_INSTANCING
-  {float cwY=(instanceMatrix*vec4(position,1.)).y;cwAO=cwOut?vec2(9.):vec2(cwY-cwLay.z,cwLay.z+cwLay.w-cwY);}   /* metres above the wall's foot, and below its top */
+  {float cwY=(instanceMatrix*vec4(position,1.)).y;cwAO=cwOut&&cwSkin.w<4.5?vec2(9.):vec2(cwY-cwLay.z,cwLay.z+cwLay.w-cwY);}   /* metres above the wall's foot, and below its top */
 #else
   cwAO=vec2(9.);
 #endif`).replace('#include <project_vertex>',`#include <project_vertex>
@@ -1478,7 +1536,7 @@ cellMat.onBeforeCompile=sh=>{sh.fragmentShader='varying vec2 cwAO;\n'+sh.fragmen
   /* the faces where two cells meet share an edge with the wall's surface and used to win the odd pixel there (white and dark specks
      along the seams): they sit a hair deeper now, so the surface always wins */
   if(abs(normal.y)>.5||(instanceMatrix[0][0]>instanceMatrix[2][2]?abs(normal.x)>.5:abs(normal.z)>.5))gl_Position.z+=3e-4*gl_Position.w;
-#endif`)};cellMat.customProgramCacheKey=()=>'cwcell5';
+#endif`)};cellMat.customProgramCacheKey=()=>'cwcell6';
 function cellMesh(){if(cellMeshes.all)return cellMeshes.all;const max=6400,geo=new THREE.BoxGeometry(1.003,1.003,1.003);   /* room for every cell: past the end, extra cells would draw from outside the buffer */
   const im=new THREE.InstancedMesh(geo,cellMat,max);im.count=0;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;
   im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3).fill(1),3);im.skin=new THREE.InstancedBufferAttribute(new Float32Array(max*4),4);geo.setAttribute('cwSkin',im.skin);im.lay=new THREE.InstancedBufferAttribute(new Float32Array(max*4),4);geo.setAttribute('cwLay',im.lay);
@@ -1494,13 +1552,19 @@ function buildWall(w){WALLS.push(w);w.cells=[];w.segs=[];
   const inner=w.type==='hard'&&!w.innerDry?CM.conc:(ext&&w.paint?paintDry(w.paint):CM.drywall),outer=ext?CM.sidingY:w.type==='hard'?CM.brick:CM.siding;
   const mats=w.type==='rein'?CM.rein:(w.type==='drywall'||w.type==='hard'&&!w.out)?inner:(()=>{const a=[inner,inner,inner,inner,inner,inner];
       const face=w.axis==='x'?(w.out>0?4:5):(w.out>0?0:1);a[face]=outer;return a})();
-  const two=Array.isArray(mats),inM=two?inner:mats,base=new THREE.Color(ext?0xffffff:(w.paint||0xffffff)).convertSRGBToLinear().multiply(inM.color),skF=two?(w.axis==='x'?(w.out>0?3:4):(w.out>0?1:2)):0,skC=outer.color;const im=cellMesh();
+  const two=Array.isArray(mats),inM=two?inner:mats,base=new THREE.Color(ext?0xffffff:(w.paint||0xffffff)).convertSRGBToLinear().multiply(inM.color),skF=two?(w.axis==='x'?(w.out>0?3:4):(w.out>0?1:2)):0,skC=outer.color,wpOK=w.type!=='rein'&&((inM.userData.dl|0)===DL.paint||two&&inM===CM.conc);const im=cellMesh();
   for(let i=0;i<n;i++)for(let r=0;r<rows;r++){
     const u0=w.a+i*CFG.cell,u1=u0+CFG.cell,y0=w.y0+r*CFG.cell,y1=Math.min(w.y0+w.h,y0+CFG.cell);
     if((w.open||[]).some(o=>u0>=o.at-o.w/2-1e-6&&u1<=o.at+o.w/2+1e-6&&y0>=w.y0+(o.sill||0)-1e-6&&y1<=w.y0+(o.sill||0)+o.h+1e-6))continue;
     const min=w.axis==='x'?V3(u0,y0,w.c-CFG.wallT/2):V3(w.c-CFG.wallT/2,y0,u0),max=w.axis==='x'?V3(u1,y1,w.c+CFG.wallT/2):V3(w.c+CFG.wallT/2,y1,u1);
     if(im.count>=im.instanceMatrix.count){console.warn('wall cells full: '+key);continue}
-    const cell={w,i,r,min,max,im,id:im.count,hp:CELLHP[w.type],hpMax:CELLHP[w.type],type:w.type,alive:true,base,attach:[]};im.setColorAt(im.count,base);im.skin.setXYZW(im.count,skC.r,skC.g,skC.b,skF);im.lay.setXYZW(im.count,inM.userData.dl|0,outer.userData.dl|0,w.y0,w.h);
+    /* concrete block only in the basement: above it a hard wall keeps its old painted-concrete look */
+    const cd=inM===CM.conc&&(y0+y1)/2>-.1?DL.paint:inM.userData.dl|0;
+    let cb=base,cF=skF,cS=skC,lx=cd,ly=outer.userData.dl|0;
+    if(wpOK){const ax=w.axis==='x',mx=(min.x+max.x)/2,my=(min.y+max.y)/2,mz=(min.z+max.z)/2,pp=ax?wpAt(mx,my,w.c+.3):wpAt(w.c+.3,my,mz),pn=ax?wpAt(mx,my,w.c-.3):wpAt(w.c-.3,my,mz);
+      if(two){const p=w.out>0?pn:pp;if(p){cb=p.c;lx=p.l}}   // an outside wall: its inside face
+      else if(pp||pn){if(pp){cb=pp.c;lx=pp.l}cF=(ax?4:2)+4;cS=pn?pn.c:base;ly=pn?pn.l:cd}}   // an inside wall: the - side is the special face (codes 5-8)
+    const cell={w,i,r,min,max,im,id:im.count,hp:CELLHP[w.type],hpMax:CELLHP[w.type],type:w.type,alive:true,base:cb,skB:cF>4.5?cS:null,attach:[]};im.setColorAt(im.count,cb);im.skin.setXYZW(im.count,cS.r,cS.g,cS.b,cF);im.lay.setXYZW(im.count,lx,ly,w.y0,w.h);
     const c=min.clone().add(max).multiplyScalar(.5),sz=max.clone().sub(min);
     _m4.compose(c,_q.set(0,0,0,1),_sc.copy(sz));im.setMatrixAt(im.count,_m4);im.count++;
     cell.solid=addSolid(min,max,{kind:'cell',mat:w.type==='rein'?'metal':w.type==='hard'?'concrete':'drywall',ref:cell});
@@ -1589,6 +1653,7 @@ function killCell(c,dir,force=3){if(c.rfI!=null)reinCellKilled(c);if(!c.alive)re
   hideDecalsIn(c.min,c.max)}
 function damageCell(c,amt,dir,pt){if(!c.alive||c.hp===Infinity)return false;c.hp-=amt;
   const k=clamp(c.hp/c.hpMax,0,1);_col.setRGB(c.base.r*lerp(.55,1,k),c.base.g*lerp(.52,1,k),c.base.b*lerp(.48,1,k));c.im.setColorAt(c.id,_col);c.im.instanceColor.needsUpdate=true;
+  if(c.skB){c.im.skin.setXYZ(c.id,c.skB.r*lerp(.55,1,k),c.skB.g*lerp(.52,1,k),c.skB.b*lerp(.48,1,k));c.im.skin.needsUpdate=true}
   if(c.hp<=0){killCell(c,dir,amt>40?5:2.5);return true}return false}
 function killPlank(p,dir,force=4){if(!p.alive)return;shDirty();
   const by=PLANK_BY;if(by&&(PHASE==='prep'||PHASE==='action')){
@@ -4719,7 +4784,7 @@ let PHASE='menu',MODE='assault',phaseT=0,ROUND=0,SCORE={atk:0,def:0},secureT=0,r
 const initState={};
 function snapshotWorld(){initState.props=PROPS.map(p=>({p:p.b.position.clone(),q:p.b.quaternion.clone()}))}
 function resetWorld(){toysReset();WORLD_EPOCH++;shDirty(1);PW.broadphase.stale=true;clearRein();for(const c of CELLS){if(!c.alive){c.alive=true;c.solid.alive=true;c.body.addShape(c.shape,c.off);c.body.aabbNeedsUpdate=true}c.hp=c.hpMax;const ctr=c.min.clone().add(c.max).multiplyScalar(.5);
-    _m4.compose(ctr,_q.set(0,0,0,1),_sc.copy(c.max).sub(c.min));c.im.setMatrixAt(c.id,_m4);c.im.setColorAt(c.id,c.base)}
+    _m4.compose(ctr,_q.set(0,0,0,1),_sc.copy(c.max).sub(c.min));c.im.setMatrixAt(c.id,_m4);c.im.setColorAt(c.id,c.base);if(c.skB){c.im.skin.setXYZ(c.id,c.skB.r,c.skB.g,c.skB.b);c.im.skin.needsUpdate=true}}
   for(const k in cellMeshes){cellMeshes[k].instanceMatrix.needsUpdate=true;cellMeshes[k].instanceColor.needsUpdate=true}
   for(const p of PLANKS){const up=!!p.o.bar;if(up&&!p.alive){p.alive=true;p.solid.alive=true;PW.addBody(p.body)}else if(!up&&p.alive){p.alive=false;p.solid.alive=false;PW.removeBody(p.body)}p.hp=38;p.m.rotation.copy(p.rot0);plankSync(p)}barXSync();
   PROPS.forEach((p,i)=>{const s=initState.props[i];p.b.position.copy(s.p);p.b.quaternion.copy(s.q);p.b.velocity.set(0,0,0);p.b.angularVelocity.set(0,0,0);p.b.sleep()});
@@ -6493,7 +6558,7 @@ const DOPS={
 const DOP_KEYS=Object.keys(DOPS);
 /* who carries what: heavy armour gets the hard hitters, the fast operators get the SMGs, the watchers get the long guns */
 const OP_GUNS={slate:['ar','sg','br'],halden:['ar','sg','lmg'],wren:['smg','dmr','pdw'],flint:['sg','ar','smg3'],volt:['ar','smg','ar3'],lark:['smg','vsmg','pdw'],talus:['ar','dmr','br'],scam:['smg','ar','ar3'],tremor:['vsmg','smg','pdw'],
-  hound:['smg','vsmg','ar3'],mantis:['smg','sg','smg3'],bastion:['sg','ar','lmg'],kestrel:['vsmg','smg','pdw'],onyx:['ar','dmr','dmr2','halo'],gravel:['sg','ar','lmg'],sable:['smg','ar','smg3'],talon:['vsmg','sg','smg3'],briar:['smg','sg','dmr2'],cinder:['rc','smg','ar3'],rookie:['rc','sg','smg']};
+  hound:['smg','vsmg','ar3'],mantis:['smg','sg','smg3'],bastion:['sg','ar','lmg'],kestrel:['vsmg','smg','pdw'],onyx:['ar','dmr','dmr2','halo'],gravel:['sg','ar','lmg'],sable:['smg','sg','ar','smg3'],talon:['vsmg','sg','smg3'],briar:['smg','sg','dmr2'],cinder:['rc','smg','ar3'],rookie:['rc','sg','smg']};
 Object.assign(OP_GUNS,{maul:['sg','ar','lmg'],haze:['tdmr','smg','ar3'],patch:['ar','smg3','sg'],anvil:['sg','lmg','smg3'],suture:['smg','sg','ar3'],aegis:['ar','smg','dmr'],probe:['smg','pdw','ar3'],relay:['ar','smg3','sg'],dash:['vsmg','smg','sg'],surge:['ar','dmr','smg'],tar:['sg','smg3','ar'],klaxon:['ar','smg','dmr2'],crater:['vsmg','sg','pdw'],ripple:['ar3','smg','dmr'],latch:['sg','ar','smg3'],scatter:['ar','sg','pdw'],reverb:['smg3','sg','ar'],barge:['sg','vsmg','smg'],remedy:['smg','ar','dmr2'],brim:['ar','br','sg'],caltrop:['smg','ar3','dmr'],pylex:['halo','smg','ar3'],rivet:['smg3','ar','sg']});
 for(const k of ['slate','talus','maul'])OPS[k].secondary='hp45';DOPS.anvil.secondary='hp45';for(const k of ['bastion','gravel','onyx','briar'])DOPS[k].secondary='hp45';   // the heavier hands carry the heavy pistol
 const sideArm=def=>((def?DOPS[SET.dop]:OPS[SET.op])||{}).secondary||'pistol';
