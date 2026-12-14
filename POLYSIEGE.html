@@ -1274,6 +1274,9 @@ function playFx(n,g=1){if(!AC)return false;let pis=false;try{pis=n!=='pump'&&n!=
   const rl=pis&&RFX[n+'P']&&RFX[n+'P'].length?RFX[n+'P']:RFX[n];if(rl&&rl.length){const s=AC.createBufferSource();s.buffer=rl[Math.floor(Math.random()*rl.length)];s.playbackRate.value=.96+Math.random()*.08;
     const gn=AC.createGain();gn.gain.value=g*.72;s.connect(gn);gn.connect(master);s.start();return true}
   if(!FXB[n])return false;const s=AC.createBufferSource();s.buffer=FXB[n];s.playbackRate.value=.95+Math.random()*.08;const gn=AC.createGain();gn.gain.value=g;s.connect(gn);gn.connect(master);s.start();return true}
+/* someone else's reload: the same real magazine recordings as yours, placed where they stand and dulled through walls; out of earshot past 25 m */
+function fxAt(k,p,g=1,w=0){if(!AC||!p)return false;const bs=RFX[k];if(!bs||!bs.length)return false;const d=p.distanceTo(cam.position);if(d>25)return true;const m=d>4&&blocked(cam.position,p),out=outNode(p,m,m?950:Math.max(2600,12000-d*130),true);if(!out)return false;
+  const s=AC.createBufferSource();s.buffer=bs[Math.floor(Math.random()*bs.length)];s.playbackRate.value=.95+Math.random()*.1;const gn=AC.createGain();gn.gain.value=g;s.connect(gn);gn.connect(out);s.start(w>0?AC.currentTime+w:0);return true}
 let lastStepBuf=null;
 /* floor under a footstep: concrete in the basement and the garage, boards in the house, grass and paving outside */
 const stepSurf=at=>!at?'wood':at.y<-1||(at.x>10&&at.x<17.5&&at.z>-7&&at.z<-1&&at.y<1)?'conc':inHouseP(at)?'wood':'ground';
@@ -4329,9 +4332,9 @@ class Actor{
     const w={dmg:20,wall:.8,range:[20,55],head:2.4},r=bullet(e,d,20,w,this,70);kcShot(this,e,r.end);this.shotK=1;
     const muffled=blocked(cam.position,e);SFX.enemy(e,muffled,this);if(Math.random()<.6)tracer(e.clone().addScaledVector(d,.5),r.end);if(this.team!==PSIDE)nearMiss(e,r.end);
     actorFlash(e.clone().addScaledVector(d,.6));alertSound(e,20,this);
-    if(--this.mag<=0){this.reloadT=2.3;this.mag=30;this.pause=0;noise(.06,1800,2,.45,'bandpass',.15,this.chestPos())}}
+    if(--this.mag<=0){this.reloadT=2.3;this.mag=30;this.pause=0;const q=this.chestPos();if(!fxAt('magOut',q,.5,.15))noise(.06,1800,2,.45,'bandpass',.15,q)}}
   update(dt){if(!this.alive)return;if(this.remote){netPuppet(this,dt);this.animate(dt);return}this.thinkT-=dt;if(this.thinkT<=0){this.thinkT=.15;this.think()}
-    if(this.reloadT>0){this.reloadT-=dt;if(this.reloadT<=0)noise(.05,2600,2.5,.5,'bandpass',0,this.chestPos())}
+    if(this.reloadT>0){this.reloadT-=dt;if(this.reloadT<=0){const q=this.chestPos();if(!fxAt('magIn',q,.5))noise(.05,2600,2.5,.5,'bandpass',0,q)}}
     if(this.team==='atk'&&SQUAD_PUSH){this.kickT-=dt;if(this.kickT<=0){this.kickT=.3;for(const p of PLANKS){if(!p.alive||!p.door)continue;const c=p.m.position;if(Math.abs(c.y-(this.pos.y+1))<1.3&&Math.hypot(c.x-this.pos.x,c.z-this.pos.z)<.85){this.kickA=.42;PLANK_BY={team:this.team,who:this};killPlank(p,V3(c.x-this.pos.x,0,c.z-this.pos.z).normalize(),5);break}}}}
     this.alert=Math.max(0,this.alert-dt);this.stun=Math.max(0,this.stun-dt);this.flash=Math.max(0,this.flash-dt);this.marked=Math.max(0,this.marked-dt);
     let moveTo=null,run=false;
