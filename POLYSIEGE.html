@@ -2850,7 +2850,7 @@ function buildWingRest(){const S=STATIC,P=place;
   /* MUDROOM: bench, coat rack, washer */
   P(FB.bench(1.0),1.0,.47,.36,-10.4,0,1.2,12,-Math.PI/2);P(FB.coatRack(),.5,1.8,.5,-12.6,0,4.4,6);SF.appliance(-12.6,-.55,.66,.62,.9,'washer');P(FB.laundry(),.5,.35,.36,-12.6,.9,-.5,3);
   /* DEN / WORKSHOP: desk with computer, sofa, filing, bookshelf */
-  P(FB.sofa(MT.fabRed),2.2,.84,.92,-13.4,0,-4.85,70,Math.PI);P(FB.coffee(),1.1,.42,.6,-13.4,0,-3.7,18);SF.appliance(-10.4,-4.9,.48,.6,1.3,'filing',-Math.PI/2);
+  P(FB.sofa(MT.fabRed),2.2,.84,.92,-13.4,0,-4.85,70,0);   // back to the stairwell rail, facing the coffee tableP(FB.coffee(),1.1,.42,.6,-13.4,0,-3.7,18);SF.appliance(-10.4,-4.9,.48,.6,1.3,'filing',-Math.PI/2);
   SF.bookshelf(-14.4,-1.24,1.2,.36,2.0,0);P(FB.floorLamp(),.4,1.7,.4,-10.6,0,-1.5,5);
   /* BASEMENT: utility (boiler, shelving), storage (boxes), server room (racks) */
   SF.appliance(-18.45,-2.2,.9,.9,1.8,'heater',Math.PI/2,BASE);SF.appliance(-18.65,-4.2,1.4,.5,1.9,'shelving',Math.PI/2,BASE);SF.appliance(-14.3,-1.45,1.5,.5,1.9,'shelving',Math.PI,BASE);
@@ -5978,11 +5978,11 @@ function charmTick(dt){charmSync();const C=CH;if(!C.rig||!C.rig.parent||!C.rig.p
   C.rig.updateMatrixWorld(true);vmCam.updateMatrixWorld();cam.updateMatrixWorld();
   const pv=_chA.setFromMatrixPosition(C.pend.matrixWorld).applyMatrix4(vmCam.matrixWorldInverse).applyMatrix4(cam.matrixWorld),Lc=.045;
   if(!C.init||!(dt>0)||C.pp.distanceTo(pv)>2){C.b.copy(pv);C.b.y-=Lc;C.bp.copy(C.b);C.pp.copy(pv);C.init=true}
-  dt=Math.min(dt,.05);const n=Math.max(1,Math.ceil(dt*240)),h=dt/n,dmp=Math.pow(.3,h);
+  dt=Math.min(dt,.05);const n=Math.max(1,Math.ceil(dt*240)),h=dt/n,dmp=Math.pow(.02,h);   // heavy air drag: the swing settles in about a quarter of a second
   for(let i=1;i<=n;i++){_chB.lerpVectors(C.pp,pv,i/n);const vx=(C.b.x-C.bp.x)*dmp,vy=(C.b.y-C.bp.y)*dmp,vz=(C.b.z-C.bp.z)*dmp;C.bp.copy(C.b);C.b.x+=vx;C.b.y+=vy-9.8*h*h;C.b.z+=vz;
     const dx=C.b.x-_chB.x,dy=C.b.y-_chB.y,dz=C.b.z-_chB.z,l=Math.hypot(dx,dy,dz)||1;C.b.set(_chB.x+dx/l*Lc,_chB.y+dy/l*Lc,_chB.z+dz/l*Lc)}
   C.pp.copy(pv);const d=_chB.subVectors(C.b,pv).normalize();cam.getWorldQuaternion(_chQ).invert();d.applyQuaternion(_chQ);vmCam.getWorldQuaternion(_chQ);d.applyQuaternion(_chQ);
-  C.rig.getWorldQuaternion(_chQ).invert();d.applyQuaternion(_chQ);if(d.x>0){d.x=0;if(d.lengthSq()<1e-6)d.set(0,-1,0);d.normalize()}C.pend.quaternion.setFromUnitVectors(_chD,d)}
+  C.rig.getWorldQuaternion(_chQ).invert();d.applyQuaternion(_chQ);if(-d.y<.7){const hz=Math.hypot(d.x,d.z)||1,s=.714/hz;d.x*=s;d.z*=s;d.y=-.7}   /* never more than about 45 degrees off straight down */if(d.x>0){d.x=0;if(d.lengthSq()<1e-6)d.set(0,-1,0);d.normalize()}C.pend.quaternion.setFromUnitVectors(_chD,d)}
 /* the body each uniform puts on your operator (the pack uniforms use their own print) */
 Object.assign(OSKINS.midnight,{body:{pat:'solid',c:['#1f2228'],p:['#17191d'],vest:'#0f1012',helm:'#16181b'}});
 Object.assign(OSKINS.desert,{body:{pat:'blotch',c:['#b59d74','#93794f','#d4c19a','#6e5a3c'],vest:'#7a6648',helm:'#a08a62'}});
