@@ -7687,7 +7687,7 @@ const PQ=[];let PQrun=false;
 function portraitInto(div,op,atk,first){const team=op?(DOPS[op]?'def':'atk'):(atk?'atk':'def'),sk=op&&(op===SET.op||op===SET.dop)?mySkin():null,key='p:'+(op||'unk'+team)+(sk?':'+sk:'');if(SHOTS[key]){div.style.backgroundImage='url('+SHOTS[key]+')';return}PQ[first?'unshift':'push']([div,op,team,key,sk]);if(!PQrun){PQrun=true;setTimeout(pqNext,30)}}
 function pqNext(){const j=PQ.shift();if(!j){PQrun=false;return}const [div,op,team,key,sk]=j,o=op&&(OPS[op]||DOPS[op]);const u=soldierShot(key,{team,op,skin:sk,w:300,h:400,rim:o?o.color:'#5a6672',rimI:2.6});if(u)div.style.backgroundImage='url('+u+')';setTimeout(pqNext,40)}
 /* ---------- badges: earned with kills in online matches, worn on the team line-up and in lobbies */
-const BADGES=[['bronze','BRONZE',10],['silver','SILVER',50],['gold','GOLD',150],['plat','PLATINUM',300],['diamond','DIAMOND',600],['champ','CHAMPION',1000],['sgt','SERGEANT',2000]];
+const BADGES=[['bronze','BRONZE',10],['silver','SILVER',40],['gold','GOLD',90],['plat','PLATINUM',160],['diamond','DIAMOND',250],['champ','CHAMPION',360],['sgt','SERGEANT',500]];   // online kills for each rank (and its charm): evenly spaced steps
 const BADGE_COL={bronze:['#d99c64','#7a4a22'],silver:['#f1f4f8','#8a939e'],gold:['#ffdc72','#b8860b'],plat:['#c9f6f1','#3a9f96'],diamond:['#cbe6ff','#3a78d0'],champ:['#ffa3c6','#9c1e4c'],sgt:['#262626','#050505']};
 const badgeOK=k=>!!SET.admin||(SET.onKills||0)>=((BADGES.find(b=>b[0]===k)||[0,0,1e9])[2]);
 function badgeSVG(k){if(!BADGE_COL[k])return '';const [a,b]=BADGE_COL[k],sg=k==='sgt',n={bronze:1,silver:2,gold:3,plat:3,diamond:3,champ:4,sgt:3}[k];let ch='';
