@@ -3769,7 +3769,9 @@ function move(dt){
   const acc=P.onGround?((f||s)?(sprint?CFG.accel*1.15:CFG.accel*(1+.9*G.ads)):CFG.decel*(1+.6*G.ads)):CFG.airAccel;   /* aiming: snappier starts and stops, so a peek is quick */P.vel.x=damp(P.vel.x,wx,acc,dt);P.vel.z=damp(P.vel.z,wz,acc,dt);if(RAM.t>0)ramStep(dt);
   P.vel.y-=CFG.gravity*dt;
   const was=P.onGround,vy=P.vel.y;P.gnd=was;P.onGround=false;
-  P.pos.x+=P.vel.x*dt;collideAxis('x');P.pos.z+=P.vel.z*dt;collideAxis('z');if(propBlock()){collideAxis('x');collideAxis('z')}P.frameY=P.pos.y;P.pos.y+=P.vel.y*dt;collideAxis('y');
+  const lk0=PSIDE==='def'&&defLocked()&&inHouseP(P.pos),lkx=P.pos.x,lkz=P.pos.z;
+  P.pos.x+=P.vel.x*dt;collideAxis('x');P.pos.z+=P.vel.z*dt;collideAxis('z');if(propBlock()){collideAxis('x');collideAxis('z')}
+  if(lk0&&!inHouseP(P.pos)){P.pos.x=lkx;P.pos.z=lkz;P.vel.x=P.vel.z=0;spotMsg('DEFENDERS CAN\'T LEAVE FOR '+Math.ceil(DEFLOCK-(CFG.action-phaseT))+' S',.4)}P.frameY=P.pos.y;P.pos.y+=P.vel.y*dt;collideAxis('y');
   if(!P.onGround&&was&&P.vel.y<=0){const gy=groundBelow(.46);if(gy!==null){P.stepOff+=P.pos.y-gy;P.pos.y=gy;P.vel.y=0;P.onGround=true}}
   {const T=TOYS.tramp;if(T&&P.onGround&&!P.downed&&P.stance!==2&&Math.abs(P.pos.y-T.y)<.05&&Math.hypot(P.pos.x-T.x,P.pos.z-T.z)<T.r){P.vel.y=clamp(-vy*.9+1.4,7.4,9.6);P.onGround=false;tone(170,80,.16,.22,'sine');noise(.05,420,1,.16,'lowpass')}}   // each bounce a little higher, up to about two and a half metres
   P.stepOff=damp(P.stepOff,0,13,dt);
@@ -3915,6 +3917,9 @@ let dmgT=0,hurtDirs=[];
 const SPROT={off:false,inMe:false,SEC:5};
 function sprotAt(pos){if(MODE!=='assault')return false;if(PHASE==='prep')return true;if(PHASE!=='action'||SPROT.off||CFG.action-phaseT>SPROT.SEC)return false;return !inHouseP(pos)}
 function spawnProtected(){if(PSIDE!=='atk')return false;if(PHASE==='action'&&inHouseP(P.pos))SPROT.inMe=true;if(SPROT.inMe&&PHASE==='action')return false;return sprotAt(P.pos)}
+/* defenders are held inside the building for the first 10 s of the action phase: any step that would take them from inside to outside is undone */
+const DEFLOCK=10,_dl=new THREE.Vector3();
+function defLocked(){return MODE==='assault'&&PHASE==='action'&&CFG.action-phaseT<DEFLOCK}
 /* who broke the barricade being broken right now: {team, who} where who is 'me', an actor, or null. Set by whatever does the breaking */
 let PLANK_BY=null;
 /* a defender who breaks a barricade on an outside wall is seen doing it: marked once for the attackers */
@@ -4397,7 +4402,7 @@ class Actor{
         if(pd<.8&&Math.abs(c.y-(this.pos.y+1))<1.3&&(px*dx+pz*dz)/(pd*dl+1e-6)>.2){moveTo=null;this.yawT=Math.atan2(px,pz);break}}}
     if(moveTo){const d=moveTo.clone().sub(this.pos);d.y=0;const L=d.length();if(L>.05){const wi=this.team==='atk'?wireAt(this.pos):null;if(wi){wi.hp-=dt*40;if(wi.hp<=0)destroyWire(wi)}   // squadmates hack through wire, slowly
       const sp=(run?4.0:this.team==='atk'?(L>4?4.8:2.8):1.9)*(this.crouch>.5?.55:1)*(wi?.4:1)*(this.gel>0?.45:1);const k=Math.min(L,sp*dt);
-        this.pos.addScaledVector(d.normalize(),k);this.speed=damp(this.speed,sp,8,dt);if(this.state!=='engage')this.yawT=Math.atan2(d.x,d.z);
+        {const ox=this.pos.x,oz=this.pos.z;this.pos.addScaledVector(d.normalize(),k);if(this.team==='def'&&!this.remote&&defLocked()&&!inHouseP(this.pos)&&inHouseP(_dl.set(ox,this.pos.y,oz))){this.pos.x=ox;this.pos.z=oz}}this.speed=damp(this.speed,sp,8,dt);if(this.state!=='engage')this.yawT=Math.atan2(d.x,d.z);
         if(moveTo.y!==undefined)this.pos.y=damp(this.pos.y,this.groundAt(),14,dt)}else this.speed=damp(this.speed,0,8,dt)}
     else this.speed=damp(this.speed,0,8,dt);
     if(this.yawT!=null){let dy=this.yawT-this.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));this.yaw+=dy*Math.min(1,dt*(this.state==='engage'?9:5))}
