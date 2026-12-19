@@ -3845,7 +3845,7 @@ function fire(){const w=G.w;if(DG.hb.on){hbToggle(false);G.triggerUp=false;retur
   // learnable recoil pattern + a little randomness; aiming and crouching tame it. Each gun's pattern, weapon kick (vk) and camera shake follow the real gun's
   // recoil impulse and energy per shot, its weight, action and fire rate (see GUNS)
   const k=lerp(1,.88,G.ads)*(P.stK>1.5?.6:P.stK>.5?.8:1),pat=w.pat(G.shotIdx++);
-  const v=1.5*pat[0]*k*(w.recV||1)*(G.shotIdx<=3?(w.recFirst||1):1),hz=1.15*(pat[1]*.45+(Math.random()-.5)*.0015)*k*(1-G.ads*.5)*(w.recH||1);P.pitch=clamp(P.pitch+v*.8,-1.5,1.5);P.yaw-=hz*.8;G.recPendP=(G.recPendP||0)+v*.2;G.recPendY=(G.recPendY||0)-hz*.2;G.recoilAcc+=v;G.recoilYawAcc-=hz;   // 80% snaps on the shot, 20% settles over the next frames
+  const v=1.2*pat[0]*k*(w.recV||1)*(G.shotIdx<=3?(w.recFirst||1):1),hz=(pat[1]*.45+(Math.random()-.5)*.0015)*k*(1-G.ads*.5)*(w.recH||1);P.pitch=clamp(P.pitch+v*.8,-1.5,1.5);P.yaw-=hz*.8;G.recPendP=(G.recPendP||0)+v*.2;G.recPendY=(G.recPendY||0)-hz*.2;G.recoilAcc+=v;G.recoilYawAcc-=hz;   // 80% snaps on the shot, 20% settles over the next frames
   G.bloom=Math.min(G.bloom+lerp(.0085,.003,G.ads),.08);
   const big=(w.vk||1)*Math.min(1,750/(w.rpm||600));
   G.kickV.z+=lerp(1.6,1.15,G.ads)*big*.6;G.kickV.y+=lerp(.25,.16,G.ads)*big*.6;G.kickRV.x+=lerp(6.2,3.6,G.ads)*big*.6;G.kickRV.y+=(Math.random()-.5)*1.2;G.kickRV.z+=(Math.random()-.5)*1.8;
@@ -6521,7 +6521,7 @@ function tick(dt){updListener();sbTick(dt);bloodTrail(dt);WIND.value=time;updFan
   else if(!DRONE.active&&w){const canAds=mouseR&&!P.downed&&!GV.type&&!REINVM.on&&!G.reloading&&G.sprintK<.5&&G.inspT<0&&G.meleeT<0&&P.alive&&!P.vault;G.ads=damp(G.ads,canAds?1:0,canAds?(w.sight==='ring'?16.8:14):12,dt);
     if(mouseL&&w.auto&&w.mode===0){let q=0;do fire();while(++q<3&&w.rpm>1200&&time>=G.next&&w.ammo>0&&!G.reloading)}G.bloom=damp(G.bloom,0,time-G.lastShot>.12?7:2,dt);G.fireK=Math.max(0,(G.fireK||0)-dt*(time-G.lastShot>.1?4.2:2.3));if(time-G.lastShot>.25)G.shotIdx=0;
     if(G.recPendP||G.recPendY){const a=1-Math.exp(-dt*26),dp=G.recPendP*a,dy=G.recPendY*a;P.pitch=clamp(P.pitch+dp,-1.5,1.5);P.yaw+=dy;G.recPendP-=dp;G.recPendY-=dy;if(Math.abs(G.recPendP)<1e-5&&Math.abs(G.recPendY)<1e-5)G.recPendP=G.recPendY=0}
-    if(time-G.lastShot>(w.auto?Math.max(.09,60/(w.rpm||600)+.03):.09)&&(G.recoilAcc>0||Math.abs(G.recoilYawAcc)>0)){   /* automatics recover once you stop firing, not in the gap between two shots */const r=damp(0,G.recoilAcc,9,dt),ry=damp(0,G.recoilYawAcc,9,dt);P.pitch-=r*(w.auto?.35:.6);P.yaw-=ry*(w.auto?.3:.5);G.recoilAcc-=r;G.recoilYawAcc-=ry;if(G.recoilAcc<1e-4)G.recoilAcc=0}
+    if(time-G.lastShot>(w.auto?Math.max(.09,60/(w.rpm||600)+.03):.09)&&(G.recoilAcc>0||Math.abs(G.recoilYawAcc)>0)){   /* automatics recover once you stop firing, not in the gap between two shots */const r=damp(0,G.recoilAcc,9,dt),ry=damp(0,G.recoilYawAcc,9,dt);P.pitch-=r*(w.auto?.5:.65);P.yaw-=ry*(w.auto?.45:.55);G.recoilAcc-=r;G.recoilYawAcc-=ry;if(G.recoilAcc<1e-4)G.recoilAcc=0}
     // camera: step-synced head bob, lean offset and roll, recoil, shake
     G.bobA=damp(G.bobA,(P.onGround?clamp(hs/3.8,0,1.65):0)*SET.bob*(1-G.ads*.92),5.5,dt);
     if(!isFinite(G.bobA))G.bobA=0;if(!isFinite(G.land))G.land=0;if(!isFinite(shake))shake=0;
