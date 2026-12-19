@@ -5864,9 +5864,12 @@ const CHARMS={tag:{n:'STEEL DOG TAG',lvl:2,t:.0012},nut:{n:'BRASS HEX NUT',lvl:4
   cone:{n:'TRAFFIC CONE',pk:'u',t:.0068},shell:{n:'BUCKSHOT SHELL',pk:'u',t:.0047},fist:{n:'PARACORD KNOT',pk:'u',t:.0078},
   duck:{n:'RUBBER DUCK',pk:'r',t:.0062},cactus:{n:'POTTED CACTUS',pk:'r',t:.0064},pepper:{n:'HOT PEPPER',pk:'r',t:.0045},
   lamp:{n:'CAMP LANTERN',pk:'e',t:.005},skull:{n:'BONE SKULL',pk:'e',t:.0068},gem:{n:'AMETHYST',pk:'e',t:.0058},
-  rime:{n:'ICE SHARD',pk:'e',t:.0042},ember:{n:'EMBER CORE',pk:'l',t:.006},gold:{n:'GOLDEN PACK',pk:'l',t:.0012}};
+  rime:{n:'ICE SHARD',pk:'e',t:.0042},ember:{n:'EMBER CORE',pk:'l',t:.006},gold:{n:'GOLDEN PACK',pk:'l',t:.0012},
+  /* rank charms: one for each badge rank, unlocked with that rank */
+  rkb:{n:'BRONZE MEDAL',rank:'bronze',t:.0016},rks:{n:'SILVER MEDAL',rank:'silver',t:.0016},rkg:{n:'GOLD MEDAL',rank:'gold',t:.0016},rkp:{n:'PLATINUM HEX',rank:'plat',t:.0026},
+  rkd:{n:'DIAMOND CUT',rank:'diamond',t:.0068},rkc:{n:'CHAMPION WREATH',rank:'champ',t:.0032},rkt:{n:'SERGEANT STRIPES',rank:'sgt',t:.0014}};
 const CHS=1.7;let CHMAT=null;
-const chOwn=id=>{if(!id)return true;const s=CHARMS[id];return !!s&&(!!SET.admin||(SET.owned||[]).includes('c:'+id)||(!!s.lvl&&lvlOf(SET.xp||0).lvl>=s.lvl))};
+const chOwn=id=>{if(!id)return true;const s=CHARMS[id];return !!s&&(!!SET.admin||(SET.owned||[]).includes('c:'+id)||(!!s.lvl&&lvlOf(SET.xp||0).lvl>=s.lvl)||(!!s.rank&&(()=>{try{return badgeOK(s.rank)}catch(e){return false}})()))};
 const chm=()=>CHMAT||(CHMAT={steel:vmat({color:0x9aa0a6,metalness:.85,roughness:.3,shine:[70,.34]}),silver:vmat({color:0xd4d9de,metalness:.9,roughness:.2,shine:[70,.4]}),
   dark:vmat({color:0x26282c,metalness:.6,roughness:.45}),black:vmat({color:0x0e0e10,roughness:.6}),brass:vmat({color:0xc9a043,metalness:.9,roughness:.28,shine:[56,.45]}),
   copper:vmat({color:0xc0683a,metalness:.9,roughness:.3}),gold:vmat({color:0xe8b838,metalness:.95,roughness:.2,shine:[56,.5]}),goldD:vmat({color:0xb08420,metalness:.9,roughness:.45}),
@@ -5877,6 +5880,8 @@ const chm=()=>CHMAT||(CHMAT={steel:vmat({color:0x9aa0a6,metalness:.85,roughness:
   glass:vmat({color:0xd6ecf4,metalness:.1,roughness:.04,transparent:true,opacity:.28,depthWrite:false}),
   ice:vmat({color:0xa8e0ff,metalness:.15,roughness:.08,emissive:0x2a86c0,emissiveIntensity:.7,transparent:true,opacity:.88}),
   ember:vmat({color:0xff7a1a,emissive:0xff4a08,emissiveIntensity:2.4,roughness:.4}),amber:vmat({color:0xffc060,emissive:0xffa030,emissiveIntensity:1.8,roughness:.3}),
+  bronze:vmat({color:0xa86a32,metalness:.9,roughness:.32,shine:[56,.4]}),plat:vmat({color:0xe6eaee,metalness:.95,roughness:.14,shine:[80,.45]}),
+  dia:vmat({color:0xdff6ff,metalness:.2,roughness:.03,emissive:0x3a6a80,emissiveIntensity:.35,flatShading:true}),
   gem:vmat({color:0x8a3cff,metalness:.35,roughness:.08,emissive:0x2a0a50,emissiveIntensity:.7,flatShading:true})});
 const chRR=(w,h,r,cx=0,cy=0)=>{const s=new THREE.Shape(),x0=cx-w/2,y0=cy-h/2;s.moveTo(x0+r,y0);s.lineTo(x0+w-r,y0);s.quadraticCurveTo(x0+w,y0,x0+w,y0+r);s.lineTo(x0+w,y0+h-r);s.quadraticCurveTo(x0+w,y0+h,x0+w-r,y0+h);s.lineTo(x0+r,y0+h);s.quadraticCurveTo(x0,y0+h,x0,y0+h-r);s.lineTo(x0,y0+r);s.quadraticCurveTo(x0,y0,x0+r,y0);return s};
 /* each charm is built in metres, hanging from its top at y=0, its face toward -x (the side you see in first person) */
@@ -5935,6 +5940,19 @@ function charmBody(id){const K=chm(),g=new THREE.Group();let P=g;const H=Math.PI
   case 'ember':{const y=-.0108;add(Sp(.004,20),K.ember,0,y,0);add(Sp(.0047,18),K.glass,0,y,0);
     for(const [rx,ry] of [[0,H],[H,0],[0,.79],[0,-.79]])add(To(.0057,.00055,28,6),K.dark,0,y,0,rx,ry,0);
     add(Cy(.0016,.0019,.0034,12),K.dark,0,y+.0072,0);add(Cy(.0019,.0012,.0018,12),K.dark,0,y-.0062,0);eye(-.0008,.0012);break}
+  case 'rkb':case 'rks':case 'rkg':{const mt={rkb:K.bronze,rks:K.silver,rkg:K.gold}[id],rb={rkb:K.green,rks:K.navy,rkg:K.red}[id],y=-.0154;
+    add(Bx(.0012,.0078,.0095),rb,0,-.0044,0);add(Bx(.00125,.0078,.0024),mt,0,-.0044,0);add(Bx(.0014,.0012,.0102),mt,0,-.0086,0);
+    add(Cy(.0072,.0072,.0016,32),mt,0,y,0,0,0,H);add(To(.006,.00045,32,6),K.dark,-.0009,y,0,0,H,0);
+    const s=new THREE.Shape();for(let i=0;i<10;i++){const a=H+i*Math.PI/5,r=i%2?.0018:.0042;s[i?'lineTo':'moveTo'](Math.cos(a)*r,y+Math.sin(a)*r)}s.closePath();add(Ex(s,.0006),mt,-.0009);eye(-.0004);break}
+  case 'rkp':{const y=-.0108;add(Cy(.0094,.0094,.0022,6),K.plat,0,y,0,Math.PI/6,0,H);add(Cy(.0076,.0076,.0024,6),K.navy,0,y,0,Math.PI/6,0,H);
+    add(new THREE.OctahedronGeometry(.0032),K.dia,-.0012,y,0,0,0,0,.55,1.2,1);eye(-.0008);break}
+  case 'rkd':add(Cy(.0021,.0028,.0024,8),K.silver,0,-.0026,0);add(Cy(.0046,.0068,.0026,8),K.dia,0,-.0051,0);add(Cy(.0068,.0068,.0008,8),K.dia,0,-.0068,0);add(Cy(.0068,0,.0078,8),K.dia,0,-.0111,0);eye(-.0006,.0012);break;
+  case 'rkc':{const y=-.0122;add(Cy(.0058,.0058,.0014,28),K.red,0,y,0,0,0,H);
+    const s=new THREE.Shape();for(let i=0;i<10;i++){const a=H+i*Math.PI/5,r=i%2?.0017:.0041;s[i?'lineTo':'moveTo'](Math.cos(a)*r,y+Math.sin(a)*r)}s.closePath();add(Ex(s,.0006),K.gold,-.0009);
+    for(const sd of [-1,1])for(let i=0;i<8;i++){const a=sd*(.55+i*.3);add(Sp(.0015,10),K.gold,0,y-Math.cos(a)*.0076,Math.sin(a)*.0076,-a,0,0,.55,.45,1.25)}
+    add(Bx(.0012,.0022,.0016),K.gold,0,y+.0068,0);eye(-.0026,.0012);break}
+  case 'rkt':{add(Ex(chRR(.0158,.021,.003,0,-.0128),.0014),K.navy);for(let i=0;i<3;i++)vee(-.001,-.0088-i*.0038,.0078,K.gold);
+    add(Bx(.0006,.0012,.0118),K.gold,-.001,-.0218,0);eye(-.0012);break}
   case 'gold':{const y=-.0136;add(Bx(.0016,.0214,.015),K.gold,0,y,0);add(Bx(.0019,.0024,.0153),K.goldD,0,y+.0098,0);add(Bx(.0019,.0024,.0153),K.goldD,0,y-.0098,0);
     add(To(.0034,.0005,6,4),K.dark,-.001,y+.002,0,0,H,0);vee(-.001,y+.0012,.003,K.dark);vee(-.001,y+.0026,.003,K.dark);add(Bx(.0004,.0036,.0148),K.yellow,-.001,y-.0052,0,.15);eye(-.0012,.0012);break}}
   g.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.userData.charm=true}});return g}
@@ -6060,17 +6078,18 @@ function armoryPane(w){const L=lvlOf(SET.xp||0);
   {const pv=el('div','skpv');portraitInto(pv,OPS[SET.op]?SET.op:'slate',true);w.append(pv)}
   w.append(el('div','label','UNIFORMS · THE WHOLE OUTFIT: ON YOUR OPERATOR, AND THE SLEEVES AND GLOVES IN YOUR HANDS'));const g2=el('div','skins'),g2p=el('div','skins');for(const id in OSKINS)(OSKINS[id].pk?g2p:g2).append(card('o',id,OSKINS[id]));w.append(g2,el('div','label','PACK-ONLY UNIFORMS'),g2p);
   w.append(el('div','label','GLOVES · WORN OVER ANY UNIFORM'));const g3=el('div','skins'),g3p=el('div','skins');for(const id in GLOVES)(GLOVES[id].pk?g3p:g3).append(card('v',id,GLOVES[id]));w.append(g3,el('div','label','PACK-ONLY GLOVES'),g3p);
-  {w.append(el('div','label','CHARMS  ·  ONE HANGS FROM WHATEVER GUN YOU CARRY  ·  EARNED WITH LEVELS, BOUGHT WITH RENOWN, OR FOUND IN BREACH PACKS'));const g4=el('div','skins'),g4p=el('div','skins'),cur=SET.charm&&CHARMS[SET.charm]&&chOwn(SET.charm)?SET.charm:'';
+  {w.append(el('div','label','CHARMS  ·  ONE HANGS FROM WHATEVER GUN YOU CARRY  ·  EARNED WITH LEVELS AND RANKS, BOUGHT WITH RENOWN, OR FOUND IN BREACH PACKS'));const g4=el('div','skins'),g4p=el('div','skins'),g4r=el('div','skins'),cur=SET.charm&&CHARMS[SET.charm]&&chOwn(SET.charm)?SET.charm:'';
     const cc=(id,s)=>{const own=chOwn(id),on=cur===id,c=el('button','skin ch'+(on?' on':'')+(own?'':' locked')+(s&&s.pk?' pk':''));if(s&&s.pk)c.style.setProperty('--rar',RAR[s.pk].c);
       const cv=document.createElement('canvas');cv.width=240;cv.height=168;const cx=cv.getContext('2d');if(id)cx.drawImage(charmThumb(id),0,0);else{cx.strokeStyle='rgba(238,242,246,.35)';cx.lineWidth=6;cx.beginPath();cx.arc(120,84,34,0,TAU);cx.moveTo(96,108);cx.lineTo(144,60);cx.stroke()}
-      c.append(cv,el('b',null,s?s.n:'NO CHARM'),el('span',null,on?'EQUIPPED':own?(s&&s.pk?RAR[s.pk].n+' · EQUIP':'OWNED · EQUIP'):s.pk?RAR[s.pk].n+' · IN PACKS':s.lvl?'UNLOCKS AT LEVEL '+s.lvl:s.p+' RENOWN'));
+      c.append(cv,el('b',null,s?s.n:'NO CHARM'),el('span',null,on?'EQUIPPED':own?(s&&s.pk?RAR[s.pk].n+' · EQUIP':'OWNED · EQUIP'):s.pk?RAR[s.pk].n+' · IN PACKS':s.rank?'UNLOCKS AT '+((BADGES.find(b=>b[0]===s.rank)||[0,''])[1])+' RANK':s.lvl?'UNLOCKS AT LEVEL '+s.lvl:s.p+' RENOWN'));
       c.onclick=()=>{const wear=()=>{SET.charm=id||null;saveSet();try{charmSync(true)}catch(e){}};
         if(own){wear();SFX.ui();renderPane();return}
         if(s.pk){ARM.msg=s.n+' is only found in Breach Packs.';SFX.click();renderPane();return}
+        if(s.rank){const b=BADGES.find(b=>b[0]===s.rank)||[0,'',0];ARM.msg='Reach '+b[1]+' rank ('+b[2]+' online kills) to unlock '+s.n+'.';SFX.click();renderPane();return}
         if(s.lvl){ARM.msg='Reach level '+s.lvl+' to unlock '+s.n+'.';SFX.click();renderPane();return}
         if((SET.renown||0)<s.p){ARM.msg='Not enough renown: '+s.n+' costs '+s.p+'. Play rounds to earn more.';SFX.click();renderPane();return}
         SET.renown-=s.p;SET.owned=(SET.owned||[]).concat('c:'+id);wear();ARM.msg=s.n+' unlocked.';tone(660,1320,.25,.2,'triangle');renderPane()};return c};
-    g4.append(cc('',null));for(const id in CHARMS)(CHARMS[id].pk?g4p:g4).append(cc(id,CHARMS[id]));w.append(g4,el('div','label','PACK-ONLY CHARMS'),g4p)}}
+    g4.append(cc('',null));for(const id in CHARMS)(CHARMS[id].pk?g4p:CHARMS[id].rank?g4r:g4).append(cc(id,CHARMS[id]));w.append(g4,el('div','label','RANK CHARMS  ·  ONE FOR EACH RANK, UNLOCKED WHEN YOU REACH IT'),g4r,el('div','label','PACK-ONLY CHARMS'),g4p)}}
 /* ================================================================ BREACH PACKS
    Foil packs bought with renown (and one free with every level). Each holds a pack-only skin you do not own yet. You open it yourself:
    grab the top edge and tear it off. The strip is a verlet chain that comes away point by point as you pull it taut; the pack is a rigid
@@ -7675,7 +7694,7 @@ function badgeSVG(k){if(!BADGE_COL[k])return '';const [a,b]=BADGE_COL[k],sg=k===
   for(let i=0;i<n;i++){const y=34+i*7-(n-1)*3.5;ch+=`<path d="M19 ${y}L32 ${y-8}L45 ${y}" fill="none" stroke="${sg?'#ffcc1a':'rgba(255,255,255,.92)'}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>`}
   const top=k==='diamond'||k==='champ'?'<path d="M32 8l5.5 6.5-5.5 6.5-5.5-6.5z" fill="#fff" opacity=".9"/>':sg?'<path d="M32 6.5l2.5 5.2 5.6.6-4.2 3.8 1.2 5.5L32 18.8l-5.1 2.8 1.2-5.5-4.2-3.8 5.6-.6z" fill="#ffcc1a"/>':'';
   return `<svg class="badge" viewBox="0 0 64 64"><defs><linearGradient id="bdg${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="M32 3L56 12V31C56 45 45.5 55.5 32 61C18.5 55.5 8 45 8 31V12Z" fill="url(#bdg${k})" stroke="${sg?'#ffcc1a':'rgba(0,0,0,.5)'}" stroke-width="${sg?3.2:2}"/>${sg?'<path d="M32 9L50 16V31C50 42 42 50.5 32 55C22 50.5 14 42 14 31V16Z" fill="none" stroke="#ffcc1a" stroke-width="1.2" opacity=".55"/>':''}${top}${ch}</svg>`}
-function onlineKill(){const t0=BADGES.filter(b=>badgeOK(b[0])).length;SET.onKills=(SET.onKills||0)+1;saveSet();const t1=BADGES.filter(b=>badgeOK(b[0])).length;if(t1>t0&&!SET.admin)toast('New badge unlocked: '+BADGES[t1-1][1]+' (equip it in the Armory)')}
+function onlineKill(){const t0=BADGES.filter(b=>badgeOK(b[0])).length;SET.onKills=(SET.onKills||0)+1;saveSet();const t1=BADGES.filter(b=>badgeOK(b[0])).length;if(t1>t0&&!SET.admin)toast('New rank: '+BADGES[t1-1][1]+'. Its badge and charm are unlocked (equip them in the Armory)')}
 /* ---------- admin code: checked against a SHA-256 hash here (unlocks every skin) and by the server (ADMIN tag online) */
 const ADMIN_H='344da7fd677d274db368fd69e91f3e520a7d124d91d29d46f7ceadeb3ead01b4';
 async function adminCheck(v){try{if(!(crypto&&crypto.subtle))return null;const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')===ADMIN_H}catch(e){return null}}
