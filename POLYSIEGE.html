@@ -6766,8 +6766,9 @@ function updCams(dt){spottedT=Math.max(0,spottedT-dt);
     c.scanT-=dt;if(c.scanT>0)continue;c.scanT=.2;
     const lp=camLensPos(c),fw=camForward(c);let best=null,bd=1e9;
     for(const t of camTargets()){const to=t.chest.clone().sub(lp),d=to.length();if(d>15)continue;to.divideScalar(d);if(to.dot(fw)<.55)continue;if(blocked(lp,t.chest))continue;if(d<bd){bd=d;best=t}}
-    if(best){c.track=best;c.seeT+=.2;if(best.isPlayer)spotMsg('SPOTTED BY CAMERA',.6);if(PSIDE==='def'&&best.actor&&c.seeT>=.4)markActor(best.actor,2.5);
-      if(c.seeT>=.5&&time-c.lastAlert>1.2){c.lastAlert=time;tone(1500,1500,.05,.12,'square',0,lp);
+    if(best){c.track=best;c.seeT+=.2;if(best.isPlayer)spotMsg('SPOTTED BY CAMERA',.6);
+      /* a camera pings what it sees once every 5 seconds: a short mark on the defenders' screens, a beep, and the defending bots are told where */
+      if(c.seeT>=.4&&time-c.lastAlert>=5){c.lastAlert=time;if(PSIDE==='def'&&best.actor)markActor(best.actor,2);tone(1500,1500,.05,.12,'square',0,lp);
         for(const a of ACTORS){if(!a.alive||a.team!=='def')continue;a.lastSeen=best.pos.clone();a.alert=Math.max(a.alert,3);
           const near=a.pos.distanceTo(best.pos)<14;if(!a.target&&a.state==='hold'&&inHouse(best.pos)&&near&&Math.random()<.35&&a.pathTo(best.pos))a.state='search';else if(!a.target&&near)a.lookAt(best.pos)}}}
     else{c.seeT=Math.max(0,c.seeT-.2);if(c.seeT<=0)c.track=null}}
