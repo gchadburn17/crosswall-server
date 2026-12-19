@@ -1183,9 +1183,9 @@ function playUi(k,g=1,bus){if(!AC||!RUI[k]||!RUI[k].length)return false;const s=
 /* the drone's motor: one recorded toy-car motor loop whose level and pitch follow its speed. It is fed every frame the drone is driven;
    when that stops (parked, destroyed, round over, menu) it fades out by itself and the source is let go */
 function droneHum(v){if(!AC)return;const bs=RSFX.drone;if(!bs||!bs.length)return;const t=AC.currentTime,k=Math.min(1,v/4.6);let h=droneHum.h;
-  if(!h){const s=AC.createBufferSource();s.buffer=bs[0];s.loop=true;const g=AC.createGain();g.gain.value=0;s.connect(g);g.connect(master);s.start();h=droneHum.h={s,g}}
-  const lv=v>.2?.05+.17*k:0;h.g.gain.cancelScheduledValues(t);h.g.gain.setTargetAtTime(lv,t,.05);h.g.gain.setTargetAtTime(0,t+.2,.08);h.s.playbackRate.setTargetAtTime(.62+.5*k,t,.1);
-  clearTimeout(droneHum.off);droneHum.off=setTimeout(()=>{const x=droneHum.h;droneHum.h=null;if(x){try{x.s.stop()}catch(e){}x.g.disconnect()}},1200)}
+  if(!h){const s=AC.createBufferSource();s.buffer=bs[0];s.loop=true;const g=AC.createGain();g.gain.value=0;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;lp.Q.value=.5;s.connect(lp);lp.connect(g);g.connect(master);s.start();h=droneHum.h={s,g,lp}}   // rounded off on top: a soft, low motor
+  const lv=v>.2?.018+.05*k:0;h.g.gain.cancelScheduledValues(t);h.g.gain.setTargetAtTime(lv,t,.05);h.g.gain.setTargetAtTime(0,t+.2,.08);h.s.playbackRate.setTargetAtTime(.42+.24*k,t,.1);
+  clearTimeout(droneHum.off);droneHum.off=setTimeout(()=>{const x=droneHum.h;droneHum.h=null;if(x){try{x.s.stop()}catch(e){}x.g.disconnect();if(x.lp)x.lp.disconnect()}},1200)}
 /* one of the recorded takes of a sound: placed in the world (dull and quieter through walls, darker far away) or, with no place, at the player */
 function playS(k,p,g=1,r0=.96,r1=1.04,w=0){if(!AC)return false;const bs=RSFX[k];if(!bs||!bs.length)return false;let out=master;
   if(p){const d=p.distanceTo(cam.position),m=d>4&&blocked(cam.position,p);out=outNode(p,m||d>30,m?950:Math.max(2600,12000-d*130),true);if(!out)return false}
